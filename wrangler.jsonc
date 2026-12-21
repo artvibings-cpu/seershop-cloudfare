@@ -14,7 +14,7 @@
 
   // The shop's database. Replace the ID below with your own (Cloudflare → Storage & Databases → D1 → seershop-db).
   "d1_databases": [
-    { "binding": "DB", "database_name": "seershop-db", "database_id": "PASTE-YOUR-D1-DATABASE-ID-HERE" }
+    { "binding": "DB", "database_name": "seershop-db", "database_id": "74531ee3-3649-4467-bd0e-81bd1df167f8" }
   ],
 
   // Every minute: sticky messages. Every 5 minutes: giveaways, ticket auto-close, reminders, low-stock alerts.
