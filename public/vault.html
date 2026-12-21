@@ -377,6 +377,7 @@
     .gw-roles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; max-height: 132px; overflow: auto; }
     .gw-role { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; cursor: pointer; margin: 0; text-transform: none; letter-spacing: 0; color: var(--text); }
     .gw-role:has(input:checked) { border-color: #6fd3ff; background: rgba(111,211,255,.1); }
+    .gw-deny .gw-role:has(input:checked) { border-color: #ff7a8a; background: rgba(255,122,138,.1); }
     .gw-role input { margin: 0; width: auto; }
     .gw-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; } .gw-side > .panel { margin: 0; }
     .gw-wins { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; } .gw-wins > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
@@ -1736,6 +1737,12 @@
             </div>
             <label for="gw-claim">Winners must claim within</label>
             <div class="gw-inline"><input id="gw-claim" type="number" min="1" max="72" value="12" oninput="gwPv()" /><span>hours, or the prize is rerolled</span></div>
+            <label>Who can join</label>
+            <div class="seg" role="tablist" style="margin-bottom:8px"><button type="button" class="on" data-gwa="all" onclick="gwAccess('all')">Everyone</button><button type="button" data-gwa="roles" onclick="gwAccess('roles')">Only certain roles</button></div>
+            <div id="gw-allow" class="gw-roles hidden"></div>
+            <label>Can't join <span class="sub" style="text-transform:none;letter-spacing:0">(optional)</span></label>
+            <div id="gw-deny" class="gw-roles gw-deny"></div>
+            <div class="hint">Members with a role you tick here can't enter, even if they have an allowed role. The giveaway shows who can and can't join, so the channel can stay public.</div>
             <label>Roles to ping</label>
             <div id="gw-roles" class="gw-roles"></div>
             <label class="check-row"><input id="gw-notify" type="checkbox" checked onchange="gwPv()" /> Notify these roles</label>
@@ -5293,7 +5300,7 @@
           <button type="button" class="tog" onclick="gwToggle(${g.id})" aria-expanded="${gwShown.has(g.id)}">${gwShown.has(g.id) ? "&minus;" : "+"}</button><span><b>${esc(g.prize)}</b> <span class="who">· ${g.status === "running" ? "ends" : "ended"} ${esc(g.endsText || "")}</span></span>
           <span class="sub">${g.entries} entr${g.entries === 1 ? "y" : "ies"}</span><span class="stx ${st[g.status][0]}">${st[g.status][1]}</span></div>
           ${gwShown.has(g.id) ? `<div class="co-body">
-            <div class="kv" style="margin-top:8px">${[["Channel", "#" + chName(g.channelId)], ["Winners", String(g.winners)], [g.status === "running" ? "Ends" : "Ended", g.endsText || ""], ["Posted by", g.createdBy + " · " + g.time]].map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join("")}</div>
+            <div class="kv" style="margin-top:8px">${[["Channel", "#" + chName(g.channelId)], ["Winners", String(g.winners)], ["Who can join", (g.allow || []).length ? g.allow.map(id => "@" + ((DC.roles || []).find(r => r.id === id) || { name: id }).name).join(", ") : "Everyone"], ...((g.deny || []).length ? [["Can't join", g.deny.map(id => "@" + ((DC.roles || []).find(r => r.id === id) || { name: id }).name).join(", ")]] : []), [g.status === "running" ? "Ends" : "Ended", g.endsText || ""], ["Posted by", g.createdBy + " · " + g.time]].map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join("")}</div>
             ${g.description ? `<div class="sub" style="margin:8px 0">${mdBlock(g.description)}</div>` : ""}
             ${g.status === "ended" ? `<div class="gw-wins">${g.winnerIds.length ? g.winnerIds.map((id, k) => { const c = (g.claims || {})[id]; return `<div><b>@${esc((g.winnerNames || [])[k] || id)}</b><span class="stx ${c === "claimed" ? "completed" : c === "late" ? "cancelled" : "open"}">${c === "claimed" ? "Claimed" : c === "late" ? "Time's up" : "Waiting · claim by " + esc((g.deadlines || {})[id] || "")}</span></div>`; }).join("") : `<p class="sub">No winners.</p>`}
               ${(g.rerolls || []).length ? `<div class="sub" style="margin-top:6px">${g.rerolls.map(r => `↻ @${esc(r.old)} ${esc(r.why)}${r.new ? ` → @${esc(r.new)}` : ""} · ${esc(r.time)}`).join("<br>")}</div>` : ""}</div>` : ""}
@@ -5309,11 +5316,17 @@
     }
     // ---- giveaway extras: roles to ping, banner, live preview
     function gwRolesRender() {
-      const el = document.getElementById("gw-roles"); if (!el) return;
-      const on = new Set(gwRolesPicked());
-      el.innerHTML = (DC.roles || []).length ? DC.roles.map(r => `<label class="gw-role"><input type="checkbox" value="${esc(r.id)}"${on.has(r.id) ? " checked" : ""} onchange="gwPv()" /> @${esc(r.name)}</label>`).join("") : `<p class="sub">No roles found.</p>`;
+      const list = (id, picked, extra) => { const el = document.getElementById(id); if (!el) return; const on = new Set(picked);
+        el.innerHTML = (DC.roles || []).length ? DC.roles.map(r => `<label class="gw-role"><input type="checkbox" value="${esc(r.id)}"${on.has(r.id) ? " checked" : ""} onchange="${extra}gwPv()" /> @${esc(r.name)}</label>`).join("") : `<p class="sub">No roles found.</p>`; };
+      list("gw-roles", gwRolesPicked(), ""); list("gw-allow", gwPicked("gw-allow"), "gwOnly(this,'gw-deny');"); list("gw-deny", gwPicked("gw-deny"), "gwOnly(this,'gw-allow');");
     }
     function gwRolesPicked() { return [...document.querySelectorAll("#gw-roles input:checked")].map(i => i.value).slice(0, 5); }
+    const gwPicked = id => [...document.querySelectorAll(`#${id} input:checked`)].map(i => i.value);
+    // A role can't be both allowed and blocked: ticking it on one side clears it on the other.
+    function gwOnly(box, other) { if (box.checked) { const o = document.querySelector(`#${other} input[value="${box.value}"]`); if (o) o.checked = false; } }
+    let GWA = "all";
+    function gwAccess(m) { GWA = m; document.querySelectorAll("[data-gwa]").forEach(b => b.classList.toggle("on", b.dataset.gwa === m)); document.getElementById("gw-allow").classList.toggle("hidden", m !== "roles"); gwPv(); }
+    const gwAllow = () => GWA === "roles" ? gwPicked("gw-allow") : [];
     async function gwBanner() {
       const cv = document.getElementById("gw-cv"); if (!cv) return;
       const mode = document.getElementById("gw-bg").value;
@@ -5329,6 +5342,8 @@
       const hrs = Number(document.getElementById("gw-claim").value) || 12, desc = document.getElementById("gw-desc").value.trim();
       const roles = gwRolesPicked().map(id => (DC.roles || []).find(r => r.id === id)).filter(Boolean);
       const notify = document.getElementById("gw-notify").checked;
+      const roleOf = id => (DC.roles || []).find(r => r.id === id);
+      const allowR = gwAllow().map(roleOf).filter(Boolean), denyR = gwPicked("gw-deny").map(roleOf).filter(Boolean);
       const banner = document.getElementById("gw-bg").value !== "none" ? document.getElementById("gw-cv").toDataURL("image/jpeg", .7) : "";
       const ping = r => `<span class="dpv-ping">@${esc(r.name)}</span>`, user = u => `<span class="dpv-ping">@${u}</span>`;
       const head = `<div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>`;
@@ -5339,7 +5354,7 @@
       let html = head;
       if (GWPV === "post") {
         html += (notify && roles.length ? `<div class="dpv-content">${roles.map(ping).join(" ")}</div>` : "") +
-          box("#3b82f6", `🎉 ${esc(prize)}`, `${desc ? mdBlock(desc) : ""}${roles.length ? `<p><b>For:</b> ${roles.map(ping).join(" ")}</p>` : ""}<p><b>Ends</b> in 1 day (${esc(when)})<br><b>Winners:</b> ${n}<br><b>Entries:</b> 0</p>${note}`, banner, "Press Enter to join") +
+          box("#3b82f6", `🎉 ${esc(prize)}`, `${desc ? mdBlock(desc) : ""}<p><b>Who can join:</b> ${allowR.length ? allowR.map(ping).join(" ") : "Everyone"}${denyR.length ? `<br><b>Can't join:</b> ${denyR.map(ping).join(" ")}` : ""}${roles.length ? `<br><b>Notified:</b> ${roles.map(ping).join(" ")}` : ""}</p><p><b>Ends</b> in 1 day (${esc(when)})<br><b>Winners:</b> ${n}<br><b>Entries:</b> 0</p>${note}`, banner, "Press Enter to join") +
           `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Enter giveaway</span></div>`;
       } else if (GWPV === "win") {
         html += `<div class="dpv-content">${user("kenjiplays")}</div>` +
@@ -5369,8 +5384,10 @@
       const body = { prize: document.getElementById("gw-prize").value.trim(), description: document.getElementById("gw-desc").value.trim(), channelId: document.getElementById("gw-ch").value, winners: Number(document.getElementById("gw-n").value), endsAt: end ? new Date(end).toISOString() : "" };
       if (!body.prize) return toast("Enter the prize.");
       if (!body.channelId) return toast("Choose a channel.");
+      body.allow = gwAllow(); body.deny = gwPicked("gw-deny");
+      if (GWA === "roles" && !body.allow.length) return toast("Tick at least one role under Who can join, or choose Everyone.");
       body.roles = gwRolesPicked(); body.notify = document.getElementById("gw-notify").checked; body.claimHours = Number(document.getElementById("gw-claim").value) || 12;
-      if (!await ask(`Post the "${body.prize}" giveaway in #${chName(body.channelId)}?${body.roles.length && body.notify ? ` It pings ${body.roles.length} role${body.roles.length > 1 ? "s" : ""}.` : ""}`)) return;
+      if (!await ask(`Post the "${body.prize}" giveaway in #${chName(body.channelId)}?${body.roles.length && body.notify ? ` It pings ${body.roles.length} role${body.roles.length > 1 ? "s" : ""}.` : ""} ${body.allow.length ? `Only ${body.allow.length} role${body.allow.length > 1 ? "s" : ""} can join.` : "Everyone can join."}${body.deny.length ? ` ${body.deny.length} role${body.deny.length > 1 ? "s are" : " is"} blocked.` : ""}`)) return;
       const btn = document.getElementById("btn-gw"); setBusy(btn, true);
       try {
         if (document.getElementById("gw-bg").value !== "none") {
