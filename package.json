@@ -1,0 +1,10 @@
+{
+  "name": "seershop",
+  "version": "61.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "npx wrangler deploy",
+    "dev": "npx wrangler dev"
+  }
+}

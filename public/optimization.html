@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070B14">
+<meta name="color-scheme" content="dark">
+<style>html,body{background:#070B14;color:#EEF4FF}</style>
+<script>try{var t=JSON.parse(localStorage.getItem('seershop_theme')||'null');if(t){var r=document.documentElement;if(t.name&&t.name!=='default'){r.dataset.theme=t.name;if(t.lights)r.dataset.fxLights='';if(t.cardLights)r.dataset.fxCards='';if(t.scrollbar)r.dataset.fxScroll=''}if(t.colors&&t.colors.accent){r.style.setProperty('--accent',t.colors.accent);r.style.setProperty('--accent2',t.colors.accent2||t.colors.accent);r.style.setProperty('--glow',t.colors.accent+'55');r.dataset.custom=''}}}catch(e){}</script>
+<title>PC Optimization — seershop</title>
+<meta name="description" content="Basic, Advanced and Premium PC optimization: Windows, BIOS and GPU tuning for more FPS and lower latency, with warranties up to 3 days.">
+<meta property="og:title" content="PC Optimization — seershop">
+<meta property="og:description" content="Basic, Advanced and Premium PC optimization: Windows, BIOS and GPU tuning for more FPS and lower latency, with warranties up to 3 days.">
+<meta property="og:image" content="/assets/logo.png">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/assets/site.css?v=61">
+<script src="/assets/catalog.js?v=61" defer></script>
+<script src="/assets/site.js?v=61" defer></script>
+<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/vault*"}},{"not":{"href_matches":"/api/*"}}]},"eagerness":"moderate"}]}</script>
+</head>
+<body data-page="optimization">
+
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap nav">
+    <a href="/" class="logo" aria-label="seershop home"><span class="mk" role="img" aria-label="seershop logo"></span> seershop</a>
+    <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="nav-links" id="navLinks" aria-label="Main">
+      <a href="/">Home</a>
+      <a href="/optimization" class="active" aria-current="page">Optimization</a>
+      <a href="/shop">Shop</a>
+      <a href="/faq">FAQ</a>
+    </nav>
+    <div class="nav-icons">
+      <a href="/checkout" class="iconbtn" id="cartLink" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1l1.7-7.3H6.6"/></svg><em hidden></em></a>
+      <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="iconbtn dbtn" aria-label="Join our Discord"><svg  viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.3 4.4A18 18 0 0 0 15.8 3l-.3.6a16 16 0 0 1 4 1.4 17 17 0 0 0-14.9 0 16 16 0 0 1 4-1.4L8.2 3a18 18 0 0 0-4.5 1.4A18.4 18.4 0 0 0 .6 17a18 18 0 0 0 5.5 2.8l.6-1a12 12 0 0 1-1.9-.9l.5-.3a13 13 0 0 0 11.4 0l.5.3a12 12 0 0 1-1.9.9l.6 1A18 18 0 0 0 23.4 17a18.4 18.4 0 0 0-3.1-12.6ZM8.3 14.3c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Zm7.4 0c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Z"/></svg></a>
+      <script>(function(){try{var m=JSON.parse(sessionStorage.getItem('seershop_me')||'null');if(m&&m.login===false)return;var u=m&&m.user,s=document.currentScript,c=document.getElementById('cartLink'),w=document.createElement('div');w.className='acwrap';w.innerHTML='<span class="iconbtn acbtn'+(u?'':' out')+(document.body.dataset.page==='account'?' on':'')+'" aria-hidden="true">'+(u&&u.avatar?'<img src="'+String(u.avatar).replace(/"/g,'')+'" alt="">':u?'<span class="acini">'+String(u.username||'?').charAt(0).toUpperCase().replace(/[<&]/g,'')+'</span>':'')+'</span>';s.parentNode.insertBefore(w,c?c.nextSibling:s)}catch(e){}})()</script>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div class="phead">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Optimization</span></nav>
+    <div class="eyebrow" data-edit="opti.pc-optimization">PC Optimization</div>
+    <h1 data-edit="opti.a-faster-pc-done-right">A faster PC, done right</h1>
+    <p data-edit="opti.real-windows-bios-and-gpu">Real Windows, BIOS and GPU tuning, done hands-on. Pick a tier, see exactly what we tune, and how the warranty covers you.</p>
+    <nav class="subnav" id="subnav" aria-label="On this page"><a href="#tiers" data-spy="tiers">Pricing</a><a href="#tune" data-spy="tune">What we tune</a><a href="#warranty" data-spy="warranty">Warranty</a><a href="#how" data-spy="how">How it works</a><a href="#results" data-spy="results">Results</a></nav>
+  </div>
+</div>
+
+<section id="tiers">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow" data-edit="opti.pricing">Pricing</div>
+      <h2 data-edit="opti.three-tiers-one-goal">Three tiers, one goal</h2>
+      <p data-edit="opti.every-tier-includes-the-full">Every tier includes the full optimization pass. The difference is how deep we go into your BIOS — and whether we start fresh.</p>
+    </div>
+    <div class="tiers">
+      <div class="tier">
+        <h3 data-edit="opti.basic">Basic</h3>
+        <div class="pkg" data-edit="opti.windows-optimization-basic-bios-optimization">Windows Optimization + Basic BIOS Optimization</div>
+        <div class="price" data-optiprice="opti_basic">₱800</div>
+        <div class="best-for" data-edit="opti.best-for-a-quick-solid">Best for a quick, solid cleanup</div>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.full-windows-optimization-pass">Full Windows optimization pass</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.basic-bios-tuning">Basic BIOS tuning</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.gpu-driver-tweaks">GPU driver tweaks</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.1-day-warranty">1-day warranty</span></li></li>
+        </ul>
+        <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-g" data-choose="opti_basic">Choose Basic</a>
+        <button class="vdet" data-optiprod="opti_basic">View full details</button>
+      </div>
+      <div class="tier">
+        <h3 data-edit="opti.advanced">Advanced</h3>
+        <div class="pkg" data-edit="opti.windows-optimization-advanced-bios-optimization">Windows Optimization + Advanced BIOS Optimization</div>
+        <div class="price" data-optiprice="opti_adv">₱1,000</div>
+        <div class="best-for" data-edit="opti.best-balance-of-depth-and">Best balance of depth and value</div>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.everything-in-basic">Everything in Basic</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.advanced-bios-tuning">Advanced BIOS tuning</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.deeper-latency-input-tuning">Deeper latency &amp; input tuning</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.2-day-warranty">2-day warranty</span></li></li>
+        </ul>
+        <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-g" data-choose="opti_adv">Choose Advanced</a>
+        <button class="vdet" data-optiprod="opti_adv">View full details</button>
+      </div>
+      <div class="tier best">
+        <span class="flag">Most popular</span>
+        <h3 data-edit="opti.premium">Premium</h3>
+        <div class="pkg" data-edit="opti.reformat-with-playbook-os-custom">Reformat with Playbook OS / Custom OS + Full Optimization</div>
+        <div class="price" data-optiprice="opti_prem">₱1,200</div>
+        <div class="best-for" data-edit="opti.best-for-max-performance">Best for max performance</div>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.fresh-reformat">Fresh reformat</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.everything-in-advanced">Everything in Advanced</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.full-end-to-end-optimization">Full end-to-end optimization</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.3-day-warranty">3-day warranty</span></li></li>
+        </ul>
+        <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p" data-choose="opti_prem">Choose Premium</a>
+        <button class="vdet" data-optiprod="opti_prem">View full details</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tune" class="band">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow" data-edit="opti.what-we-tune">What we tune</div>
+      <h2 data-edit="opti.everything-we-touch">Everything we touch</h2>
+      <p data-edit="opti.a-full-pass-across-windows">A full pass across Windows, your GPU and the system itself — not a one-click "booster."</p>
+    </div>
+    <div class="tune">
+      <div class="tcard">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+        <h3 data-edit="opti.system-windows">System &amp; Windows</h3>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.remove-bloatware-unnecessary-apps">Remove bloatware &amp; unnecessary apps</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.ram-registry-services-tweaks">RAM, registry &amp; services tweaks</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.task-scheduler-device-manager-optimization">Task Scheduler &amp; Device Manager optimization</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.input-responsiveness-tuning">Input responsiveness tuning</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.disable-telemetry-data-collection">Disable telemetry &amp; data collection</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.unpark-cpu-cores-set-cpu">Unpark CPU cores &amp; set CPU affinity</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.power-plan-boost-intel-amd">Power plan boost (Intel &amp; AMD)</span></li></li>
+        </ul>
+      </div>
+      <div class="tcard">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="12" rx="2"/><path d="M6 7V5M18 7V5M7 19v2M17 19v2"/></svg></div>
+        <h3 data-edit="opti.gpu">GPU</h3>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.nvidia-inspector-profile-nvidia">NVIDIA Inspector profile (NVIDIA)</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.updated-optimized-nvidia-driver">Updated / optimized NVIDIA driver</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.amd-radeon-tweaks-rx-gpus">AMD Radeon tweaks (RX GPUs)</span></li></li>
+        </ul>
+        <h3 style="margin-top:22px" data-edit="opti.bios">BIOS</h3>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.basic-tuning-on-basic-tier">Basic tuning on Basic tier</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.advanced-tuning-on-advanced-premium">Advanced tuning on Advanced &amp; Premium</span></li></li>
+        </ul>
+      </div>
+      <div class="tcard">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/></svg></div>
+        <h3 data-edit="opti.optional-add-ons">Optional add-ons</h3>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.discord-steam-optimization-less-ram">Discord &amp; Steam optimization (less RAM)</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.remove-xbox-360-app">Remove Xbox 360 app</span></li></li>
+          <li class="risky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.remove-windows-defender">Remove Windows Defender</span></li></li>
+          <li class="risky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.internet-optimization-slow-connections">Internet optimization (slow connections)</span></li></li>
+          <li class="risky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.gpu-tuning-with-msi-afterburner">GPU tuning with MSI Afterburner</span></li></li>
+        </ul>
+        <p style="margin-top:14px;font-size:12px;color:var(--muted)" data-edit="opti.risky-add-ons-are-only">Risky add-ons are only applied if you ask for them, and explained first.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="warranty">
+  <div class="wrap">
+    <div class="warranty">
+      <div class="wi"><div class="wt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2 4 5v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V5z"/></svg> 1–3 day warranty</div><p data-edit="opti.covered-for-1-to-3">Covered for 1 to 3 days by tier (Basic 1, Advanced 2, Premium 3). Something off? We fix it, no charge.</p></div>
+      <div class="wi"><div class="wt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6 2.3L3 8"/><path d="M3 4v4h4"/></svg> 100% money-back</div><p data-edit="opti.full-refund-while-the-tweaks">Full refund while the tweaks stay unchanged.</p></div>
+      <div class="wi"><div class="wt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/></svg> Rollback</div><p data-edit="opti.we-can-roll-you-back">We can roll you back to your previous Windows 10/11 on claim.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="band">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow" data-edit="opti.how-it-works">How it works</div>
+      <h2 data-edit="opti.what-happens-start-to-finish">What happens, start to finish</h2>
+      <p data-edit="opti.simple-guided-and-you-re">Simple, guided, and you're in control the whole way.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><h3 data-edit="opti.join-open-a-ticket">Join &amp; open a ticket</h3><p data-edit="opti.hop-in-the-discord-and">Hop in the Discord and open a PC Optimization ticket.</p></div>
+      <div class="step"><div class="num">2</div><h3 data-edit="opti.tell-us-your-setup">Tell us your setup</h3><p data-edit="opti.your-pc-specs-the-games">Your PC specs, the games you play, and what feels slow.</p></div>
+      <div class="step"><div class="num">3</div><h3 data-edit="opti.we-optimize">We optimize</h3><p data-edit="opti.we-tune-windows-bios-and">We tune Windows, BIOS and your GPU — guided or remote, your choice.</p></div>
+      <div class="step"><div class="num">4</div><h3 data-edit="opti.test-warranty">Test &amp; warranty</h3><p data-edit="opti.feel-the-difference-and-you">Feel the difference, and you're covered by your tier's warranty.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow" data-edit="opti.results">Results</div>
+      <h2 data-edit="opti.see-it-in-action">See it in action</h2>
+      <p data-edit="opti.a-real-optimization-result-straight">A real optimization result, straight from our TikTok.</p>
+    </div>
+    <div class="vids">
+      <div class="vid"><iframe data-edit-video="opti.video" src="https://www.tiktok.com/player/v1/7711425217733610759" allow="fullscreen" title="seershop optimization result" loading="lazy"></iframe></div>
+    </div>
+    <div class="tiktok-link"><a href="https://www.tiktok.com/@seerluv" target="_blank" rel="noopener">More on @seerluv</a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div class="fbrand">
+        <div class="logo"><span class="mk" role="img" aria-label="seershop logo"></span> seershop</div>
+        <p class="muted" data-edit="footer.about">PC optimization and gaming products, delivered in Discord with a warranty on every order.</p>
+        <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p navcta"><svg class="dicon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 4.4A18 18 0 0 0 15.8 3l-.3.6a16 16 0 0 1 4 1.4 17 17 0 0 0-14.9 0 16 16 0 0 1 4-1.4L8.2 3a18 18 0 0 0-4.5 1.4A18.4 18.4 0 0 0 .6 17a18 18 0 0 0 5.5 2.8l.6-1a12 12 0 0 1-1.9-.9l.5-.3a13 13 0 0 0 11.4 0l.5.3a12 12 0 0 1-1.9.9l.6 1A18 18 0 0 0 23.4 17a18.4 18.4 0 0 0-3.1-12.6ZM8.3 14.3c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Zm7.4 0c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Z"/></svg>Join Discord</a>
+      </div>
+      <div class="fcol"><h4>Shop</h4><a href="/shop">All products</a><a href="/shop?cat=robrun">Rob Run</a><a href="/shop?cat=fivem">FiveM</a><a href="/shop?cat=discord">Discord</a><a href="/shop?cat=steam">Steam</a></div>
+      <div class="fcol"><h4>PC Optimization</h4><a href="/optimization#tiers">Pricing</a><a href="/optimization#tune">What we tune</a><a href="/optimization#warranty">Warranty</a><a href="/optimization#how">How it works</a></div>
+      <div class="fcol"><h4>Help</h4><a href="/account">My account</a><a href="/faq">FAQ</a><a href="/track">Order status</a><a href="/faq#ask">Ask a question</a><a href="/resellers">Reseller packages</a><a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener">Open a ticket</a><a href="https://www.tiktok.com/@seerluv" target="_blank" rel="noopener">TikTok</a></div>
+    </div>
+    <div class="disclaimer">
+      seershop is an independent service and is not affiliated with, endorsed by, or sponsored by Microsoft, Discord, Valve, NVIDIA, AMD, or any other brand mentioned. Optimization results vary by hardware. All orders and support are handled through our Discord server. &copy; <span id="yr"></span> seershop.
+    </div>
+  </div>
+</footer>
+
+<div class="movl" id="movl" aria-hidden="true">
+  <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="mtop">
+      <div class="mh"><h3 id="mTitle"></h3><button class="mx" id="mClose" aria-label="Close">&#10005;</button></div>
+    </div>
+    <div class="mbody" id="mBody"></div>
+    <div class="mfoot"><a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p">Order in Discord</a></div>
+  </div>
+</div>
+
+<button class="totop" id="totop" aria-label="Back to top" hidden>&#8593;</button>
+</body>
+</html>
