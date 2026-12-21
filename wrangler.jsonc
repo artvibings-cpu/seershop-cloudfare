@@ -1,6 +1,6 @@
 {
   // Seer Shop on Cloudflare Workers (free plan).
-  "name": "seershop",
+  "name": "seershop-cloudfare",
   "main": "src/worker.mjs",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -16,7 +16,12 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "seershop-db", "database_id": "74531ee3-3649-4467-bd0e-81bd1df167f8" }
   ],
-
+  
+  "routes": [
+    { "pattern": "seerlight.shop", "custom_domain": true },
+    { "pattern": "www.seerlight.shop", "custom_domain": true }
+  ],
+  
   // Every minute: sticky messages. Every 5 minutes: giveaways, ticket auto-close, reminders, low-stock alerts.
   "triggers": { "crons": ["* * * * *"] },
 
