@@ -2257,7 +2257,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v61";
+var SITE_VERSION = "v62";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -6017,7 +6017,8 @@ var gwView = (g, entries) => ({
 var GW_CLAIM_HOURS = 12;
 async function gwMeta(id) {
   const m = await getJsonSetting(`gw_meta:${id}`, null).catch(() => null);
-  return { roles: [], notify: true, image: "", claimHours: GW_CLAIM_HOURS, deadlines: {}, past: [], log: [], ...m && typeof m === "object" ? m : {} };
+  // allow: only members with one of these roles can join (empty = everyone). deny: members with any of these can't.
+  return { roles: [], allow: [], deny: [], notify: true, image: "", claimHours: GW_CLAIM_HOURS, deadlines: {}, past: [], log: [], ...m && typeof m === "object" ? m : {} };
 }
 var gwMetaSave = (id, m) => setSetting(`gw_meta:${id}`, JSON.stringify(m));
 var gwClaimed = async (gid, uid) => !!(await getSetting(`gw_claim:${gid}:${uid}`));
@@ -6026,7 +6027,13 @@ function gwMessage(g, count, meta, claimed) {
   const ended = g.status !== "running";
   const lines = [];
   if (g.description) lines.push(g.description, "");
-  if (m.roles.length) lines.push(`**For:** ${m.roles.map((r) => `<@&${r}>`).join(" ")}`);
+  if (!ended) {
+    const allow = m.allow || [], deny = m.deny || [];
+    lines.push(`**Who can join:** ${allow.length ? allow.map((r) => `<@&${r}>`).join(" ") : g.requiredRoleId ? `<@&${g.requiredRoleId}>` : "Everyone"}`);
+    if (deny.length) lines.push(`**Can't join:** ${deny.map((r) => `<@&${r}>`).join(" ")}`);
+    if (m.roles.length) lines.push(`**Notified:** ${m.roles.map((r) => `<@&${r}>`).join(" ")}`);
+    lines.push("");
+  }
   if (ended) {
     lines.push(`**Ended** <t:${unix(g.endedAt || Date.now())}:R>`);
     const ws = g.winnerIds || [];
@@ -6040,7 +6047,6 @@ function gwMessage(g, count, meta, claimed) {
     lines.push(`**Winners:** ${g.winners}`);
   }
   lines.push(`**Entries:** ${count}`);
-  if (g.requiredRoleId && !ended) lines.push(`**Who can enter:** <@&${g.requiredRoleId}>`);
   lines.push("---", `-# \u{1F381} Winners claim by pressing **Claim prize**, which opens a giveaway ticket. Claim within **${m.claimHours} hours** or the prize is rerolled.`);
   return {
     content: !ended && m.notify && m.roles.length ? m.roles.map((r) => `<@&${r}>`).join(" ") : "",
@@ -6146,16 +6152,19 @@ async function listGiveaways() {
   const by = new Map(counts.map((c) => [c.id, c.n]));
   const winIds = [...new Set(rows.flatMap((g) => g.winnerIds || []))];
   const names = new Map(winIds.length ? (await db.select({ userId: giveawayEntries.userId, userName: giveawayEntries.userName }).from(giveawayEntries).where(inArray(giveawayEntries.userId, winIds))).map((e) => [e.userId, e.userName]) : []);
+  // Every giveaway's extras and claims in one read, so a long list stays within Cloudflare's per-request limit.
+  const extra = new Map((await db.select({ key: settings.key, value: settings.value }).from(settings).where(sql3`${settings.key} like 'gw_meta:%' or ${settings.key} like 'gw_claim:%'`)).map((r) => [r.key, r.value]));
+  const metaOf = (id) => { let m = null; try { m = JSON.parse(extra.get(`gw_meta:${id}`) || "null"); } catch {} return { roles: [], allow: [], deny: [], notify: true, image: "", claimHours: GW_CLAIM_HOURS, deadlines: {}, past: [], log: [], ...m && typeof m === "object" ? m : {} }; };
+  const metas = new Map(rows.map((g) => [g.id, metaOf(g.id)]));
+  const more = [...new Set([...metas.values()].flatMap((m) => m.log.flatMap((l) => [l.old, l.new])).filter((u) => u && !names.has(u)))];
+  if (more.length) for (const e of await db.select({ userId: giveawayEntries.userId, userName: giveawayEntries.userName }).from(giveawayEntries).where(inArray(giveawayEntries.userId, more))) names.set(e.userId, e.userName);
   const out = [];
   for (const g of rows) {
-    const meta = await gwMeta(g.id);
+    const meta = metas.get(g.id);
     const claims = {};
-    for (const w of g.winnerIds || []) claims[w] = (await gwClaimed(g.id, w)) ? "claimed" : meta.deadlines[w] ? (Date.parse(meta.deadlines[w]) > Date.now() ? "waiting" : "late") : "";
-    const logIds = meta.log.flatMap((l) => [l.old, l.new]).filter(Boolean);
-    const more = logIds.filter((u) => !names.has(u));
-    if (more.length) for (const e of await db.select({ userId: giveawayEntries.userId, userName: giveawayEntries.userName }).from(giveawayEntries).where(inArray(giveawayEntries.userId, more))) names.set(e.userId, e.userName);
+    for (const w of g.winnerIds || []) claims[w] = extra.get(`gw_claim:${g.id}:${w}`) ? "claimed" : meta.deadlines[w] ? (Date.parse(meta.deadlines[w]) > Date.now() ? "waiting" : "late") : "";
     out.push({ ...gwView(g, by.get(g.id) || 0), winnerNames: (g.winnerIds || []).map((w) => names.get(w) || w), claims, deadlines: Object.fromEntries(Object.entries(meta.deadlines).map(([k, v]) => [k, manilaTime(new Date(v))])),
-      claimHours: meta.claimHours, roles: meta.roles, image: meta.image, rerolls: meta.log.map((l) => ({ old: names.get(l.old) || l.old, new: l.new ? names.get(l.new) || l.new : null, why: l.why, time: manilaTime(new Date(l.at)) })) });
+      claimHours: meta.claimHours, roles: meta.roles, allow: meta.allow || [], deny: meta.deny || [], image: meta.image, rerolls: meta.log.map((l) => ({ old: names.get(l.old) || l.old, new: l.new ? names.get(l.new) || l.new : null, why: l.why, time: manilaTime(new Date(l.at)) })) });
   }
   return json({ giveaways: out });
 }
@@ -6176,11 +6185,14 @@ async function saveGiveaway(req, me) {
   if (Number.isNaN(endsAt.getTime()) || endsAt.getTime() < Date.now() + 6e4) throw new HttpError(400, "Choose an end time at least a minute from now.");
   const requiredRoleId = isId2(b.requiredRoleId) ? b.requiredRoleId : null;
   const roles = (Array.isArray(b.roles) ? b.roles : []).map(String).filter(isId2).slice(0, 5);
+  const roleList = (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter(isId2))].slice(0, 15);
+  const allow = roleList(b.allow), deny = roleList(b.deny);
+  if (allow.some((r) => deny.includes(r))) throw new HttpError(400, "A role can't be in both \"Who can join\" and \"Can't join\".");
   const claimHours = Math.floor(Number(b.claimHours) || GW_CLAIM_HOURS);
   if (claimHours < 1 || claimHours > 72) throw new HttpError(400, "Claim time is 1 to 72 hours.");
   const image = b.image ? cleanUrl(b.image, "Banner") : "";
   const [g] = await db.insert(giveaways).values({ prize, description, channelId, winners, endsAt, requiredRoleId, createdBy: me }).returning();
-  const meta = { roles, notify: b.notify !== false, image, claimHours, deadlines: {}, past: [], log: [] };
+  const meta = { roles, allow, deny, notify: b.notify !== false, image, claimHours, deadlines: {}, past: [], log: [] };
   await gwMetaSave(g.id, meta);
   const r = await discordSend("POST", `/channels/${channelId}/messages`, gwMessage(g, 0, meta));
   if (!r.ok) {
@@ -6221,6 +6233,12 @@ async function handleGiveawayInteraction(i, context) {
     return eph("You left the giveaway.");
   }
   if (g.requiredRoleId && !(i.member.roles || []).includes(g.requiredRoleId)) return eph(`You need the <@&${g.requiredRoleId}> role to enter.`);
+  {
+    const m = await gwMeta(gid), mine = i.member.roles || [];
+    const blocked = (m.deny || []).find((r) => mine.includes(r));
+    if (blocked) return eph(`This giveaway isn't open to members with the <@&${blocked}> role.`);
+    if ((m.allow || []).length && !m.allow.some((r) => mine.includes(r))) return eph(`This giveaway is only for ${m.allow.map((r) => `<@&${r}>`).join(", ")}.`);
+  }
   try {
     await db.insert(giveawayEntries).values({ giveawayId: gid, userId: String(user.id), userName: String(user.username) });
   } catch {
