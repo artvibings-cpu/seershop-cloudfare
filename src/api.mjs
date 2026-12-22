@@ -2257,7 +2257,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v62";
+var SITE_VERSION = "v63";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -2572,6 +2572,61 @@ async function styleResponse(res) {
   } catch {}
   return res;
 }
+// ---------- Server rules: "I agree" gives the member role ----------
+var VERIFY_DEFAULTS = { title: "\u{1F4DC} Server rules", button: "I agree", text: "" };
+async function verifySettings() {
+  const [ch, role, title, text, button, msg] = await Promise.all(["verify_channel_id", "verify_role_id", "verify_title", "verify_text", "verify_button", "verify_message_id"].map((k) => getSetting(k)));
+  return { channelId: isId2(ch) ? ch : null, roleId: isId2(role) ? role : null, title: title || VERIFY_DEFAULTS.title, text: text || "", button: button || VERIFY_DEFAULTS.button, messageId: isId2(msg) ? msg : null };
+}
+function verifyMessage(v, tosFallback) {
+  const text = (v.text || tosFallback || "Please read the rules, then press the button below.").slice(0, 4e3);
+  return {
+    embeds: [{ title: v.title.slice(0, 256), description: text, color: BRAND_COLOR, footer: { text: `Press "${v.button}" to unlock the rest of the server` } }],
+    components: [{ type: 1, components: [{ type: 2, style: 3, label: v.button.slice(0, 80), custom_id: "tos:agree", emoji: { name: "\u2705" } }] }],
+    allowed_mentions: { parse: [] }
+  };
+}
+async function saveVerify(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const channelId = String(b.channelId || "").trim(), roleId = String(b.roleId || "").trim();
+  if (!isId2(channelId)) throw new HttpError(400, "Choose the rules channel.");
+  if (!isId2(roleId)) throw new HttpError(400, "Choose the member role to give.");
+  const title = str(b.title, "Title", 256, false) || VERIFY_DEFAULTS.title;
+  const text = str(b.text, "Rules text", 4e3, false);
+  const button = str(b.button, "Button text", 80, false) || VERIFY_DEFAULTS.button;
+  const old = await verifySettings();
+  const v = { channelId, roleId, title, text, button };
+  const msg = verifyMessage(v, await getSetting("tos_text"));
+  let messageId = old.messageId && old.channelId === channelId ? old.messageId : null;
+  if (messageId) {
+    const r = await discordSend("PATCH", `/channels/${channelId}/messages/${messageId}`, msg);
+    if (!r.ok) messageId = null;
+  }
+  if (!messageId) {
+    const r = await discordSend("POST", `/channels/${channelId}/messages`, msg);
+    if (!r.ok) throw new HttpError(502, r.status === 403 ? "The bot can't post in that channel. Give it View Channel, Send Messages and Embed Links there." : "Discord didn't accept the rules post. Try again.");
+    messageId = String(r.data.id);
+    if (old.messageId && old.channelId) await discordSend("DELETE", `/channels/${old.channelId}/messages/${old.messageId}`).catch(() => {});
+  }
+  for (const [k, val] of Object.entries({ verify_channel_id: channelId, verify_role_id: roleId, verify_title: title, verify_text: text, verify_button: button, verify_message_id: messageId })) await setSetting(k, val);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Server rules post", admin: me, note: old.messageId ? "Updated" : "Posted" });
+  return json({ ok: true, messageId, updated: !!(old.messageId && old.messageId === messageId) });
+}
+async function handleVerifyInteraction(i) {
+  if (i.type !== 3 || i.data?.custom_id !== "tos:agree") return null;
+  const eph = (content) => Response.json({ type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] } } });
+  const user = i.member?.user;
+  if (!user || !i.guild_id) return eph("Please press this inside the server.");
+  const v = await verifySettings();
+  if (!v.roleId) return eph("This button isn't set up yet. Please tell a staff member.");
+  if ((i.member.roles || []).includes(v.roleId)) return eph(`You've already agreed, so you have <@&${v.roleId}> and can see the server.`);
+  const r = await discordSend("PUT", `/guilds/${i.guild_id}/members/${user.id}/roles/${v.roleId}`);
+  if (!r.ok) {
+    console.error("verify role", r.status, r.data?.message);
+    return eph("I couldn't give you the role right now. Please tell a staff member.");
+  }
+  return eph(`\u2705 Thanks for agreeing! You now have <@&${v.roleId}>, so the rest of the server is unlocked.`);
+}
 async function routeInteraction(i, context) {
   if (i.type === 2) return await handleCommand(i, context);
   const user = i.member?.user || i.user;
@@ -2580,6 +2635,8 @@ async function routeInteraction(i, context) {
   if (support) return support;
   const gw = await handleGiveawayInteraction(i, context);
   if (gw) return gw;
+  const agree = await handleVerifyInteraction(i);
+  if (agree) return agree;
   if (i.type === 3 && id.startsWith("key:copy:")) return await keyCopy(i, id.slice(9));
   const shop = await handleShopInteraction(i);
   if (shop) return shop;
@@ -3880,7 +3937,39 @@ async function openThreadTicket(kind, member, subject, orderRef, hereId) {
     kind, threadId, parentId: parent, userId: member.id, userName: member.username, subject: (subject || "").slice(0, 400), orderRef: orderRef || null
   }).returning();
   ticketOpenDm(row).catch((e) => console.error("ticket dm", e));
+  await notifyStaff(row, threadId, cfg).catch((e) => console.error("ticket staff notify", e));
   return { threadId, ticket: row, cfg };
+}
+// Members with the staff role (cached 10 minutes). Needs "Server Members Intent" on in the Developer Portal → Bot.
+async function staffMemberIds(roleId) {
+  if (!roleId) return [];
+  const cached = await getJsonSetting("staff_ids_cache", null).catch(() => null);
+  if (cached && cached.role === roleId && Date.now() - cached.at < 10 * 6e4) return cached.ids || [];
+  const guild = await shopGuildId().catch(() => null);
+  if (!guild) return [];
+  const r = await discordGet(`/guilds/${guild}/members?limit=1000`);
+  if (r.status !== 200 || !Array.isArray(r.data)) { console.error("staff list", r.status, r.data?.message); return cached?.role === roleId ? cached.ids || [] : []; }
+  const ids = r.data.filter((m) => !m.user?.bot && (m.roles || []).includes(roleId)).map((m) => String(m.user.id)).slice(0, 40);
+  await setSetting("staff_ids_cache", JSON.stringify({ role: roleId, at: Date.now(), ids }));
+  return ids;
+}
+// Private threads don't let a role ping pull staff in, so staff are mentioned by name (which adds them),
+// and the ticket is also announced in the staff alerts channel when one is set.
+async function notifyStaff(t, threadId, cfg) {
+  const ids = (await staffMemberIds(cfg.staffRoleId)).filter((id) => id !== t.userId);
+  if (ids.length) await discordSend("POST", `/channels/${threadId}/messages`, { content: ids.map((id) => `<@${id}>`).join(" "), allowed_mentions: { users: ids }, keepText: true });
+  const alertCh = await getSetting("ticket_alert_channel_id");
+  if (!isId2(alertCh)) return;
+  const guild = await shopGuildId().catch(() => null);
+  const role = cfg.staffRoleId;
+  await discordSend("POST", `/channels/${alertCh}/messages`, {
+    content: role ? `<@&${role}>` : "",
+    allowed_mentions: role ? { roles: [role] } : { parse: [] },
+    embeds: [{ title: `${STATUS_DOT.pending || "\u{1F7E1}"} New ${KIND_SLUG[t.kind] || "support"} ticket`, color: BRAND_COLOR,
+      description: [`**Member:** <@${t.userId}> (@${t.userName})`, t.orderRef ? `**Order:** \`${t.orderRef}\`` : t.subject ? `**${t.kind === "giveaway" ? "Prize" : "Subject"}:** ${cut(t.subject, 300)}` : "", `**Ticket:** <#${threadId}>`].filter(Boolean).join("\n"),
+      timestamp: (/* @__PURE__ */ new Date()).toISOString() }],
+    components: guild ? [{ type: 1, components: [{ type: 2, style: 5, label: "Open ticket", url: `https://discord.com/channels/${guild}/${threadId}` }] }] : []
+  });
 }
 // The customer gets a DM with the ticket's details and a button to it (Discord settings → Tickets can turn this off).
 async function ticketOpenDm(t) {
@@ -5788,7 +5877,7 @@ async function getSettingsAll() {
       staffRoleId: tk.staffRoleId, vouchChannelId: vch, orderChannelId: och, ticketChannels: tk.channels, welcome: tk.welcome, rewards: { vouch: rv, boost: rb },
       vouchRoles: vr, autoCloseHours: Number(ac) || 0, lowStock: { channelId: isId2(lc) ? lc : null, threshold: Number(lt) || 0 },
       restock: { channelId: isId2(rsc) ? rsc : null, roleId: isId2(rsr) ? rsr : null },
-      ops: await opsSettings(), boostChannelId: isId2(bch) ? bch : null, commands: await (async () => { const o = await builtinOverrides(); return COMMANDS.map((c) => ({ name: c.name, description: (o[c.name] || {}).description || c.description, defaultDescription: c.description, help: COMMAND_HELP[c.name] || "", staff: typeof (o[c.name] || {}).staff === "boolean" ? o[c.name].staff : !!c.default_member_permissions, defaultStaff: !!c.default_member_permissions, on: (o[c.name] || {}).on !== false })); })(),
+      ops: await opsSettings(), boostChannelId: isId2(bch) ? bch : null, ticketAlertChannelId: isId2(await getSetting("ticket_alert_channel_id")) ? await getSetting("ticket_alert_channel_id") : null, verify: await verifySettings(), commands: await (async () => { const o = await builtinOverrides(); return COMMANDS.map((c) => ({ name: c.name, description: (o[c.name] || {}).description || c.description, defaultDescription: c.description, help: COMMAND_HELP[c.name] || "", staff: typeof (o[c.name] || {}).staff === "boolean" ? o[c.name].staff : !!c.default_member_permissions, defaultStaff: !!c.default_member_permissions, on: (o[c.name] || {}).on !== false })); })(),
       customCommands: await customCommands()
     },
     kinds: TICKET_KINDS
@@ -5856,6 +5945,7 @@ async function handleSettingsSave(req, me) {
     const hours = Math.floor(Number(b.autoCloseHours) || 0);
     if (hours < 0 || hours > 720) throw new HttpError(400, "Auto-close must be between 0 and 720 hours.");
     await setSetting("ticket_autoclose_hours", String(hours));
+    if (b.ticketAlertChannelId !== undefined) await setSetting("ticket_alert_channel_id", id(b.ticketAlertChannelId, "staff alerts channel"));
     await setSetting("lowstock_channel_id", id(b.lowStock?.channelId, "low-stock channel"));
     await setSetting("lowstock_threshold", String(Math.max(0, Math.min(1e4, Math.floor(Number(b.lowStock?.threshold) || 0)))));
     await setSetting("restock_channel_id", id(b.restock?.channelId, "restock channel"));
@@ -6607,6 +6697,7 @@ async function staffRoute(path, m, req, me) {
   if (path === "/api/category" && m === "POST") return await handleCategoryRename(req, me);
   if (path === "/api/order" && m === "POST") return await handleOrder(req, me);
   if (path === "/api/vouch-panel" && m === "POST") return await handleVouchPanel(me);
+  if (path === "/api/verify" && m === "POST") return await saveVerify(req, me);
   if (path === "/api/vouch-channel" && m === "POST") return await handleVouchChannel(req, me);
   if (path === "/api/vouch" && m === "DELETE") return await handleVouchDelete(req, me);
   if (path === "/api/export" && m === "GET") return await handleExport();
