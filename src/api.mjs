@@ -1707,12 +1707,18 @@ function codeLabel(c) {
   const parts = [c.kind === "percent" ? `${v}% off` : `${peso(v).replace(".00", "")} off`];
   if (c.kind === "percent" && c.maxDiscount != null) parts.push(`up to ${peso(Number(c.maxDiscount)).replace(".00", "")}`);
   if (c.minPurchase != null) parts.push(`min ${peso(Number(c.minPurchase)).replace(".00", "")}`);
+  const ex = (Array.isArray(c.products) ? c.products : []).filter((a) => String(a).startsWith("!")).map((a) => { const [cat, pr] = a.slice(1).split("\n"); return pr === "*" ? cat : pr; });
+  if (ex.length) parts.push(`not for ${ex.join(", ")}`);
   return parts.join(" \xB7 ");
 }
 // A code's "products" list can hold "Category\nProduct" (every tier), "Category\nProduct\nTier" (one tier)
 // and "*\n*\nTier" (that tier name on every product, e.g. every "7 Days").
 var tierName = (t) => String(t || "").trim().toLowerCase();
 function codeCovers(allowed, l) {
+  // "!Category\n*" or "!Category\nProduct" entries exclude; the rest (if any) is the list the code is limited to.
+  const ex = [...allowed].filter((a) => a.startsWith("!"));
+  for (const e of ex) { const [c, pr] = e.slice(1).split("\n"); if (c === l.category && (pr === "*" || pr === l.product)) return false; }
+  if (ex.length) allowed = new Set([...allowed].filter((a) => !a.startsWith("!")));
   if (!allowed.size) return true;
   const k = pkey(l.category, l.product);
   if (allowed.has(k) || allowed.has(`${k}\n${l.tier}`)) return true;
@@ -2339,7 +2345,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v71";
+var SITE_VERSION = "v72";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -4297,9 +4303,11 @@ function isStaffMember(i, staffRoleId) {
 }
 
 // ---------- Reward codes: one per order after a vouch, one per 30 days of boosting ----------
-var REWARD_DEFAULT = { on: false, kind: "percent", value: 10, cap: null, min: 200, days: 14 };
+var REWARD_DEFAULT = { on: false, kind: "percent", value: 10, cap: null, min: 200, days: 14, noOpti: false };
+// Boost codes: 25% off, capped at P300, not for PC Optimization.
+var BOOST_DEFAULT = { ...REWARD_DEFAULT, value: 25, cap: 300, noOpti: true };
 var BOOST_PERIOD = 30 * 864e5;
-var rewardSettings = (kind) => getJsonSetting(`reward_${kind}`, REWARD_DEFAULT);
+var rewardSettings = async (kind) => ({ ...kind === "boost" ? BOOST_DEFAULT : REWARD_DEFAULT, ...await getJsonSetting(`reward_${kind}`, {}) || {} });
 function rewardText(c) {
   const bits = [codeLabel(c)];
   if (c.expiresAt) bits.push(`valid until ${manilaTime(c.expiresAt)}`);
@@ -4329,7 +4337,7 @@ async function issueReward(kind, userId, sourceKey) {
     value: value.toFixed(2),
     minPurchase: Number(cfg.min) > 0 ? Number(cfg.min).toFixed(2) : null,
     maxDiscount: cfg.kind !== "amount" && Number(cfg.cap) > 0 ? Number(cfg.cap).toFixed(2) : null,
-    products: [],
+    products: cfg.noOpti ? [`!${OPTI_CATEGORY}\n*`] : [],
     expiresAt: Number(cfg.days) > 0 ? new Date(Date.now() + Number(cfg.days) * 864e5) : null,
     maxUses: 1,
     active: true,
@@ -5565,6 +5573,18 @@ async function handleCustomerWipe(req, me) {
   await db.insert(auditLogs).values({ type: "CATALOG", item: `Customer ${uid}`, admin: me, note: b.part === "all" ? `Wiped everything${restock ? ", keys back in stock" : ""}` : `Removed a ${b.part}${restock ? ", keys back in stock" : ""}` });
   return json({ ok: true });
 }
+// Owner only: the keys of each of a customer's deliveries (the same keys they see on their website account).
+async function handleCustomerKeys(req) {
+  const id = String(new URL(req.url).searchParams.get("id") || "");
+  if (!/^\d{17,20}$/.test(id)) throw new HttpError(400, "That isn't a Discord user ID.");
+  const logs = await db.select({ id: auditLogs.id }).from(auditLogs).where(and4(eq8(auditLogs.type, "DISPENSE"), sql3`${auditLogs.recipient} like ${"%(" + id + ")"}`)).orderBy(desc3(auditLogs.id)).limit(200);
+  const out = {};
+  for (const part of chunks(logs.map((l) => l.id), 90)) {
+    const ks = await db.select({ id: stockKeys.id, log: stockKeys.dispensedLogId, value: stockKeys.value }).from(stockKeys).where(inArray(stockKeys.dispensedLogId, part)).orderBy(asc4(stockKeys.id));
+    for (const k of ks) (out[k.log] = out[k.log] || []).push({ id: k.id, value: k.value });
+  }
+  return json({ keys: out });
+}
 async function handleCustomerOne(req) {
   const id = String(new URL(req.url).searchParams.get("id") || "");
   const [h, member, rc, bl] = await Promise.all([customerHistory(id, true), shopGuildId().then((g) => resolveCustomer(id, g)).catch(() => null), resellerSettings().catch(() => null), blockList().catch(() => [])]);
@@ -6184,7 +6204,7 @@ function cleanReward(v) {
   const kind = v.kind === "amount" ? "amount" : "percent";
   const value = num(v.value, kind === "percent" ? 100 : 1e6);
   if (v.on && !(value > 0)) throw new HttpError(400, "Set the reward discount to more than 0.");
-  return { on: !!v.on, kind, value: value || 0, cap: kind === "percent" ? num(v.cap, 1e6) : null, min: num(v.min, 1e6) || 0, days: Math.floor(num(v.days, 365) || 0) };
+  return { on: !!v.on, kind, value: value || 0, cap: kind === "percent" ? num(v.cap, 1e6) : null, min: num(v.min, 1e6) || 0, days: Math.floor(num(v.days, 365) || 0), noOpti: !!v.noOpti };
 }
 async function handleSettingsSave(req, me) {
   const b = await req.json().catch(() => ({}));
@@ -7017,6 +7037,7 @@ async function staffRoute(path, m, req, me) {
   if (path === "/api/wheel/admin" && m === "POST") return await handleWheelSave(req, me);
   if (path === "/api/warranty" && m === "POST") return await handleWarrantySave(req, me);
   if (path === "/api/customers/one" && m === "GET") return await handleCustomerOne(req);
+  if (path === "/api/customers/keys" && m === "GET") return await handleCustomerKeys(req);
   if (path === "/api/customers/wipe" && m === "POST") return await handleCustomerWipe(req, me);
   if (path === "/api/ops" && m === "POST") return await handleOpsSave(req, me);
   if (path === "/api/resellers" && m === "POST") return await handleResellersSave(req, me);
@@ -7054,9 +7075,19 @@ async function scheduledTick(minute) {
   if (minute % 5 === 0) {
     await handleCron(new Request("https://worker.internal/api/cron", { method: "POST", headers: { "x-cron-key": secretFor("cron") } }));
     await fixShopName().catch((e) => console.error("shop name", e));
+    await boostRewardV72().catch((e) => console.error("boost reward", e));
   }
 }
 // The shop is written "seershop": saved texts (also ones restored from an older backup) are kept in line.
+async function boostRewardV72() {
+  if (await getSetting("mig_boost_v72")) return;
+  const cur = await getJsonSetting("reward_boost", {}) || {};
+  await setSetting("reward_boost", JSON.stringify({ ...REWARD_DEFAULT, ...cur, kind: "percent", value: 25, cap: 300, noOpti: true }));
+  await db.update(discountCodes).set({ kind: "percent", value: "25.00", maxDiscount: "300.00", products: [`!${OPTI_CATEGORY}\n*`] })
+    .where(and4(eq8(discountCodes.source, "boost"), eq8(discountCodes.uses, 0)));
+  await setSetting("mig_boost_v72", "1");
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Boost reward", admin: "Discord bot", note: "Set to 25% off, up to P300, not for PC Optimization (unused boost codes updated too)" });
+}
 async function fixShopName() {
   await db.execute(sql3`update settings set value = replace(replace(value, 'Seer Shop', 'seershop'), 'SeerShop', 'seershop') where value like '%Seer Shop%' or value like '%SeerShop%'`);
   await db.execute(sql3`update bot_messages set data = replace(replace(data, 'Seer Shop', 'seershop'), 'SeerShop', 'seershop'), name = replace(name, 'Seer Shop', 'seershop') where data like '%Seer Shop%' or data like '%SeerShop%' or name like '%Seer Shop%'`);
