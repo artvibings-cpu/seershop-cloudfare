@@ -1771,7 +1771,7 @@
       <form id="sd-form" onsubmit="saveSettings(event, 'discord')">
         <div class="preview-warn ch-warn hidden" style="margin-bottom:14px"></div>
         <div class="st-index">
-          <a href="#sdg-setup" onclick="return stJump(this)">Setup</a><a href="#sdg-tickets" onclick="return stJump(this)">Tickets</a><a href="#sdg-alerts" onclick="return stJump(this)">Alerts</a><a href="#sdg-rewards" onclick="return stJump(this)">Vouches and rewards</a><a href="#sdc-texts" onclick="return stJump(this)">Bot replies</a><a href="#sdg-cmds" onclick="return stJump(this)">Commands</a>
+          <a href="#sdg-setup" onclick="return stJump(this)">Setup</a><a href="#sdg-rules" onclick="return stJump(this)">Rules</a><a href="#sdg-tickets" onclick="return stJump(this)">Tickets</a><a href="#sdg-alerts" onclick="return stJump(this)">Alerts</a><a href="#sdg-rewards" onclick="return stJump(this)">Vouches and rewards</a><a href="#sdc-texts" onclick="return stJump(this)">Bot replies</a><a href="#sdg-cmds" onclick="return stJump(this)">Commands</a>
         </div>
         <div class="sd-grp" id="sdg-setup"><h2>Setup</h2><p>Check the bot, and tell it who your staff are.</p></div>
         <section class="panel st-card" id="sdc-health">
@@ -1786,10 +1786,34 @@
             <div><label for="sd-och">"How to order" channel</label><select id="sd-och"></select></div>
           </div>
         </section>
+        <div class="sd-grp" id="sdg-rules"><h2>Rules and member role</h2><p>New members press "I agree" on your rules to get the member role, which unlocks the other channels.</p></div>
+        <section class="panel st-card" id="sdc-rules">
+          <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span><div><h3>Server rules</h3><p>The rules post with an "I agree" button. Pressing it gives the member role.</p></div></div>
+          <div class="edit-grid g3">
+            <div><label for="vf-ch">Rules channel</label><select id="vf-ch"></select></div>
+            <div><label for="vf-role">Role to give</label><select id="vf-role" onchange="vfPv()"></select></div>
+            <div><label for="vf-btn">Button text</label><input id="vf-btn" type="text" maxlength="80" placeholder="I agree" oninput="vfPv()" /></div>
+          </div>
+          <label for="vf-title">Title</label>
+          <input id="vf-title" type="text" maxlength="256" placeholder="📜 Server rules" oninput="vfPv()" />
+          <label for="vf-text">Rules</label>
+          <textarea id="vf-text" rows="7" maxlength="4000" data-fmt oninput="vfPv()" style="font-family:inherit;font-size:13px" placeholder="Leave empty to use your website Terms of Service."></textarea>
+          <div class="st-prev"><div class="sub" style="margin:12px 0 6px">Preview</div><div class="dpv" id="vf-pv"></div></div>
+          <div class="btn-row" style="margin-top:12px"><button type="button" class="btn btn-primary" id="btn-vf" onclick="vfPost()">Post rules</button><span class="sub" id="vf-state"></span></div>
+          <details class="tip" style="margin-top:12px"><summary class="sub" style="cursor:pointer">How to hide the other channels until members agree</summary>
+            <ol class="sub" style="margin:8px 0 0 18px;line-height:1.7">
+              <li>In Discord: <b>Server Settings → Roles</b>. Drag the bot's role <b>above</b> the member role, and make sure the bot has <b>Manage Roles</b>.</li>
+              <li>For each category (except the rules channel): <b>Edit Category → Permissions</b>. Set <b>@everyone</b> → View Channel ✖, and the member role → View Channel ✔.</li>
+              <li>Rules channel: <b>@everyone</b> → View Channel ✔ and Send Messages ✖, so new members can read it and press the button.</li>
+              <li>Keep staff-only channels as they are (staff role only).</li>
+            </ol></details>
+        </section>
         <div class="sd-grp" id="sdg-tickets"><h2>Tickets</h2><p>Which channel each kind of ticket opens in, and the first message in it.</p></div>
         <section class="panel st-card" id="sdc-tickets">
           <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/></svg></span><div><h3>Tickets</h3><p>Private threads in these text channels. The bot needs Create Private Threads, Send Messages in Threads and Manage Threads; staff need Manage Threads.</p></div></div>
-          <div class="edit-grid g3"><div><label for="sd-ac">Auto-close quiet tickets after (hours)</label><input id="sd-ac" type="number" min="0" max="720" placeholder="0 = never" /></div></div>
+          <div class="edit-grid g3"><div><label for="sd-ac">Auto-close quiet tickets after (hours)</label><input id="sd-ac" type="number" min="0" max="720" placeholder="0 = never" /></div>
+            <div><label for="sd-tac">Staff alerts channel</label><select id="sd-tac"></select></div></div>
+          <div class="hint" style="margin:-4px 0 12px">Every new ticket adds the staff role's members to its private thread by name, so they get pinged and see it in their list. This needs <b>Server Members Intent</b> on (Developer Portal → Bot). With an alerts channel set, each new ticket is also posted there with a link.</div>
           <label class="check-row" style="margin:0 0 12px"><input type="checkbox" id="sd-dmt" checked /> DM the customer when their ticket opens, with its details and a button to it</label>
           <div id="sd-tickets"></div>
           <div class="hint">Warranty claim tickets are set with the warranty rules: <button type="button" class="link-btn" onclick="navGo('d-warranty')">Catalog → Warranty</button>.</div>
@@ -2471,6 +2495,31 @@
     }
 
     // Example of the restock alert the bot posts (uses a real product from the Inventory).
+    // ---------- Server rules post ----------
+    let VF = {};
+    function vfPv() {
+      const el = document.getElementById("vf-pv"); if (!el) return;
+      const btn = document.getElementById("vf-btn").value.trim() || "I agree", title = document.getElementById("vf-title").value.trim() || "📜 Server rules";
+      const text = document.getElementById("vf-text").value.trim() || (ST && ST.website && ST.website.tos) || "Please read the rules, then press the button below.";
+      const rs = document.getElementById("vf-role"), role = rs && rs.value ? rs.options[rs.selectedIndex].text : "@Member";
+      document.getElementById("btn-vf").textContent = VF.messageId ? "Update rules post" : "Post rules";
+      document.getElementById("vf-state").textContent = VF.messageId ? "Posted. Updating edits the same message, so the button keeps working." : "";
+      el.innerHTML = `<div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>
+        <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-t">${esc(title)}</div><div class="dpv-d">${mdBlock(text)}</div><div class="sm">Press "${esc(btn)}" to unlock the rest of the server</div></div>
+        <div class="dpv-btns dpv-out"><span class="dpv-btn success">✅ ${esc(btn)}</span></div>
+        <div class="sub" style="margin-top:8px">When pressed, the member gets <b>${esc(role)}</b> and a private "Thanks for agreeing" reply.</div>`;
+    }
+    async function vfPost() {
+      const body = { channelId: document.getElementById("vf-ch").value, roleId: document.getElementById("vf-role").value, title: document.getElementById("vf-title").value.trim(), text: document.getElementById("vf-text").value.trim(), button: document.getElementById("vf-btn").value.trim() };
+      if (!body.channelId) return toast("Choose the rules channel.");
+      if (!body.roleId) return toast("Choose the role to give.");
+      const role = document.getElementById("vf-role").options[document.getElementById("vf-role").selectedIndex].text;
+      if (!await ask(VF.messageId && VF.channelId === body.channelId ? `Update the rules post in #${chName(body.channelId)}?` : `Post the rules in #${chName(body.channelId)}? Members who press the button get ${role}.${VF.messageId ? " The old post is removed." : ""}`)) return;
+      const btn = document.getElementById("btn-vf"); setBusy(btn, true);
+      try { const r = await api("/api/verify", body); VF = { ...body, messageId: r.messageId }; toast(r.updated ? "Rules post updated" : "Rules posted"); }
+      catch (x) { toast(x.message); }
+      setBusy(btn, false); vfPv();
+    }
     function rsPreview() {
       const el = document.getElementById("sd-rs-prev"); if (!el || !S || !S.summary) return;
       const rows = S.summary.filter(r => !r.hidden && (r.tierList || []).some(t => !t.hidden));
@@ -4206,6 +4255,7 @@
     // Channel pickers: channels that fit this feature first ("Suggested"), then only public or only staff-only
     // channels (whichever the feature needs), grouped by Discord category. "Show all channels…" lists the rest.
     const CH_SCOPES = {
+      rules: [/rule|tos|term|verify|welcome|start/, "pub"], alerts: [/alert|ticket|staff|log|notif/, "staff"],
       vouch: [/vouch|review|feedback|rep/, "pub"], order: [/how-to|order|guide|info/, "pub"], restock: [/restock|stock|drop|update/, "pub"], boost: [/boost/, "pub"],
       giveaway: [/giveaway|event|prize/, "pub"], post: [null, "pub"], lowstock: [/stock|alert|log|staff/, "staff"], report: [/report|log|sales|staff/, "staff"],
       warranty: [/warrant|claim|replace/, "staff"], t_checkout: [/order|checkout|purchase|ticket/, "staff"], t_inquiry: [/question|inquir|ask|ticket/, "staff"],
@@ -5786,6 +5836,14 @@
       document.getElementById("sd-rc").innerHTML = roleOpts(d.vouchRoles?.customer, "None");
       document.getElementById("sd-ro").innerHTML = roleOpts(d.vouchRoles?.optimized, "None");
       document.getElementById("sd-ac").value = d.autoCloseHours || "";
+      document.getElementById("sd-tac").innerHTML = chOpts(ch, d.ticketAlertChannelId, "Off", "alerts");
+      { const v = d.verify || {}; VF = v;
+        document.getElementById("vf-ch").innerHTML = chOpts(ch, v.channelId, "Choose a channel", "rules");
+        document.getElementById("vf-role").innerHTML = roleOpts(v.roleId, "Choose a role");
+        document.getElementById("vf-btn").value = v.button && v.button !== "I agree" ? v.button : "";
+        document.getElementById("vf-title").value = v.title && v.title !== "📜 Server rules" ? v.title : "";
+        document.getElementById("vf-text").value = v.text || "";
+        vfPv(); }
       document.getElementById("sd-lc").innerHTML = chOpts(ch, d.lowStock?.channelId, "Off", "lowstock");
       document.getElementById("sd-lt").value = d.lowStock?.threshold || "";
       document.getElementById("sd-rsc").innerHTML = chOpts(ch, d.restock?.channelId, "Off", "restock");
@@ -6681,7 +6739,7 @@
           const f = n => r.querySelector(`[data-f="${n}"]`);
           rewards[r.dataset.rw] = { on: f("on").checked, kind: f("kind").value, value: f("value").value, cap: f("cap").value, min: f("min").value, days: f("days").value };
         });
-        body = { section, staffRoleId: document.getElementById("sd-role").value, vouchChannelId: document.getElementById("sd-vch").value, orderChannelId: document.getElementById("sd-och").value, ticketChannels, welcome, rewards,
+        body = { section, ticketAlertChannelId: document.getElementById("sd-tac").value, staffRoleId: document.getElementById("sd-role").value, vouchChannelId: document.getElementById("sd-vch").value, orderChannelId: document.getElementById("sd-och").value, ticketChannels, welcome, rewards,
           vouchRoles: { customer: document.getElementById("sd-rc").value, optimized: document.getElementById("sd-ro").value },
           autoCloseHours: document.getElementById("sd-ac").value, lowStock: { channelId: document.getElementById("sd-lc").value, threshold: document.getElementById("sd-lt").value },
           restock: { channelId: document.getElementById("sd-rsc").value, roleId: document.getElementById("sd-rsr").value },
