@@ -388,7 +388,7 @@
     .dpv-ping { color: #c9cdfb; background: rgba(88,101,242,.3); border-radius: 3px; padding: 0 2px; font-weight: 500; }
     .dpv-content { margin: 0 0 6px 40px; font-size: 14px; }
     .dpv-auth { font-size: 12px; font-weight: 600; color: #dbdee1; margin-bottom: 4px; }
-    .dpv-t { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+    .dpv-t { font-weight: 800; font-size: 24px; line-height: 1.25; margin-bottom: 8px; }
     .dpv-d p { margin: 0 0 8px; } .dpv-sm { font-size: 12px; color: #949ba4; margin-top: 4px; }
     .dpv-thumb { float: right; width: 80px; height: 80px; object-fit: cover; border-radius: 6px; margin-left: 12px; }
     .color-row input[type=color] { width: 44px; height: 38px; padding: 2px; margin: 0; }
@@ -684,6 +684,12 @@
     .fmt { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
     .fmt button { background: var(--raised); border: 1px solid var(--border); color: var(--muted); border-radius: 6px; min-width: 30px; height: 28px; padding: 0 8px; font: 600 12px var(--mono); cursor: pointer; }
     .fmt button:hover { color: var(--text); border-color: var(--border-strong); }
+    .fmt .fmt-ins { color: #c9cdfb; }
+    .fmt .fmt-pick { width: auto; min-width: 200px; height: 28px; padding: 0 8px; margin: 0; font-size: 12px; }
+    .dpv-role { background: rgba(88,101,242,.22); color: #c9cdfb; border-radius: 3px; padding: 0 3px; font-weight: 500; }
+    .dpv h1, .dpv-d h1, .dpv-box h1 { font-size: 24px; line-height: 1.25; font-weight: 800; color: #f2f3f5; margin: 4px 0 8px; }
+    .dpv h2, .dpv-d h2, .dpv-box h2 { font-size: 20px; line-height: 1.25; font-weight: 800; margin: 4px 0 6px; }
+    .dpv h3, .dpv-d h3, .dpv-box h3 { font-size: 16px; line-height: 1.3; font-weight: 700; margin: 4px 0 4px; }
     .tagp { font-size: 10px; border: 1px solid rgba(255,201,74,.45); color: #FFC94A; border-radius: 3px; padding: 0 5px; margin-left: 6px; }
     .tier-row { grid-template-columns: 18px minmax(110px, 1.3fr) 90px minmax(120px, 1fr) minmax(130px, 1fr) minmax(130px, 1fr) auto 24px; }
     @media (max-width: 1100px) { .tier-row { grid-template-columns: 18px 1fr 1fr; } }
@@ -1792,14 +1798,14 @@
         </section>
         <div class="sd-grp" id="sdg-rules"><h2>Terms and member role</h2><p>New members only see your TOS and rules channels. They view the roles, press "I agree", and get the member role, which unlocks the rest.</p></div>
         <section class="panel st-card" id="sdc-rules">
-          <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span><div><h3>Terms of Service post</h3><p>Your terms with a greyed-out "I agree" and a "Roles" button. The working "I agree" appears after a member views the roles.</p></div></div>
+          <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span><div><h3>Terms of Service post</h3><p>Your terms with "I agree" and "Roles" buttons. "I agree" only works after the member has viewed the roles.</p></div></div>
           <div class="edit-grid g3">
             <div><label for="vf-ch">TOS channel</label><select id="vf-ch"></select></div>
             <div><label for="vf-role">Role to give</label><select id="vf-role" onchange="vfPv()"></select></div>
             <div><label for="vf-btn">Button text</label><input id="vf-btn" type="text" maxlength="80" placeholder="I agree" oninput="vfPv()" /></div>
           </div>
           <label for="vf-title">Title</label>
-          <input id="vf-title" type="text" maxlength="256" placeholder="📜 Terms of Service" oninput="vfPv()" />
+          <input id="vf-title" type="text" maxlength="256" placeholder="Terms of Service" oninput="vfPv()" />
           <label for="vf-text">Terms</label>
           <textarea id="vf-text" rows="7" maxlength="4000" data-fmt oninput="vfPv()" style="font-family:inherit;font-size:13px" placeholder="Leave empty to use your website Terms of Service."></textarea>
           <label>Roles list <span class="sub" style="text-transform:none;letter-spacing:0">(shown when members press "Roles")</span></label>
@@ -2519,7 +2525,7 @@
     const vfRoles = () => [...document.querySelectorAll("#vf-roles .vf-row")].map(r => ({ roleId: r.querySelector("select").value, text: r.querySelector("input").value.trim() })).filter(r => r.roleId);
     function vfPv() {
       const el = document.getElementById("vf-pv"); if (!el) return;
-      const btn = document.getElementById("vf-btn").value.trim() || "I agree", title = document.getElementById("vf-title").value.trim() || "📜 Terms of Service";
+      const btn = document.getElementById("vf-btn").value.trim() || "I agree", title = document.getElementById("vf-title").value.trim() || "Terms of Service";
       const text = document.getElementById("vf-text").value.trim() || (ST && ST.website && ST.website.tos) || "Please read our terms, then view the roles to agree.";
       const rs = document.getElementById("vf-role"), role = rs && rs.value ? rs.options[rs.selectedIndex].text : "@Member";
       const rname = id => "@" + ((vfRoleList().find(r => r.id === id) || {}).name || "role");
@@ -2528,15 +2534,14 @@
       const head = `<div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>`;
       const rl = vfRoles();
       el.innerHTML = `${head}
-        <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-t">${esc(title)}</div><div class="dpv-d">${mdBlock(text)}</div><div class="sm">Press "Roles" to view the server roles, then "${esc(btn)}" to unlock the server</div></div>
-        <div class="dpv-btns dpv-out"><span class="dpv-btn success" style="opacity:.45;cursor:not-allowed" title="Greyed out on the post">${esc(btn)}</span><span class="dpv-btn">Roles</span></div>
+        <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-t">${esc(title)}</div><div class="dpv-d">${mdBlock(text)}</div><div class="sm">View the roles first, then press "${esc(btn)}" to unlock the server</div></div>
+        <div class="dpv-btns dpv-out"><span class="dpv-btn success">${esc(btn)}</span><span class="dpv-btn">Roles</span></div>
         <div class="sub" style="margin:14px 0 6px">After pressing <b>Roles</b> (only they can see this):</div>
         ${head}
         <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-t">Server roles</div><div class="sm" style="margin-bottom:8px">How you get each role</div>
           ${rl.length ? rl.map(r => `<div style="margin-bottom:8px"><b>${esc(rname(r.roleId))}</b><div>${esc(r.text)}</div></div>`).join("") : `<div class="sub">Add roles above.</div>`}
-          <div class="sm">Press "${esc(btn)}" to accept the terms and unlock the server</div></div>
-        <div class="dpv-btns dpv-out"><span class="dpv-btn success">✅ ${esc(btn)}</span></div>
-        <div class="sub" style="margin-top:8px">Pressing it gives <b>${esc(role)}</b>.</div>`;
+          <div class="sm">Now press "${esc(btn)}" on the terms to unlock the server</div></div>
+        <div class="sub" style="margin-top:8px">"${esc(btn)}" only works after a member has viewed the roles; before that it privately asks them to press Roles first. Once it works, they get <b>${esc(role)}</b>.</div>`;
     }
     async function vfPost() {
       const body = { channelId: document.getElementById("vf-ch").value, roleId: document.getElementById("vf-role").value, title: document.getElementById("vf-title").value.trim(), text: document.getElementById("vf-text").value.trim(), button: document.getElementById("vf-btn").value.trim(), roles: vfRoles() };
@@ -4421,22 +4426,22 @@
     ];
     const PRESETS = {
       blank: { label: "Blank post", kind: "card", name: "", data: {} },
-      announcement: { label: "Announcement", kind: "card", name: "Announcement", data: { title: "📣 Announcement", body: "Write the news here in one or two short lines.\n---\n### Details\n- First point\n- Second point\n---\n-# Questions? Open a ticket and we'll help.", color: "#6fd3ff", footer: "Seer Shop", buttons: [SHOP_BTN()] } },
+      announcement: { label: "Announcement", kind: "card", name: "Announcement", data: { title: "Announcement", body: "Write the news here in one or two short lines.\n---\n### Details\n- First point\n- Second point\n---\n-# Questions? Open a ticket and we'll help.", color: "#6fd3ff", footer: "Seer Shop", buttons: [SHOP_BTN()] } },
       sale: { label: "Sale announcement (from the pop-up)", tpl: "sale" },
-      newproduct: { label: "New product (with banner)", tpl: "newproduct", kind: "card", name: "New product", data: { title: "✨ New in the shop", body: "", color: "#3b82f6", footer: "Seer Shop · Prices in PHP", inside: true, imageTop: true, buttons: [SHOP_BTN(), BROWSE_BTN()] } },
-      restock: { label: "Restock", kind: "card", name: "Restock", data: { title: "🟢 Back in stock", body: "**Product name** is available again.\n---\n- 7 Days · **₱000**\n- 30 Days · **₱000**\n---\n-# Stock is limited. First come, first served.", color: "#5cf0b5", footer: "Seer Shop", buttons: [BROWSE_BTN("success"), SHOP_BTN()] } },
-      update: { label: "Shop update", kind: "card", name: "Shop update", data: { title: "🛠️ Shop update", body: "### New\n- …\n### Changed\n- …\n### Fixed\n- …", color: "#6fd3ff", footer: "Seer Shop" } },
-      maintenance: { label: "Maintenance / pause", kind: "card", name: "Maintenance", data: { title: "⏸️ Orders are paused", body: "We're doing maintenance and will be back soon.\n---\n**Back by:** time here\nOpen tickets are still answered.\n-# Thanks for your patience.", color: "#f5c451", footer: "Seer Shop" } },
-      welcome: { label: "Welcome", kind: "card", name: "Welcome", data: { title: "👋 Welcome to Seer Shop", body: "Gaming products and PC optimization, delivered here in Discord.\n---\n### Start here\n- Read the rules\n- See how to order\n- Ask questions in a ticket\n---\n-# Every order comes with a warranty.", color: "#6fd3ff", footer: "Seer Shop", buttons: [SHOP_BTN(), BROWSE_BTN()] } },
-      order: { label: "How to order", kind: "card", name: "How to order", data: { title: "🛒 How to order", body: "**1.** Pick a product and tier in the shop.\n**2.** Check out with your Discord username.\n**3.** A private ticket opens here. Pay there and get your order in the same ticket.\n---\n-# Questions? Read the FAQ or open a ticket.", color: "#6fd3ff", footer: "Seer Shop", buttons: [SHOP_BTN(), { type: "link", label: "FAQ", url: SITE + "/faq" }] } },
-      payment: { label: "Payment methods", kind: "card", name: "Payment methods", data: { title: "💳 Payment methods", body: "We accept:\n- **GCash**\n- **Maya**\n- **Bank transfer**\n---\nSend your payment in your ticket and attach the receipt.\n-# Never send payment outside your ticket.", color: "#6fd3ff", footer: "Seer Shop" } },
-      rules: { label: "Rules", kind: "card", name: "Rules", data: { title: "📜 Server rules", body: "**1.** Be respectful to everyone.\n**2.** No scams, spam or advertising.\n**3.** Orders and support go through tickets only.\n**4.** Don't share keys or accounts you bought.\n---\n-# Breaking the rules can get you removed from the server.", color: "#8b98ab", footer: "Seer Shop" } },
-      tickets: { label: "Ticket buttons", kind: "card", name: "Ticket buttons", data: { title: "🎫 How can we help?", body: "**Want to buy?** Press **Purchase** to open the shop.\n**Have a question?** Press **Question**.\n**Won a giveaway or have a problem?** Use the buttons below.\n-# Only you and our staff can see your ticket.", color: "#6fd3ff", footer: "Seer Shop", buttons: [{ type: "link", label: "Purchase", url: SITE + "/shop" }, { type: "link", label: "Question", url: SITE + "/faq#ask" }, { type: "ticket", kind: "giveaway", label: "Claim a giveaway", style: "success" }, { type: "ticket", kind: "warranty", label: "Warranty claim", style: "primary" }, { type: "ticket", kind: "concern", label: "Report a concern", style: "secondary" }] } },
-      support: { label: "Support / concerns", kind: "card", name: "Support", data: { title: "🧰 Need help with an order?", body: "Press the button and tell us what happened.\nInclude your **Transaction ID** if it's about an order.\n-# Only you and our staff can see your ticket.", color: "#f5c451", footer: "Seer Shop", buttons: [{ type: "ticket", kind: "concern", label: "Report a concern", style: "danger" }] } },
-      warranty: { label: "Warranty claims", kind: "card", name: "Warranty claims", data: { title: "🛡️ Something stopped working?", body: "Press **Warranty claim** and enter your **Transaction ID** (it's on your receipt).\nThe bot checks your warranty and opens a private ticket.\n---\n-# Vouch after delivery to keep your warranty.", color: "#6fd3ff", footer: "Seer Shop", buttons: [{ type: "ticket", kind: "warranty", label: "Warranty claim", style: "primary" }] } },
-      vouch: { label: "Vouch panel", kind: "card", name: "Vouch panel", data: { title: "⭐ Leave a vouch", body: "Bought from us? Press the button, enter your **Transaction ID** and rate your order.\n-# You get a discount code after vouching.", color: "#f5c451", footer: "Seer Shop", buttons: [{ type: "vouch", label: "Leave a vouch", style: "primary" }] } },
-      giveawayclaim: { label: "Giveaway claim", kind: "card", name: "Giveaway claim", data: { title: "🎉 Won a giveaway?", body: "Press the button to claim your prize.\nThe bot checks the winner list for you, and staff hand out your prize in your ticket.", color: "#5cf0b5", footer: "Seer Shop", buttons: [{ type: "ticket", kind: "giveaway", label: "Claim my prize", style: "success" }] } },
-      boost: { label: "Boost reward", kind: "card", name: "Boost reward", data: { title: "💎 Boost rewards", body: "Boost the server and get a discount code for every boost, plus one more for every 30 days you keep boosting.\n---\nType **/claim** or press the button to get your codes.", color: "#ff73fa", footer: "Seer Shop", buttons: [{ type: "boost", label: "Claim my reward", style: "primary" }] } },
+      newproduct: { label: "New product (with banner)", tpl: "newproduct", kind: "card", name: "New product", data: { title: "New in the shop", body: "", color: "#3b82f6", footer: "Seer Shop · Prices in PHP", inside: true, imageTop: true, buttons: [SHOP_BTN(), BROWSE_BTN()] } },
+      restock: { label: "Restock", kind: "card", name: "Restock", data: { title: "Back in stock", body: "**Product name** is available again.\n---\n- 7 Days · **₱000**\n- 30 Days · **₱000**\n---\n-# Stock is limited. First come, first served.", color: "#5cf0b5", footer: "Seer Shop", buttons: [BROWSE_BTN("success"), SHOP_BTN()] } },
+      update: { label: "Shop update", kind: "card", name: "Shop update", data: { title: "Shop update", body: "### New\n- …\n### Changed\n- …\n### Fixed\n- …", color: "#6fd3ff", footer: "Seer Shop" } },
+      maintenance: { label: "Maintenance / pause", kind: "card", name: "Maintenance", data: { title: "Orders are paused", body: "We're doing maintenance and will be back soon.\n---\n**Back by:** time here\nOpen tickets are still answered.\n-# Thanks for your patience.", color: "#f5c451", footer: "Seer Shop" } },
+      welcome: { label: "Welcome", kind: "card", name: "Welcome", data: { title: "Welcome to Seer Shop", body: "Gaming products and PC optimization, delivered here in Discord.\n---\n### Start here\n- Read the rules\n- See how to order\n- Ask questions in a ticket\n---\n-# Every order comes with a warranty.", color: "#6fd3ff", footer: "Seer Shop", buttons: [SHOP_BTN(), BROWSE_BTN()] } },
+      order: { label: "How to order", kind: "card", name: "How to order", data: { title: "How to order", body: "**1.** Pick a product and tier in the shop.\n**2.** Check out with your Discord username.\n**3.** A private ticket opens here. Pay there and get your order in the same ticket.\n---\n-# Questions? Read the FAQ or open a ticket.", color: "#6fd3ff", footer: "Seer Shop", buttons: [SHOP_BTN(), { type: "link", label: "FAQ", url: SITE + "/faq" }] } },
+      payment: { label: "Payment methods", kind: "card", name: "Payment methods", data: { title: "Payment methods", body: "We accept:\n- **GCash**\n- **Maya**\n- **Bank transfer**\n---\nSend your payment in your ticket and attach the receipt.\n-# Never send payment outside your ticket.", color: "#6fd3ff", footer: "Seer Shop" } },
+      rules: { label: "Rules", kind: "card", name: "Rules", data: { title: "Server rules", body: "**1.** Be respectful to everyone.\n**2.** No scams, spam or advertising.\n**3.** Orders and support go through tickets only.\n**4.** Don't share keys or accounts you bought.\n---\n-# Breaking the rules can get you removed from the server.", color: "#8b98ab", footer: "Seer Shop" } },
+      tickets: { label: "Ticket buttons", kind: "card", name: "Ticket buttons", data: { title: "How can we help?", body: "**Want to buy?** Press **Purchase** to open the shop.\n**Have a question?** Press **Question**.\n**Won a giveaway or have a problem?** Use the buttons below.\n-# Only you and our staff can see your ticket.", color: "#6fd3ff", footer: "Seer Shop", buttons: [{ type: "link", label: "Purchase", url: SITE + "/shop" }, { type: "link", label: "Question", url: SITE + "/faq#ask" }, { type: "ticket", kind: "giveaway", label: "Claim a giveaway", style: "success" }, { type: "ticket", kind: "warranty", label: "Warranty claim", style: "primary" }, { type: "ticket", kind: "concern", label: "Report a concern", style: "secondary" }] } },
+      support: { label: "Support / concerns", kind: "card", name: "Support", data: { title: "Need help with an order?", body: "Press the button and tell us what happened.\nInclude your **Transaction ID** if it's about an order.\n-# Only you and our staff can see your ticket.", color: "#f5c451", footer: "Seer Shop", buttons: [{ type: "ticket", kind: "concern", label: "Report a concern", style: "danger" }] } },
+      warranty: { label: "Warranty claims", kind: "card", name: "Warranty claims", data: { title: "Something stopped working?", body: "Press **Warranty claim** and enter your **Transaction ID** (it's on your receipt).\nThe bot checks your warranty and opens a private ticket.\n---\n-# Vouch after delivery to keep your warranty.", color: "#6fd3ff", footer: "Seer Shop", buttons: [{ type: "ticket", kind: "warranty", label: "Warranty claim", style: "primary" }] } },
+      vouch: { label: "Vouch panel", kind: "card", name: "Vouch panel", data: { title: "Leave a vouch", body: "Bought from us? Press the button, enter your **Transaction ID** and rate your order.\n-# You get a discount code after vouching.", color: "#f5c451", footer: "Seer Shop", buttons: [{ type: "vouch", label: "Leave a vouch", style: "primary" }] } },
+      giveawayclaim: { label: "Giveaway claim", kind: "card", name: "Giveaway claim", data: { title: "Won a giveaway?", body: "Press the button to claim your prize.\nThe bot checks the winner list for you, and staff hand out your prize in your ticket.", color: "#5cf0b5", footer: "Seer Shop", buttons: [{ type: "ticket", kind: "giveaway", label: "Claim my prize", style: "success" }] } },
+      boost: { label: "Boost reward", kind: "card", name: "Boost reward", data: { title: "Boost rewards", body: "Boost the server and get a discount code for every boost, plus one more for every 30 days you keep boosting.\n---\nType **/claim** or press the button to get your codes.", color: "#ff73fa", footer: "Seer Shop", buttons: [{ type: "boost", label: "Claim my reward", style: "primary" }] } },
       products: { label: "Products panel", kind: "products", name: "Products panel", data: { title: "Products" } }
     };
     function presetOptions() {
@@ -4482,7 +4487,7 @@
       const tiers = p.tiers.filter(t => Number(t.price) > 0);
       const feats = (p.groups || []).flatMap(g => g.items || []).slice(0, 5);
       document.getElementById("dc-name").value = "New product: " + p.product;
-      document.getElementById("dc-t").value = "✨ New: " + p.product;
+      document.getElementById("dc-t").value = "New: " + p.product;
       document.getElementById("dc-b").value = [
         p.summary || `**${p.product}** is now in the shop.`,
         feats.length ? "---\n### Features\n" + feats.map(f => "- " + f).join("\n") : "",
@@ -4649,9 +4654,12 @@
     }
 
     // Discord-style markdown for the preview (subset).
+    // Buttons carry no emojis in Discord (the bot removes them), so previews drop them too.
+    const noEmoji = t => String(t || "").replace(/<a?:\w+:\d+>\s*|(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u20E3|\u200D\p{Extended_Pictographic})*\uFE0F?\s*/gu, "").trim();
     function mdInline(t) {
       return esc(t)
         .replace(/&lt;#(\d{17,20})&gt;/g, (_, id) => `<span class="dpv-ch">#${esc(chName(id))}</span>`)
+        .replace(/&lt;@&amp;(\d{17,20})&gt;/g, (_, id) => `<span class="dpv-role">@${esc((((typeof ST !== "undefined" && ST && ST.roles) || DC.roles || []).find(r => r.id === id) || { name: "role" }).name)}</span>`)
         .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
         .replace(/__(.+?)__/g, "<u>$1</u>")
         .replace(/~~(.+?)~~/g, "<s>$1</s>")
@@ -4673,7 +4681,7 @@
         if (/^\s*---\s*$/.test(line)) out += "<hr>";
         else if (/^## /.test(line)) out += `<h2>${mdInline(line.slice(3))}</h2>`;
         else if (/^### /.test(line)) out += `<h3>${mdInline(line.slice(4))}</h3>`;
-        else if (/^# /.test(line)) out += `<h2>${mdInline(line.slice(2))}</h2>`;
+        else if (/^# /.test(line)) out += `<h1>${mdInline(line.slice(2))}</h1>`;
         else if (/^-# /.test(line)) out += `<div class="sm">${mdInline(line.slice(3))}</div>`;
         else out += line.trim() ? `<div>${mdInline(line)}</div>` : "<div>&nbsp;</div>";
       }
@@ -4684,7 +4692,7 @@
     function cardInnerHTML(d, ed) {
       ed = ed || {};
       const at = k => ed[k] ? ` data-ed="${ed[k]}" title="Click to edit"` : "";
-      const top = (d.title || ed.title ? `<h2${at("title")}>${d.title ? mdInline(d.title) : `<span class="ph">Add a title</span>`}</h2>` : "") + (ed.body ? `<div${at("body")}>${mdBlock(d.body || "") || `<span class="ph">Add some text</span>`}</div>` : mdBlock(d.body || ""));
+      const top = (d.title || ed.title ? `<h1${at("title")}>${d.title ? mdInline(d.title) : `<span class="ph">Add a title</span>`}</h1>` : "") + (ed.body ? `<div${at("body")}>${mdBlock(d.body || "") || `<span class="ph">Add some text</span>`}</div>` : mdBlock(d.body || ""));
       let inner = d.thumbnail ? `<div class="dpv-sec"><div>${top}</div><img class="dpv-thumb" src="${esc(d.thumbnail)}" alt=""></div>` : top;
       if (d.image) inner = d.imageTop ? `<img class="dpv-img" style="margin:0 0 12px" src="${esc(d.image)}" alt="">` + inner : inner + `<img class="dpv-img" src="${esc(d.image)}" alt="">`;
       if (d.inside !== false) inner += pvButtons(d.buttons);
@@ -4696,11 +4704,11 @@
       btns = btns || [];
       return btns.length ? `<div class="dpv-btns">${btns.map(b => {
         const link = b.type === "link" || b.type === "channel";
-        return `<span class="dpv-btn ${link ? "" : esc(b.style || "primary")}">${esc(b.label || "Button")}${link ? " &#8599;" : ""}</span>`;
+        return `<span class="dpv-btn ${link ? "" : esc(b.style || "primary")}">${esc(noEmoji(b.label) || "Button")}${link ? " &#8599;" : ""}</span>`;
       }).join("")}</div>` : "";
     }
     // Click any text in a Discord preview to edit it right there, with buttons for Discord formatting.
-    const PV_FMT = [["B", "**", "**", "Bold"], ["I", "*", "*", "Italic"], ["U", "__", "__", "Underline"], ["S", "~~", "~~", "Strikethrough"], ["H", "### ", "", "Heading"], ["•", "- ", "", "Bullet"], ["❝", "> ", "", "Quote"], ["</>", "`", "`", "Code"], ["—", "\n---\n", "", "Divider line"]];
+    const PV_FMT = [["B", "**", "**", "Bold"], ["I", "*", "*", "Italic"], ["U", "__", "__", "Underline"], ["S", "~~", "~~", "Strikethrough"], ["H1", "# ", "", "Big header"], ["H2", "## ", "", "Header"], ["H3", "### ", "", "Small header"], ["•", "- ", "", "Bullet"], ["❝", "> ", "", "Quote"], ["</>", "`", "`", "Code"], ["—", "\n---\n", "", "Divider line"]];
     let pvEd = null;
     function pvOpen(el) {
       const src = document.getElementById(el.dataset.ed); if (!src) return;
@@ -5430,19 +5438,19 @@
       const box = (color, title, body, img, foot, thumb) => `<div class="dpv-box" style="border-left-color:${color}"><div class="dpv-auth">Seer Shop</div>${thumb ? `<img class="dpv-thumb" src="${thumb}" alt="">` : ""}<div class="dpv-t">${title}</div><div class="dpv-d">${body}</div>${img ? `<img class="dpv-img" src="${img}" alt="">` : ""}<div class="sm">${foot}</div></div>`;
       const end = document.getElementById("gw-end").value ? new Date(document.getElementById("gw-end").value) : new Date(Date.now() + 864e5);
       const when = end.toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-      const note = `<div class="dpv-sm">🎁 Winners claim by pressing <b>Claim prize</b>, which opens a giveaway ticket. Claim within <b>${hrs} hours</b> or the prize is rerolled.</div>`;
+      const note = `<div class="dpv-sm">Winners claim by pressing <b>Claim prize</b>, which opens a giveaway ticket. Claim within <b>${hrs} hours</b> or the prize is rerolled.</div>`;
       let html = head;
       if (GWPV === "post") {
         html += (notify && roles.length ? `<div class="dpv-content">${roles.map(ping).join(" ")}</div>` : "") +
-          box("#3b82f6", `🎉 ${esc(prize)}`, `${desc ? mdBlock(desc) : ""}<p><b>Who can join:</b> ${allowR.length ? allowR.map(ping).join(" ") : "Everyone"}${denyR.length ? `<br><b>Can't join:</b> ${denyR.map(ping).join(" ")}` : ""}${roles.length ? `<br><b>Notified:</b> ${roles.map(ping).join(" ")}` : ""}</p><p><b>Ends</b> in 1 day (${esc(when)})<br><b>Winners:</b> ${n}<br><b>Entries:</b> 0</p>${note}`, banner, "Press Enter to join") +
+          box("#3b82f6", esc(prize), `${desc ? mdBlock(desc) : ""}<p><b>Who can join:</b> ${allowR.length ? allowR.map(ping).join(" ") : "Everyone"}${denyR.length ? `<br><b>Can't join:</b> ${denyR.map(ping).join(" ")}` : ""}${roles.length ? `<br><b>Notified:</b> ${roles.map(ping).join(" ")}` : ""}</p><p><b>Ends</b> in 1 day (${esc(when)})<br><b>Winners:</b> ${n}<br><b>Entries:</b> 0</p>${note}`, banner, "Press Enter to join") +
           `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Enter giveaway</span></div>`;
       } else if (GWPV === "win") {
         html += `<div class="dpv-content">${user("kenjiplays")}</div>` +
-          box("#5cf0b5", `🎉 ${esc(prize)}`, `<p>Congratulations ${user("kenjiplays")}! You won <b>${esc(prize)}</b>.</p><p>• ${user("kenjiplays")} · claim in ${hrs} hours</p><p><b>How to claim:</b> press <b>Claim prize</b> below. It opens a giveaway ticket and the bot checks you're a winner, so no screenshot is needed.<br><b>Claim within ${hrs} hours</b>, or the prize goes to someone else.</p>`, "", `Unclaimed prizes are rerolled after ${hrs} hours`) +
+          box("#5cf0b5", esc(prize), `<p>Congratulations ${user("kenjiplays")}! You won <b>${esc(prize)}</b>.</p><p>• ${user("kenjiplays")} · claim in ${hrs} hours</p><p><b>How to claim:</b> press <b>Claim prize</b> below. It opens a giveaway ticket and the bot checks you're a winner, so no screenshot is needed.<br><b>Claim within ${hrs} hours</b>, or the prize goes to someone else.</p>`, "", `Unclaimed prizes are rerolled after ${hrs} hours`) +
           `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Claim prize</span></div>`;
       } else {
         html += `<div class="dpv-content">${user("miko.rr")}</div>` +
-          box("#5cf0b5", `🎉 ${esc(prize)}`, `<p>🔄 <b>Rerolled</b><br>${user("kenjiplays")} didn't claim within ${hrs} hours, so the prize was rerolled.<br><b>New winner:</b></p><p>• ${user("miko.rr")} · claim in ${hrs} hours</p><p><b>How to claim:</b> press <b>Claim prize</b> below. It opens a giveaway ticket and the bot checks you're a winner, so no screenshot is needed.<br><b>Claim within ${hrs} hours</b>, or the prize goes to someone else.</p>`, "", `Unclaimed prizes are rerolled after ${hrs} hours`) +
+          box("#5cf0b5", esc(prize), `<p><b>Rerolled</b><br>${user("kenjiplays")} didn't claim within ${hrs} hours, so the prize was rerolled.<br><b>New winner:</b></p><p>• ${user("miko.rr")} · claim in ${hrs} hours</p><p><b>How to claim:</b> press <b>Claim prize</b> below. It opens a giveaway ticket and the bot checks you're a winner, so no screenshot is needed.<br><b>Claim within ${hrs} hours</b>, or the prize goes to someone else.</p>`, "", `Unclaimed prizes are rerolled after ${hrs} hours`) +
           `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Claim prize</span></div>`;
       }
       el.innerHTML = html;
@@ -5871,7 +5879,7 @@
         document.getElementById("vf-ch").innerHTML = chOpts(ch, v.channelId, "Choose a channel", "rules");
         document.getElementById("vf-role").innerHTML = roleOpts(v.roleId, "Choose a role");
         document.getElementById("vf-btn").value = v.button && v.button !== "I agree" ? v.button : "";
-        document.getElementById("vf-title").value = v.title && v.title !== "📜 Terms of Service" ? v.title : "";
+        document.getElementById("vf-title").value = v.title && v.title !== "Terms of Service" ? v.title : "";
         vfRolesLoad(v.roles);
         document.getElementById("vf-text").value = v.text || "";
         vfPv(); }
@@ -6977,23 +6985,39 @@
     });
 
     // ---------- Text formatting bar (Discord markdown, shown the same on the website) ----------
-    const FMT = [["—", "\n---\n", "", "Divider"], ["B", "**", "**", "Bold"], ["I", "*", "*", "Italic"], ["U", "__", "__", "Underline"], ["S", "~~", "~~", "Strikethrough"], ["H", "### ", "", "Heading"], ["•", "- ", "", "List item"], ["-#", "-# ", "", "Small grey text"], ["</>", "`", "`", "Code"], ["Link", "[", "](https://)", "Link"]];
+    const FMT = [["—", "\n---\n", "", "Divider"], ["B", "**", "**", "Bold"], ["I", "*", "*", "Italic"], ["U", "__", "__", "Underline"], ["S", "~~", "~~", "Strikethrough"], ["H1", "# ", "", "Big header"], ["H2", "## ", "", "Header"], ["H3", "### ", "", "Small header"], ["•", "- ", "", "List item"], ["-#", "-# ", "", "Small grey text"], ["</>", "`", "`", "Code"], ["Link", "[", "](https://)", "Link"], ["# Channel", "\u0001ch", "", "Insert a channel link"], ["@ Role", "\u0001role", "", "Insert a role mention"]];
+    // Drop-down to pick a channel or role; inserts <#id> / <@&id>, which Discord shows as a clickable #channel or @role.
+    function fmtPick(bar, ta, kind, at) {
+      bar.querySelector(".fmt-pick")?.remove();
+      const list = kind === "ch" ? (DC.channels || []).filter(c => c.type !== 4) : ((typeof ST !== "undefined" && ST && ST.roles) || DC.roles || []);
+      if (!list.length) return toast(kind === "ch" ? "No channels found. Check the bot is in your server." : "No roles found.");
+      const sel = document.createElement("select"); sel.className = "fmt-pick";
+      sel.innerHTML = `<option value="">${kind === "ch" ? "Choose a channel…" : "Choose a role…"}</option>` + list.map(x => `<option value="${esc(x.id)}">${kind === "ch" ? "#" : "@"}${esc(x.name)}</option>`).join("");
+      bar.appendChild(sel); sel.focus();
+      sel.addEventListener("change", () => {
+        if (sel.value) { const tag = kind === "ch" ? `<#${sel.value}>` : `<@&${sel.value}>`; ta.value = ta.value.slice(0, at) + tag + ta.value.slice(at); ta.focus(); ta.selectionStart = ta.selectionEnd = at + tag.length; ta.dispatchEvent(new Event("input", { bubbles: true })); }
+        sel.remove();
+      });
+      sel.addEventListener("blur", () => setTimeout(() => sel.remove(), 150));
+    }
     function initFmt() {
       document.querySelectorAll("textarea[data-fmt]:not([data-fmt-on])").forEach(ta => {
         ta.setAttribute("data-fmt-on", "1");
         const bar = document.createElement("div");
         bar.className = "fmt";
-        bar.innerHTML = FMT.map(([l, , , t], i) => `<button type="button" data-i="${i}" title="${t}" aria-label="${t}">${l === "B" ? "<b>B</b>" : l === "I" ? "<i>I</i>" : l === "U" ? "<u>U</u>" : l === "S" ? "<s>S</s>" : esc(l)}</button>`).join("");
+        bar.innerHTML = FMT.map(([l, , , t], i) => `<button type="button" data-i="${i}" title="${t}" aria-label="${t}"${/^(#|@) /.test(l) ? ' class="fmt-ins"' : ""}>${l === "B" ? "<b>B</b>" : l === "I" ? "<i>I</i>" : l === "U" ? "<u>U</u>" : l === "S" ? "<s>S</s>" : esc(l)}</button>`).join("");
         bar.addEventListener("mousedown", e => e.preventDefault());
         bar.addEventListener("click", e => {
           const b = e.target.closest("button"); if (!b) return;
           const [, pre, post] = FMT[Number(b.dataset.i)];
           const a = ta.selectionStart, z = ta.selectionEnd, sel = ta.value.slice(a, z);
+          if (pre === "\u0001ch" || pre === "\u0001role") return fmtPick(bar, ta, pre === "\u0001ch" ? "ch" : "role", z);
           let out, caret;
           if (pre === "\n---\n") { ta.value = ta.value.slice(0, z) + pre + ta.value.slice(z); caret = z + pre.length; }
-          else if (!post) { // line prefix
+          else if (!post) { // line prefix; a header replaces any header size already on the line
             const ls = ta.value.lastIndexOf("\n", a - 1) + 1;
-            ta.value = ta.value.slice(0, ls) + pre + ta.value.slice(ls); caret = z + pre.length;
+            const old = /^#/.test(pre) ? (/^#{1,3} /.exec(ta.value.slice(ls)) || [""])[0] : "";
+            ta.value = ta.value.slice(0, ls) + pre + ta.value.slice(ls + old.length); caret = z + pre.length - old.length;
           } else {
             out = pre + (sel || (pre === "[" ? "text" : "")) + post;
             ta.value = ta.value.slice(0, a) + out + ta.value.slice(z);
