@@ -828,6 +828,15 @@
     .side-who b { display: block; color: var(--text); font-weight: 600; }
     .side-who small { color: var(--faint); text-transform: capitalize; }
     @media (max-width: 1023px) { .st-index { top: 61px; } }
+    /* Discord settings: section menu + one section at a time */
+    .sd-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
+    .sd-menu.st-index { position: sticky; top: 16px; flex-direction: column; flex-wrap: nowrap; gap: 2px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+    .sd-menu.st-index a { border: 0; border-radius: 8px; background: none; padding: 9px 12px; font-size: 13.5px; }
+    .sd-menu.st-index a:hover { background: var(--raised); }
+    .sd-menu.st-index a.on { background: rgba(111,211,255,.1); color: var(--text); box-shadow: inset 2px 0 0 #6fd3ff; }
+    .sd-page > .sd-grp:first-child { margin-top: 0; }
+    .sd-page section.fold > .st-card-h .fold-btn { display: none; }
+    @media (max-width: 1023px) { .sd-layout { grid-template-columns: 1fr; gap: 12px; } .sd-menu.st-index { position: sticky; top: 61px; flex-direction: row; flex-wrap: wrap; z-index: 5; } .sd-menu.st-index a.on { box-shadow: inset 0 -2px 0 #6fd3ff; } }
     .st-sub { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 14px 0 8px; }
     .st-card-h + .st-sub { margin-top: 0; }
     /* Category banners */
@@ -3013,7 +3022,7 @@
       { g: "Marketing", items: [{ p: "Promos & theme", ic: "palette", subs: ["w-look", "w-wheel"] }, { p: "Giveaways", ic: "party", subs: ["d-giveaways"] }] },
       { g: "Discord", items: [{ p: "Posts & panels", ic: "post", subs: ["d-posts", "d-panels", "d-products"] }, { p: "Vouches", ic: "star", subs: ["d-vouches"] }, { p: "Commands", ic: "term", subs: ["d-commands"] }] },
       { g: "Website", items: [{ p: "Pages & FAQ", ic: "page", subs: ["w-pages", "w-faq", "w-code"] } ] },
-      { g: "More", items: [{ p: "Reports", ic: "chart", subs: ["logs"] }, { p: "Settings", ic: "gear", subs: ["w-settings", "d-settings", "team"] }] }
+      { g: "Admin", items: [{ p: "Reports", ic: "chart", subs: ["logs"] }, { p: "Settings", ic: "gear", subs: ["w-settings", "d-settings", "team"] }] }
     ];
     const SUB_LABEL = { "c-orders": "Orders", tickets: "Tickets", stock: "Inventory", "c-keys": "Stocked keys", "d-warranty": "Warranty", "c-codes": "Discount codes", loyalty: "Referrals & points", customers: "All customers", resellers: "Resellers", blocklist: "Blocklist", "w-look": "Themes & pop-up", "w-wheel": "Discount wheel", "d-posts": "Posts", "d-panels": "Panel maker", "d-products": "Products panel", "w-pages": "Page editor", "w-faq": "FAQs", "w-code": "Announcement & CSS", "w-settings": "Website", "d-settings": "Discord", team: "Team" };
     const NAV_LAST = {};
@@ -3085,7 +3094,38 @@
     }
     function navOpen() { document.getElementById("shell").classList.add("nav-open"); }
     function navClose() { document.getElementById("shell").classList.remove("nav-open"); }
-    function stJump(a) { const t = document.querySelector(a.getAttribute("href")); if (t) { foldReveal(t); t.scrollIntoView({ behavior: "smooth", block: "start" }); } return false; }
+    function stJump(a) {
+      const id = a.getAttribute("href").slice(1);
+      if (document.querySelector(`.sd-page[data-g="${id}"]`)) { sdShow(id); return false; }
+      const t = document.getElementById(id); if (t) { foldReveal(t); t.scrollIntoView({ behavior: "smooth", block: "start" }); } return false;
+    }
+    // ---------- Discord settings: a section menu on the left, one section shown at a time ----------
+    function sdPagesInit() {
+      const form = document.getElementById("sd-form"), index = form && form.querySelector(".st-index");
+      if (!form || !index || form.querySelector(".sd-layout")) return;
+      const layout = document.createElement("div"); layout.className = "sd-layout";
+      const pages = document.createElement("div"); pages.className = "sd-pages";
+      let page = null;
+      for (const el of [...form.children]) {
+        if (el === index || el.classList.contains("st-save") || el.classList.contains("preview-warn")) continue;
+        if (el.classList.contains("sd-grp")) { page = document.createElement("div"); page.className = "sd-page"; page.dataset.g = el.id; pages.appendChild(page); }
+        if (page) page.appendChild(el);
+      }
+      index.classList.add("sd-menu");
+      layout.append(index, pages);
+      form.insertBefore(layout, form.querySelector(".st-save"));
+      let last = "sdg-setup"; try { last = localStorage.getItem("seershop_sd_page") || last; } catch (e) {}
+      sdShow(document.querySelector(`.sd-page[data-g="${last}"]`) ? last : "sdg-setup", true);
+    }
+    function sdShow(id, quiet) {
+      document.querySelectorAll(".sd-page").forEach(p => {
+        const on = p.dataset.g === id; p.classList.toggle("hidden", !on);
+        if (on) p.querySelectorAll("section.fold.shut").forEach(c => foldSet(c, false, true));
+      });
+      document.querySelectorAll(".sd-menu a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + id));
+      try { localStorage.setItem("seershop_sd_page", id); } catch (e) {}
+      if (!quiet) { const f = document.getElementById("sd-form"); if (f && f.getBoundingClientRect().top < 0) f.scrollIntoView({ block: "start" }); }
+    }
     // ---------- v56: tips are hidden until asked for ----------
     function tipsOn() { try { return localStorage.getItem("seershop_tips") === "1"; } catch (e) { return false; } }
     function tipsMark() {
@@ -3111,12 +3151,12 @@
         const h = c.querySelector(":scope > .st-card-h"); if (!h) return;
         c.dataset.fold = c.id || "card" + i; c.classList.add("fold");
         h.insertAdjacentHTML("beforeend", `<button type="button" class="fold-btn" aria-label="Show or hide this section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>`);
-        h.addEventListener("click", e => { if (e.target.closest("input, select, textarea, label, a, button:not(.fold-btn)")) return; foldSet(c, !c.classList.contains("shut")); });
+        h.addEventListener("click", e => { if (c.closest(".sd-page")) return; if (e.target.closest("input, select, textarea, label, a, button:not(.fold-btn)")) return; foldSet(c, !c.classList.contains("shut")); });
         foldSet(c, !open.includes(c.dataset.fold), true);
       });
     }
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { tipsApply(); foldInit(); });
-    else setTimeout(() => { tipsApply(); foldInit(); }, 0);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { tipsApply(); foldInit(); sdPagesInit(); });
+    else setTimeout(() => { tipsApply(); foldInit(); sdPagesInit(); }, 0);
     addEventListener("keydown", e => { if (e.key === "Escape") navClose(); });
 
     // ---------- Selectors ----------
@@ -4426,22 +4466,22 @@
     ];
     const PRESETS = {
       blank: { label: "Blank post", kind: "card", name: "", data: {} },
-      announcement: { label: "Announcement", kind: "card", name: "Announcement", data: { title: "Announcement", body: "Write the news here in one or two short lines.\n---\n### Details\n- First point\n- Second point\n---\n-# Questions? Open a ticket and we'll help.", color: "#6fd3ff", footer: "Seer Shop", buttons: [SHOP_BTN()] } },
+      announcement: { label: "Announcement", kind: "card", name: "Announcement", data: { title: "Announcement", body: "Write the news here in one or two short lines.\n---\n### Details\n- First point\n- Second point\n---\n-# Questions? Open a ticket and we'll help.", color: "#6fd3ff", footer: "seershop", buttons: [SHOP_BTN()] } },
       sale: { label: "Sale announcement (from the pop-up)", tpl: "sale" },
-      newproduct: { label: "New product (with banner)", tpl: "newproduct", kind: "card", name: "New product", data: { title: "New in the shop", body: "", color: "#3b82f6", footer: "Seer Shop · Prices in PHP", inside: true, imageTop: true, buttons: [SHOP_BTN(), BROWSE_BTN()] } },
-      restock: { label: "Restock", kind: "card", name: "Restock", data: { title: "Back in stock", body: "**Product name** is available again.\n---\n- 7 Days · **₱000**\n- 30 Days · **₱000**\n---\n-# Stock is limited. First come, first served.", color: "#5cf0b5", footer: "Seer Shop", buttons: [BROWSE_BTN("success"), SHOP_BTN()] } },
-      update: { label: "Shop update", kind: "card", name: "Shop update", data: { title: "Shop update", body: "### New\n- …\n### Changed\n- …\n### Fixed\n- …", color: "#6fd3ff", footer: "Seer Shop" } },
-      maintenance: { label: "Maintenance / pause", kind: "card", name: "Maintenance", data: { title: "Orders are paused", body: "We're doing maintenance and will be back soon.\n---\n**Back by:** time here\nOpen tickets are still answered.\n-# Thanks for your patience.", color: "#f5c451", footer: "Seer Shop" } },
-      welcome: { label: "Welcome", kind: "card", name: "Welcome", data: { title: "Welcome to Seer Shop", body: "Gaming products and PC optimization, delivered here in Discord.\n---\n### Start here\n- Read the rules\n- See how to order\n- Ask questions in a ticket\n---\n-# Every order comes with a warranty.", color: "#6fd3ff", footer: "Seer Shop", buttons: [SHOP_BTN(), BROWSE_BTN()] } },
-      order: { label: "How to order", kind: "card", name: "How to order", data: { title: "How to order", body: "**1.** Pick a product and tier in the shop.\n**2.** Check out with your Discord username.\n**3.** A private ticket opens here. Pay there and get your order in the same ticket.\n---\n-# Questions? Read the FAQ or open a ticket.", color: "#6fd3ff", footer: "Seer Shop", buttons: [SHOP_BTN(), { type: "link", label: "FAQ", url: SITE + "/faq" }] } },
-      payment: { label: "Payment methods", kind: "card", name: "Payment methods", data: { title: "Payment methods", body: "We accept:\n- **GCash**\n- **Maya**\n- **Bank transfer**\n---\nSend your payment in your ticket and attach the receipt.\n-# Never send payment outside your ticket.", color: "#6fd3ff", footer: "Seer Shop" } },
-      rules: { label: "Rules", kind: "card", name: "Rules", data: { title: "Server rules", body: "**1.** Be respectful to everyone.\n**2.** No scams, spam or advertising.\n**3.** Orders and support go through tickets only.\n**4.** Don't share keys or accounts you bought.\n---\n-# Breaking the rules can get you removed from the server.", color: "#8b98ab", footer: "Seer Shop" } },
-      tickets: { label: "Ticket buttons", kind: "card", name: "Ticket buttons", data: { title: "How can we help?", body: "**Want to buy?** Press **Purchase** to open the shop.\n**Have a question?** Press **Question**.\n**Won a giveaway or have a problem?** Use the buttons below.\n-# Only you and our staff can see your ticket.", color: "#6fd3ff", footer: "Seer Shop", buttons: [{ type: "link", label: "Purchase", url: SITE + "/shop" }, { type: "link", label: "Question", url: SITE + "/faq#ask" }, { type: "ticket", kind: "giveaway", label: "Claim a giveaway", style: "success" }, { type: "ticket", kind: "warranty", label: "Warranty claim", style: "primary" }, { type: "ticket", kind: "concern", label: "Report a concern", style: "secondary" }] } },
-      support: { label: "Support / concerns", kind: "card", name: "Support", data: { title: "Need help with an order?", body: "Press the button and tell us what happened.\nInclude your **Transaction ID** if it's about an order.\n-# Only you and our staff can see your ticket.", color: "#f5c451", footer: "Seer Shop", buttons: [{ type: "ticket", kind: "concern", label: "Report a concern", style: "danger" }] } },
-      warranty: { label: "Warranty claims", kind: "card", name: "Warranty claims", data: { title: "Something stopped working?", body: "Press **Warranty claim** and enter your **Transaction ID** (it's on your receipt).\nThe bot checks your warranty and opens a private ticket.\n---\n-# Vouch after delivery to keep your warranty.", color: "#6fd3ff", footer: "Seer Shop", buttons: [{ type: "ticket", kind: "warranty", label: "Warranty claim", style: "primary" }] } },
-      vouch: { label: "Vouch panel", kind: "card", name: "Vouch panel", data: { title: "Leave a vouch", body: "Bought from us? Press the button, enter your **Transaction ID** and rate your order.\n-# You get a discount code after vouching.", color: "#f5c451", footer: "Seer Shop", buttons: [{ type: "vouch", label: "Leave a vouch", style: "primary" }] } },
-      giveawayclaim: { label: "Giveaway claim", kind: "card", name: "Giveaway claim", data: { title: "Won a giveaway?", body: "Press the button to claim your prize.\nThe bot checks the winner list for you, and staff hand out your prize in your ticket.", color: "#5cf0b5", footer: "Seer Shop", buttons: [{ type: "ticket", kind: "giveaway", label: "Claim my prize", style: "success" }] } },
-      boost: { label: "Boost reward", kind: "card", name: "Boost reward", data: { title: "Boost rewards", body: "Boost the server and get a discount code for every boost, plus one more for every 30 days you keep boosting.\n---\nType **/claim** or press the button to get your codes.", color: "#ff73fa", footer: "Seer Shop", buttons: [{ type: "boost", label: "Claim my reward", style: "primary" }] } },
+      newproduct: { label: "New product (with banner)", tpl: "newproduct", kind: "card", name: "New product", data: { title: "New in the shop", body: "", color: "#3b82f6", footer: "seershop · Prices in PHP", inside: true, imageTop: true, buttons: [SHOP_BTN(), BROWSE_BTN()] } },
+      restock: { label: "Restock", kind: "card", name: "Restock", data: { title: "Back in stock", body: "**Product name** is available again.\n---\n- 7 Days · **₱000**\n- 30 Days · **₱000**\n---\n-# Stock is limited. First come, first served.", color: "#5cf0b5", footer: "seershop", buttons: [BROWSE_BTN("success"), SHOP_BTN()] } },
+      update: { label: "Shop update", kind: "card", name: "Shop update", data: { title: "Shop update", body: "### New\n- …\n### Changed\n- …\n### Fixed\n- …", color: "#6fd3ff", footer: "seershop" } },
+      maintenance: { label: "Maintenance / pause", kind: "card", name: "Maintenance", data: { title: "Orders are paused", body: "We're doing maintenance and will be back soon.\n---\n**Back by:** time here\nOpen tickets are still answered.\n-# Thanks for your patience.", color: "#f5c451", footer: "seershop" } },
+      welcome: { label: "Welcome", kind: "card", name: "Welcome", data: { title: "Welcome to seershop", body: "Gaming products and PC optimization, delivered here in Discord.\n---\n### Start here\n- Read the rules\n- See how to order\n- Ask questions in a ticket\n---\n-# Every order comes with a warranty.", color: "#6fd3ff", footer: "seershop", buttons: [SHOP_BTN(), BROWSE_BTN()] } },
+      order: { label: "How to order", kind: "card", name: "How to order", data: { title: "How to order", body: "**1.** Pick a product and tier in the shop.\n**2.** Check out with your Discord username.\n**3.** A private ticket opens here. Pay there and get your order in the same ticket.\n---\n-# Questions? Read the FAQ or open a ticket.", color: "#6fd3ff", footer: "seershop", buttons: [SHOP_BTN(), { type: "link", label: "FAQ", url: SITE + "/faq" }] } },
+      payment: { label: "Payment methods", kind: "card", name: "Payment methods", data: { title: "Payment methods", body: "We accept:\n- **GCash**\n- **Maya**\n- **Bank transfer**\n---\nSend your payment in your ticket and attach the receipt.\n-# Never send payment outside your ticket.", color: "#6fd3ff", footer: "seershop" } },
+      rules: { label: "Rules", kind: "card", name: "Rules", data: { title: "Server rules", body: "**1.** Be respectful to everyone.\n**2.** No scams, spam or advertising.\n**3.** Orders and support go through tickets only.\n**4.** Don't share keys or accounts you bought.\n---\n-# Breaking the rules can get you removed from the server.", color: "#8b98ab", footer: "seershop" } },
+      tickets: { label: "Ticket buttons", kind: "card", name: "Ticket buttons", data: { title: "How can we help?", body: "**Want to buy?** Press **Purchase** to open the shop.\n**Have a question?** Press **Question**.\n**Won a giveaway or have a problem?** Use the buttons below.\n-# Only you and our staff can see your ticket.", color: "#6fd3ff", footer: "seershop", buttons: [{ type: "link", label: "Purchase", url: SITE + "/shop" }, { type: "link", label: "Question", url: SITE + "/faq#ask" }, { type: "ticket", kind: "giveaway", label: "Claim a giveaway", style: "success" }, { type: "ticket", kind: "warranty", label: "Warranty claim", style: "primary" }, { type: "ticket", kind: "concern", label: "Report a concern", style: "secondary" }] } },
+      support: { label: "Support / concerns", kind: "card", name: "Support", data: { title: "Need help with an order?", body: "Press the button and tell us what happened.\nInclude your **Transaction ID** if it's about an order.\n-# Only you and our staff can see your ticket.", color: "#f5c451", footer: "seershop", buttons: [{ type: "ticket", kind: "concern", label: "Report a concern", style: "danger" }] } },
+      warranty: { label: "Warranty claims", kind: "card", name: "Warranty claims", data: { title: "Something stopped working?", body: "Press **Warranty claim** and enter your **Transaction ID** (it's on your receipt).\nThe bot checks your warranty and opens a private ticket.\n---\n-# Vouch after delivery to keep your warranty.", color: "#6fd3ff", footer: "seershop", buttons: [{ type: "ticket", kind: "warranty", label: "Warranty claim", style: "primary" }] } },
+      vouch: { label: "Vouch panel", kind: "card", name: "Vouch panel", data: { title: "Leave a vouch", body: "Bought from us? Press the button, enter your **Transaction ID** and rate your order.\n-# You get a discount code after vouching.", color: "#f5c451", footer: "seershop", buttons: [{ type: "vouch", label: "Leave a vouch", style: "primary" }] } },
+      giveawayclaim: { label: "Giveaway claim", kind: "card", name: "Giveaway claim", data: { title: "Won a giveaway?", body: "Press the button to claim your prize.\nThe bot checks the winner list for you, and staff hand out your prize in your ticket.", color: "#5cf0b5", footer: "seershop", buttons: [{ type: "ticket", kind: "giveaway", label: "Claim my prize", style: "success" }] } },
+      boost: { label: "Boost reward", kind: "card", name: "Boost reward", data: { title: "Boost rewards", body: "Boost the server and get a discount code for every boost, plus one more for every 30 days you keep boosting.\n---\nType **/claim** or press the button to get your codes.", color: "#ff73fa", footer: "seershop", buttons: [{ type: "boost", label: "Claim my reward", style: "primary" }] } },
       products: { label: "Products panel", kind: "products", name: "Products panel", data: { title: "Products" } }
     };
     function presetOptions() {
@@ -5435,7 +5475,7 @@
       const banner = document.getElementById("gw-bg").value !== "none" ? document.getElementById("gw-cv").toDataURL("image/jpeg", .7) : "";
       const ping = r => `<span class="dpv-ping">@${esc(r.name)}</span>`, user = u => `<span class="dpv-ping">@${u}</span>`;
       const head = `<div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>`;
-      const box = (color, title, body, img, foot, thumb) => `<div class="dpv-box" style="border-left-color:${color}"><div class="dpv-auth">Seer Shop</div>${thumb ? `<img class="dpv-thumb" src="${thumb}" alt="">` : ""}<div class="dpv-t">${title}</div><div class="dpv-d">${body}</div>${img ? `<img class="dpv-img" src="${img}" alt="">` : ""}<div class="sm">${foot}</div></div>`;
+      const box = (color, title, body, img, foot, thumb) => `<div class="dpv-box" style="border-left-color:${color}"><div class="dpv-auth">seershop</div>${thumb ? `<img class="dpv-thumb" src="${thumb}" alt="">` : ""}<div class="dpv-t">${title}</div><div class="dpv-d">${body}</div>${img ? `<img class="dpv-img" src="${img}" alt="">` : ""}<div class="sm">${foot}</div></div>`;
       const end = document.getElementById("gw-end").value ? new Date(document.getElementById("gw-end").value) : new Date(Date.now() + 864e5);
       const when = end.toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
       const note = `<div class="dpv-sm">Winners claim by pressing <b>Claim prize</b>, which opens a giveaway ticket. Claim within <b>${hrs} hours</b> or the prize is rerolled.</div>`;
