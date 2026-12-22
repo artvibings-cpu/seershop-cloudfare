@@ -377,6 +377,10 @@
     .gw-roles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; max-height: 132px; overflow: auto; }
     .gw-role { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; cursor: pointer; margin: 0; text-transform: none; letter-spacing: 0; color: var(--text); }
     .gw-role:has(input:checked) { border-color: #6fd3ff; background: rgba(111,211,255,.1); }
+    .vf-roles { display: grid; gap: 6px; }
+    .vf-row { display: grid; grid-template-columns: 200px 1fr 34px; gap: 6px; align-items: center; }
+    .vf-row select, .vf-row input { margin: 0; }
+    @media (max-width: 700px) { .vf-row { grid-template-columns: 1fr 34px; } .vf-row input { grid-column: 1 / -1; grid-row: 2; } }
     .gw-deny .gw-role:has(input:checked) { border-color: #ff7a8a; background: rgba(255,122,138,.1); }
     .gw-role input { margin: 0; width: auto; }
     .gw-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; } .gw-side > .panel { margin: 0; }
@@ -1771,7 +1775,7 @@
       <form id="sd-form" onsubmit="saveSettings(event, 'discord')">
         <div class="preview-warn ch-warn hidden" style="margin-bottom:14px"></div>
         <div class="st-index">
-          <a href="#sdg-setup" onclick="return stJump(this)">Setup</a><a href="#sdg-rules" onclick="return stJump(this)">Rules</a><a href="#sdg-tickets" onclick="return stJump(this)">Tickets</a><a href="#sdg-alerts" onclick="return stJump(this)">Alerts</a><a href="#sdg-rewards" onclick="return stJump(this)">Vouches and rewards</a><a href="#sdc-texts" onclick="return stJump(this)">Bot replies</a><a href="#sdg-cmds" onclick="return stJump(this)">Commands</a>
+          <a href="#sdg-setup" onclick="return stJump(this)">Setup</a><a href="#sdg-rules" onclick="return stJump(this)">Terms</a><a href="#sdg-tickets" onclick="return stJump(this)">Tickets</a><a href="#sdg-alerts" onclick="return stJump(this)">Alerts</a><a href="#sdg-rewards" onclick="return stJump(this)">Vouches and rewards</a><a href="#sdc-texts" onclick="return stJump(this)">Bot replies</a><a href="#sdg-cmds" onclick="return stJump(this)">Commands</a>
         </div>
         <div class="sd-grp" id="sdg-setup"><h2>Setup</h2><p>Check the bot, and tell it who your staff are.</p></div>
         <section class="panel st-card" id="sdc-health">
@@ -1786,25 +1790,28 @@
             <div><label for="sd-och">"How to order" channel</label><select id="sd-och"></select></div>
           </div>
         </section>
-        <div class="sd-grp" id="sdg-rules"><h2>Rules and member role</h2><p>New members press "I agree" on your rules to get the member role, which unlocks the other channels.</p></div>
+        <div class="sd-grp" id="sdg-rules"><h2>Terms and member role</h2><p>New members only see your TOS and rules channels. They view the roles, press "I agree", and get the member role, which unlocks the rest.</p></div>
         <section class="panel st-card" id="sdc-rules">
-          <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span><div><h3>Server rules</h3><p>The rules post with an "I agree" button. Pressing it gives the member role.</p></div></div>
+          <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span><div><h3>Terms of Service post</h3><p>Your terms with a greyed-out "I agree" and a "Roles" button. The working "I agree" appears after a member views the roles.</p></div></div>
           <div class="edit-grid g3">
-            <div><label for="vf-ch">Rules channel</label><select id="vf-ch"></select></div>
+            <div><label for="vf-ch">TOS channel</label><select id="vf-ch"></select></div>
             <div><label for="vf-role">Role to give</label><select id="vf-role" onchange="vfPv()"></select></div>
             <div><label for="vf-btn">Button text</label><input id="vf-btn" type="text" maxlength="80" placeholder="I agree" oninput="vfPv()" /></div>
           </div>
           <label for="vf-title">Title</label>
-          <input id="vf-title" type="text" maxlength="256" placeholder="📜 Server rules" oninput="vfPv()" />
-          <label for="vf-text">Rules</label>
+          <input id="vf-title" type="text" maxlength="256" placeholder="📜 Terms of Service" oninput="vfPv()" />
+          <label for="vf-text">Terms</label>
           <textarea id="vf-text" rows="7" maxlength="4000" data-fmt oninput="vfPv()" style="font-family:inherit;font-size:13px" placeholder="Leave empty to use your website Terms of Service."></textarea>
+          <label>Roles list <span class="sub" style="text-transform:none;letter-spacing:0">(shown when members press "Roles")</span></label>
+          <div id="vf-roles" class="vf-roles"></div>
+          <button type="button" class="btn btn-sm" onclick="vfAddRole()" style="margin-top:6px">+ Add role</button>
           <div class="st-prev"><div class="sub" style="margin:12px 0 6px">Preview</div><div class="dpv" id="vf-pv"></div></div>
-          <div class="btn-row" style="margin-top:12px"><button type="button" class="btn btn-primary" id="btn-vf" onclick="vfPost()">Post rules</button><span class="sub" id="vf-state"></span></div>
-          <details class="tip" style="margin-top:12px"><summary class="sub" style="cursor:pointer">How to hide the other channels until members agree</summary>
+          <div class="btn-row" style="margin-top:12px"><button type="button" class="btn btn-primary" id="btn-vf" onclick="vfPost()">Post TOS</button><span class="sub" id="vf-state"></span></div>
+          <details class="tip" style="margin-top:12px"><summary class="sub" style="cursor:pointer">How to show only the TOS and rules channels until members agree</summary>
             <ol class="sub" style="margin:8px 0 0 18px;line-height:1.7">
               <li>In Discord: <b>Server Settings → Roles</b>. Drag the bot's role <b>above</b> the member role, and make sure the bot has <b>Manage Roles</b>.</li>
-              <li>For each category (except the rules channel): <b>Edit Category → Permissions</b>. Set <b>@everyone</b> → View Channel ✖, and the member role → View Channel ✔.</li>
-              <li>Rules channel: <b>@everyone</b> → View Channel ✔ and Send Messages ✖, so new members can read it and press the button.</li>
+              <li>For each category: <b>Edit Category → Permissions</b>. Set <b>@everyone</b> → View Channel ✖, and the member role → View Channel ✔.</li>
+              <li>The <b>TOS</b> and <b>rules</b> channels: <b>@everyone</b> → View Channel ✔ and Send Messages ✖, so new members can read them and press the buttons. If they sit in a category, sync them off or set this on the channel itself.</li>
               <li>Keep staff-only channels as they are (staff role only).</li>
             </ol></details>
         </section>
@@ -2497,26 +2504,49 @@
     // Example of the restock alert the bot posts (uses a real product from the Inventory).
     // ---------- Server rules post ----------
     let VF = {};
+    // Suggested roles list, matched to your server's roles by name the first time.
+    const VF_SUGGEST = [["member", "Everyone who accepts #rules and these terms. Unlocks the server."], ["customer", "Given after your first delivered digital product order."], ["optimized", "Given after your first completed PC optimization."], ["booster", "Given while you boost the server."], ["restock", "Turn it on in #restock to get pinged on restocks."]];
+    const vfRoleList = () => (typeof ST !== "undefined" && ST && ST.roles && ST.roles.length ? ST.roles : (DC.roles || []));
+    const vfRoleOpts = (sel, blank) => `<option value="">${blank}</option>` + vfRoleList().map(r => `<option value="${esc(r.id)}"${r.id === sel ? " selected" : ""}>@${esc(r.name)}</option>`).join("");
+    function vfRoleSel(sel) { return `<select onchange="vfPv()">${vfRoleOpts(sel, "Choose a role")}</select>`; }
+    function vfRowHtml(r) { return `<div class="vf-row">${vfRoleSel(r.roleId)}<input type="text" maxlength="200" placeholder="How members get this role" value="${esc(r.text || "")}" oninput="vfPv()" /><button type="button" class="btn btn-sm" title="Remove" onclick="this.parentNode.remove();vfPv()">✕</button></div>`; }
+    function vfRolesLoad(list) {
+      let rows = Array.isArray(list) ? list : [];
+      if (!rows.length) rows = VF_SUGGEST.map(([n, t]) => { const r = vfRoleList().find(x => x.name.toLowerCase().includes(n)); return r ? { roleId: r.id, text: t } : null; }).filter(Boolean);
+      document.getElementById("vf-roles").innerHTML = rows.map(vfRowHtml).join("");
+    }
+    function vfAddRole() { document.getElementById("vf-roles").insertAdjacentHTML("beforeend", vfRowHtml({})); vfPv(); }
+    const vfRoles = () => [...document.querySelectorAll("#vf-roles .vf-row")].map(r => ({ roleId: r.querySelector("select").value, text: r.querySelector("input").value.trim() })).filter(r => r.roleId);
     function vfPv() {
       const el = document.getElementById("vf-pv"); if (!el) return;
-      const btn = document.getElementById("vf-btn").value.trim() || "I agree", title = document.getElementById("vf-title").value.trim() || "📜 Server rules";
-      const text = document.getElementById("vf-text").value.trim() || (ST && ST.website && ST.website.tos) || "Please read the rules, then press the button below.";
+      const btn = document.getElementById("vf-btn").value.trim() || "I agree", title = document.getElementById("vf-title").value.trim() || "📜 Terms of Service";
+      const text = document.getElementById("vf-text").value.trim() || (ST && ST.website && ST.website.tos) || "Please read our terms, then view the roles to agree.";
       const rs = document.getElementById("vf-role"), role = rs && rs.value ? rs.options[rs.selectedIndex].text : "@Member";
-      document.getElementById("btn-vf").textContent = VF.messageId ? "Update rules post" : "Post rules";
-      document.getElementById("vf-state").textContent = VF.messageId ? "Posted. Updating edits the same message, so the button keeps working." : "";
-      el.innerHTML = `<div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>
-        <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-t">${esc(title)}</div><div class="dpv-d">${mdBlock(text)}</div><div class="sm">Press "${esc(btn)}" to unlock the rest of the server</div></div>
+      const rname = id => "@" + ((vfRoleList().find(r => r.id === id) || {}).name || "role");
+      document.getElementById("btn-vf").textContent = VF.messageId ? "Update TOS post" : "Post TOS";
+      document.getElementById("vf-state").textContent = VF.messageId ? "Posted. Updating edits the same message, so the buttons keep working." : "";
+      const head = `<div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>`;
+      const rl = vfRoles();
+      el.innerHTML = `${head}
+        <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-t">${esc(title)}</div><div class="dpv-d">${mdBlock(text)}</div><div class="sm">Press "Roles" to view the server roles, then "${esc(btn)}" to unlock the server</div></div>
+        <div class="dpv-btns dpv-out"><span class="dpv-btn success" style="opacity:.45;cursor:not-allowed" title="Greyed out on the post">${esc(btn)}</span><span class="dpv-btn">Roles</span></div>
+        <div class="sub" style="margin:14px 0 6px">After pressing <b>Roles</b> (only they can see this):</div>
+        ${head}
+        <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-t">Server roles</div><div class="sm" style="margin-bottom:8px">How you get each role</div>
+          ${rl.length ? rl.map(r => `<div style="margin-bottom:8px"><b>${esc(rname(r.roleId))}</b><div>${esc(r.text)}</div></div>`).join("") : `<div class="sub">Add roles above.</div>`}
+          <div class="sm">Press "${esc(btn)}" to accept the terms and unlock the server</div></div>
         <div class="dpv-btns dpv-out"><span class="dpv-btn success">✅ ${esc(btn)}</span></div>
-        <div class="sub" style="margin-top:8px">When pressed, the member gets <b>${esc(role)}</b> and a private "Thanks for agreeing" reply.</div>`;
+        <div class="sub" style="margin-top:8px">Pressing it gives <b>${esc(role)}</b>.</div>`;
     }
     async function vfPost() {
-      const body = { channelId: document.getElementById("vf-ch").value, roleId: document.getElementById("vf-role").value, title: document.getElementById("vf-title").value.trim(), text: document.getElementById("vf-text").value.trim(), button: document.getElementById("vf-btn").value.trim() };
-      if (!body.channelId) return toast("Choose the rules channel.");
+      const body = { channelId: document.getElementById("vf-ch").value, roleId: document.getElementById("vf-role").value, title: document.getElementById("vf-title").value.trim(), text: document.getElementById("vf-text").value.trim(), button: document.getElementById("vf-btn").value.trim(), roles: vfRoles() };
+      if (!body.channelId) return toast("Choose the TOS channel.");
       if (!body.roleId) return toast("Choose the role to give.");
+      if (!body.roles.length) return toast("Add at least one role to the roles list.");
       const role = document.getElementById("vf-role").options[document.getElementById("vf-role").selectedIndex].text;
-      if (!await ask(VF.messageId && VF.channelId === body.channelId ? `Update the rules post in #${chName(body.channelId)}?` : `Post the rules in #${chName(body.channelId)}? Members who press the button get ${role}.${VF.messageId ? " The old post is removed." : ""}`)) return;
+      if (!await ask(VF.messageId && VF.channelId === body.channelId ? `Update the TOS post in #${chName(body.channelId)}?` : `Post the TOS in #${chName(body.channelId)}? Members who view the roles and press "${body.button || "I agree"}" get ${role}.${VF.messageId ? " The old post is removed." : ""}`)) return;
       const btn = document.getElementById("btn-vf"); setBusy(btn, true);
-      try { const r = await api("/api/verify", body); VF = { ...body, messageId: r.messageId }; toast(r.updated ? "Rules post updated" : "Rules posted"); }
+      try { const r = await api("/api/verify", body); VF = { ...body, messageId: r.messageId }; toast(r.updated ? "TOS post updated" : "TOS posted"); }
       catch (x) { toast(x.message); }
       setBusy(btn, false); vfPv();
     }
@@ -4255,7 +4285,7 @@
     // Channel pickers: channels that fit this feature first ("Suggested"), then only public or only staff-only
     // channels (whichever the feature needs), grouped by Discord category. "Show all channels…" lists the rest.
     const CH_SCOPES = {
-      rules: [/rule|tos|term|verify|welcome|start/, "pub"], alerts: [/alert|ticket|staff|log|notif/, "staff"],
+      rules: [/tos|term|rule|verify|welcome|start/, "pub"], alerts: [/alert|ticket|staff|log|notif/, "staff"],
       vouch: [/vouch|review|feedback|rep/, "pub"], order: [/how-to|order|guide|info/, "pub"], restock: [/restock|stock|drop|update/, "pub"], boost: [/boost/, "pub"],
       giveaway: [/giveaway|event|prize/, "pub"], post: [null, "pub"], lowstock: [/stock|alert|log|staff/, "staff"], report: [/report|log|sales|staff/, "staff"],
       warranty: [/warrant|claim|replace/, "staff"], t_checkout: [/order|checkout|purchase|ticket/, "staff"], t_inquiry: [/question|inquir|ask|ticket/, "staff"],
@@ -5841,7 +5871,8 @@
         document.getElementById("vf-ch").innerHTML = chOpts(ch, v.channelId, "Choose a channel", "rules");
         document.getElementById("vf-role").innerHTML = roleOpts(v.roleId, "Choose a role");
         document.getElementById("vf-btn").value = v.button && v.button !== "I agree" ? v.button : "";
-        document.getElementById("vf-title").value = v.title && v.title !== "📜 Server rules" ? v.title : "";
+        document.getElementById("vf-title").value = v.title && v.title !== "📜 Terms of Service" ? v.title : "";
+        vfRolesLoad(v.roles);
         document.getElementById("vf-text").value = v.text || "";
         vfPv(); }
       document.getElementById("sd-lc").innerHTML = chOpts(ch, d.lowStock?.channelId, "Off", "lowstock");
