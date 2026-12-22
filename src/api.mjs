@@ -433,7 +433,7 @@ function liftRows(d) {
   }
   return { ...d, components: top };
 }
-function styleMsg(d) {
+function styleMsg(d, opt = {}) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return d;
   if (d.keepText) { const { keepText, ...rest } = d; return rest; }
   if ((d.flags & COMPONENTS_V2) || (Array.isArray(d.components) && d.components.some((c) => c && [9, 10, 12, 14, 17].includes(c.type)))) return liftRows(d);
@@ -450,12 +450,58 @@ function styleMsg(d) {
     }
     out.content = pings;
   }
-  if (embeds) out.embeds = embeds.slice(0, 10).map(brandEmbed);
+  // Titles show big: a Discord header at the top of the text (# on posts, ## on private replies). Titles with a link stay as they are.
+  if (embeds) out.embeds = embeds.slice(0, 10).map((e) => bigTitle(brandEmbed(e), (d.flags & 64) ? "## " : "# "));
+  if (Array.isArray(out.components)) out.components = out.components.map(noEmojiComp);
+  // A real solid divider only exists in Discord's newer layout, so messages with "---" are sent that way.
+  if (opt.v2 !== false && out.embeds && out.embeds.some((e) => DIVIDER_RE.test(e.description || ""))) return toLayoutV2(out);
+  if (out.embeds) out.embeds = out.embeds.map((e) => e.description ? { ...e, description: e.description.replace(DIVIDER_LINES, EMBED_LINE) } : e);
+  return out;
+}
+var DIVIDER_RE = /^\s*(?:---|\u2501{3,})\s*$/m, DIVIDER_LINES = /^\s*(?:---|\u2501{3,})\s*$/gm;
+function toLayoutV2(d) {
+  const { embeds, content, ...rest } = d;
+  const top = [];
+  if (content && content.trim()) top.push({ type: 10, content: content.trim() });
+  for (const e of embeds) {
+    const fields = (e.fields || []).map((f) => `**${f.name}**\n${f.value}`).join("\n\n");
+    const parts = [e.description || "", fields].filter(Boolean).join("\n\n").split(DIVIDER_LINES).map((x) => x.trim()).filter(Boolean);
+    const inner = [];
+    parts.forEach((part, k) => {
+      if (k) inner.push({ type: 14, divider: true, spacing: 1 });
+      if (k === 0 && e.thumbnail?.url) inner.push({ type: 9, components: [{ type: 10, content: part.slice(0, 4e3) }], accessory: { type: 11, media: { url: e.thumbnail.url } } });
+      else inner.push({ type: 10, content: part.slice(0, 4e3) });
+    });
+    if (e.image?.url) inner.push({ type: 12, items: [{ media: { url: e.image.url } }] });
+    if (e.footer?.text && e.footer.text !== SHOP_NAME) inner.push({ type: 14, divider: true, spacing: 1 }, { type: 10, content: `-# ${e.footer.text}` });
+    top.push({ type: 17, ...e.color != null ? { accent_color: e.color } : {}, components: inner.length ? inner : [{ type: 10, content: "\u200b" }] });
+  }
+  return { ...rest, flags: (rest.flags || 0) | COMPONENTS_V2, components: [...top, ...(rest.components || [])] };
+}
+function bigTitle(e, level) {
+  if (!e || !e.title || e.url) return e;
+  const { title, ...rest } = e;
+  return { ...rest, description: `${level}${title}${e.description ? "\n" + e.description : ""}`.slice(0, 4096) };
+}
+// Buttons and menu options carry no emojis (status emojis live in ticket thread names and text only).
+var EMOJI_RE = /<a?:\w+:\d+>\s*|(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u20E3|\u200D\p{Extended_Pictographic})*\uFE0F?\s*/gu;
+function noEmojiComp(c) {
+  if (!c || typeof c !== "object") return c;
+  const out = { ...c };
+  if (out.type === 2) {
+    const label = typeof out.label === "string" ? out.label.replace(EMOJI_RE, "").trim() : "";
+    if (label) { out.label = label; delete out.emoji; }
+  }
+  if (out.type === 3 && Array.isArray(out.options)) out.options = out.options.map((o) => { const { emoji, ...rest } = o; const label = String(rest.label || "").replace(EMOJI_RE, "").trim(); return { ...rest, label: label || rest.label }; });
+  if (Array.isArray(out.components)) out.components = out.components.map(noEmojiComp);
+  if (out.accessory) out.accessory = noEmojiComp(out.accessory);
   return out;
 }
 var MSG_PATH = /\/(messages(\/[^/]+)?|webhooks\/\d+\/[^/]+(\/messages\/[^/]+)?)$/;
-async function discordSend(method, path, body) {
-  if (body && (method === "POST" || method === "PATCH") && MSG_PATH.test(path)) body = styleMsg(body);
+async function discordSend(method, path, body, classic = false) {
+  const raw = body;
+  if (body && (method === "POST" || method === "PATCH") && MSG_PATH.test(path)) body = styleMsg(body, { v2: !classic });
+  const wasV2 = !classic && body !== raw && body && (body.flags & COMPONENTS_V2) && !(raw.flags & COMPONENTS_V2);
   const token = botToken();
   if (!token) return { ok: false, status: 0, data: { message: "Bot token is not configured" } };
   try {
@@ -470,6 +516,8 @@ async function discordSend(method, path, body) {
       data = await r.json();
     } catch {
     }
+    // Discord can refuse the newer layout (for example when editing an older message): send it the classic way instead.
+    if (!r.ok && r.status === 400 && wasV2) return await discordSend(method, path, raw, true);
     return { ok: r.ok, status: r.status, data };
   } catch {
     return { ok: false, status: 0, data: { message: "Couldn't reach Discord" } };
@@ -2257,7 +2305,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v64";
+var SITE_VERSION = "v66";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -2568,14 +2616,14 @@ async function handleInteraction(req, context) {
 async function styleResponse(res) {
   try {
     const out = await res.clone().json();
-    if (out && (out.type === 4 || out.type === 7) && out.data) return Response.json({ ...out, data: styleMsg(out.data) });
+    if (out && (out.type === 4 || out.type === 7) && out.data) return Response.json({ ...out, data: styleMsg(out.data, { v2: out.type === 4 || !!(out.data.flags & COMPONENTS_V2) }) });
   } catch {}
   return res;
 }
 // ---------- Terms of Service post: read the terms, view the roles, then "I agree" gives the member role ----------
-// A button on a public post can't unlock per member, so the post's own "I agree" stays greyed out and the working one
-// appears in the private "Roles" reply: members can only agree after reading the terms and viewing the roles.
-var VERIFY_DEFAULTS = { title: "\u{1F4DC} Terms of Service", button: "I agree", text: "" };
+// A public button looks the same for everyone, so "I agree" checks per member: it only works once that member
+// has pressed "Roles" (remembered as tos_seen:<user id>); before that it privately asks them to view the roles.
+var VERIFY_DEFAULTS = { title: "Terms of Service", button: "I agree", text: "" };
 async function verifySettings() {
   const [ch, role, title, text, button, msg, roles] = await Promise.all(["verify_channel_id", "verify_role_id", "verify_title", "verify_text", "verify_button", "verify_message_id", "verify_roles"].map((k) => getSetting(k)));
   let list = []; try { list = JSON.parse(roles || "[]"); } catch {}
@@ -2585,9 +2633,9 @@ async function verifySettings() {
 function verifyMessage(v, tosFallback) {
   const text = (v.text || tosFallback || "Please read our terms, then view the roles to agree.").slice(0, 4e3);
   return {
-    embeds: [{ title: v.title.slice(0, 256), description: text, color: BRAND_COLOR, footer: { text: `Press "Roles" to view the server roles, then "${v.button}" to unlock the server` } }],
+    embeds: [{ title: v.title.slice(0, 256), description: text, color: BRAND_COLOR, footer: { text: `View the roles first, then press "${v.button}" to unlock the server` } }],
     components: [{ type: 1, components: [
-      { type: 2, style: 3, label: v.button.slice(0, 80), custom_id: "tos:locked", disabled: true },
+      { type: 2, style: 3, label: v.button.slice(0, 80), custom_id: "tos:agree" },
       { type: 2, style: 2, label: "Roles", custom_id: "tos:roles" }
     ] }],
     allowed_mentions: { parse: [] }
@@ -2596,8 +2644,7 @@ function verifyMessage(v, tosFallback) {
 function verifyRolesReply(v, done) {
   const lines = v.roles.map((r) => `**<@&${r.roleId}>**\n${cut(r.text, 200) || "\u200B"}`);
   return {
-    embeds: [{ title: "Server roles", description: [`-# How you get each role`, "", ...lines.length ? lines : ["No roles listed yet."]].join("\n").slice(0, 4e3), color: BRAND_COLOR, footer: { text: done ? "You agreed to the terms" : `Press "${v.button}" to accept the terms and unlock the server` } }],
-    components: done ? [] : [{ type: 1, components: [{ type: 2, style: 3, label: v.button.slice(0, 80), custom_id: "tos:agree", emoji: { name: "\u2705" } }] }],
+    embeds: [{ title: "Server roles", description: [`-# How you get each role`, "", ...lines.length ? lines : ["No roles listed yet."]].join("\n").slice(0, 4e3), color: BRAND_COLOR, footer: { text: done ? "You already agreed to the terms" : `Now press "${v.button}" on the terms to unlock the server` } }],
     flags: 64, allowed_mentions: { parse: [] }
   };
 }
@@ -2638,16 +2685,20 @@ async function handleVerifyInteraction(i) {
   const v = await verifySettings();
   if (!v.roleId) return eph("This isn't set up yet. Please tell a staff member.");
   const has = (i.member.roles || []).includes(v.roleId);
-  if (id === "tos:roles" || id === "tos:locked") return Response.json({ type: 4, data: verifyRolesReply(v, has) });
-  // tos:agree comes from the private roles reply, so the member has read the terms and viewed the roles.
-  const done = (text) => Response.json({ type: 7, data: { ...verifyRolesReply(v, true), embeds: [...verifyRolesReply(v, true).embeds, { description: text, color: BRAND_COLOR }] } });
-  if (has) return done(`You've already agreed, so you have <@&${v.roleId}> and can see the server.`);
+  const seenKey = `tos_seen:${user.id}`;
+  if (id === "tos:roles" || id === "tos:locked") {
+    if (!has) await setSetting(seenKey, String(Date.now()));
+    return Response.json({ type: 4, data: verifyRolesReply(v, has) });
+  }
+  if (has) return eph(`You've already agreed, so you have <@&${v.roleId}> and can see the server.`);
+  if (!await getSetting(seenKey)) return eph(`Please press **Roles** and read the server roles first, then press **${v.button}**.`);
   const r = await discordSend("PUT", `/guilds/${i.guild_id}/members/${user.id}/roles/${v.roleId}`);
   if (!r.ok) {
     console.error("verify role", r.status, r.data?.message);
     return eph("I couldn't give you the role right now. Please tell a staff member.");
   }
-  return done(`\u2705 Thanks for agreeing! You now have <@&${v.roleId}>, so the rest of the server is unlocked.`);
+  await db.delete(settings).where(eq(settings.key, seenKey)).catch(() => {});
+  return eph(`Thanks for agreeing! You now have <@&${v.roleId}>, so the rest of the server is unlocked.`);
 }
 async function routeInteraction(i, context) {
   if (i.type === 2) return await handleCommand(i, context);
@@ -3987,7 +4038,7 @@ async function notifyStaff(t, threadId, cfg) {
   await discordSend("POST", `/channels/${alertCh}/messages`, {
     content: role ? `<@&${role}>` : "",
     allowed_mentions: role ? { roles: [role] } : { parse: [] },
-    embeds: [{ title: `${STATUS_DOT.pending || "\u{1F7E1}"} New ${KIND_SLUG[t.kind] || "support"} ticket`, color: BRAND_COLOR,
+    embeds: [{ title: `New ${KIND_SLUG[t.kind] || "support"} ticket`, color: BRAND_COLOR,
       description: [`**Member:** <@${t.userId}> (@${t.userName})`, t.orderRef ? `**Order:** \`${t.orderRef}\`` : t.subject ? `**${t.kind === "giveaway" ? "Prize" : "Subject"}:** ${cut(t.subject, 300)}` : "", `**Ticket:** <#${threadId}>`].filter(Boolean).join("\n"),
       timestamp: (/* @__PURE__ */ new Date()).toISOString() }],
     components: guild ? [{ type: 1, components: [{ type: 2, style: 5, label: "Open ticket", url: `https://discord.com/channels/${guild}/${threadId}` }] }] : []
@@ -4057,13 +4108,18 @@ function ticketOpenMessage(t, cfg, details) {
     components: [{ type: 1, components: [{ type: 2, style: 4, label: "Close ticket", custom_id: `tk:close:${t.id}` }] }]
   };
 }
+// Messages in the newer layout have no embeds; read their boxes back as one embed each (dividers become "---").
+function v2AsEmbeds(m) {
+  const texts = (list) => (list || []).flatMap((c) => c.type === 10 ? [c.content] : c.type === 14 ? ["---"] : c.type === 9 ? texts(c.components) : []);
+  return (m.components || []).filter((c) => c.type === 17).map((c) => ({ description: texts(c.components).join("\n").replace(/\n?---\n?/g, "\n---\n"), color: c.accent_color }));
+}
 var msgView = (m) => ({
   id: String(m.id),
   at: m.timestamp,
   time: manilaTime(new Date(m.timestamp)),
   author: { id: String(m.author?.id || ""), name: String(m.author?.global_name || m.author?.username || "Unknown"), bot: !!m.author?.bot, avatar: avatarUrl(m.author) },
   content: String(m.content || ""),
-  embeds: (m.embeds || []).map((e) => ({ title: e.title || "", description: e.description || "", color: e.color != null ? "#" + Number(e.color).toString(16).padStart(6, "0") : null, image: e.image?.url || null, footer: e.footer?.text || "", fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })) })),
+  embeds: (m.embeds && m.embeds.length ? m.embeds : v2AsEmbeds(m)).map((e) => { const h = !e.title && /^#{1,3} [^\n]+/.exec(e.description || ""); return { ...e, title: h ? h[0].replace(/^#{1,3} /, "") : e.title, description: h ? (e.description || "").slice(h[0].length).replace(/^\n/, "") : e.description }; }).map((e) => ({ title: e.title || "", description: e.description || "", color: e.color != null ? "#" + Number(e.color).toString(16).padStart(6, "0") : null, image: e.image?.url || null, footer: e.footer?.text || "", fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })) })),
   attachments: (m.attachments || []).map((a) => ({ name: a.filename, url: a.url })),
   system: m.type !== 0 && m.type !== 19
 });
@@ -4333,7 +4389,7 @@ var BOT_TEXTS = [
   ["Tickets", "dm_ticket_text", "DM when a ticket opens: text", "Staff will reply in your ticket. Tap **Go to my ticket** to open it.", ""],
   ["Orders", "st_delivered", "Posted in the ticket when the whole order is delivered", "Everything in this order has been delivered. Thank you!", ""],
   ["Orders", "st_cancelled", "Posted in the ticket when an order is cancelled", "This order was cancelled.", ""],
-  ["Orders", "dm_title", "Delivery DM: title", "Your order was delivered ✅", ""],
+  ["Orders", "dm_title", "Delivery DM: title", "Your order was delivered", ""],
   ["Orders", "dm_thanks", "Delivery DM: last line", "Leave a vouch in your ticket to keep your warranty. Thanks for buying from us!", ""],
   ["Orders", "st_refunded", "Ticket message when an order is refunded", "Your payment for this order has been refunded.", ""],
   ["Orders", "order_bad", "/order with a Transaction ID in the wrong format", "That Transaction ID doesn't look right. It's the 12-character code on your receipt, like `K7QM-4X2P-9HTA`.", ""],
@@ -4780,7 +4836,7 @@ async function referralReward(orderId) {
   const [a, f] = await Promise.all([makePersonalCode(r.userId, cfg.referrer, "REF-", "referral", "Referrals"), makePersonalCode(friendId, cfg.friend, "WELCOME-", "referral", "Referrals")]);
   await db.update(rewards).set({ code: `done:${orderId}:${a.code}:${f.code}` }).where(eq8(rewards.id, r.id));
   await db.insert(auditLogs).values({ type: "CATALOG", item: "Referral reward", admin: "Referrals", recipient: `(${r.userId})`, note: `Friend ${friendId}'s first order delivered: ${a.code} and ${f.code}` });
-  const msg = (code, text) => ({ embeds: [{ title: "You got a reward 🎁", color: 3066993, description: `${text}\n\nYour code: \`${code.code}\`\n${codeLabel(code)}${code.expiresAt ? `\nUse it by ${manilaTime(code.expiresAt)}` : ""}` }], components: oauthReady() ? [{ type: 1, components: [{ type: 2, style: 5, label: "My account", url: `${siteUrl()}/account#rewards` }] }] : [] });
+  const msg = (code, text) => ({ embeds: [{ title: "You got a reward", color: 3066993, description: `${text}\n\nYour code: \`${code.code}\`\n${codeLabel(code)}${code.expiresAt ? `\nUse it by ${manilaTime(code.expiresAt)}` : ""}` }], components: oauthReady() ? [{ type: 1, components: [{ type: 2, style: 5, label: "My account", url: `${siteUrl()}/account#rewards` }] }] : [] });
   await Promise.all([dmUser(r.userId, msg(a, "A friend you invited just got their first order. Thanks for sharing us!")).catch(() => {}), dmUser(friendId, msg(f, "Welcome! Here's a thank-you for your first order.")).catch(() => {})]);
 }
 async function referralView(userId) {
@@ -5639,7 +5695,7 @@ async function cmdCustomer(id, resolved) {
   const spent = orders.reduce((a, o) => a + Number(o.price || 0), 0), avg = vs.length ? (vs.reduce((a, v) => a + v.stars, 0) / vs.length).toFixed(1) : null;
   const unused = codes.filter((c) => !codeProblem(c));
   const blocked = bl.find((x) => x.id === id || (u && x.name && x.name.toLowerCase() === String(u.username).toLowerCase()));
-  const tags = [isReseller({ id, username: u?.username || "", roles: resolved?.members?.[id]?.roles || [] }, rc) ? "Reseller" : null, blocked ? "\u26D4 Blocked" : null].filter(Boolean);
+  const tags = [isReseller({ id, username: u?.username || "", roles: resolved?.members?.[id]?.roles || [] }, rc) ? "Reseller" : null, blocked ? "Blocked" : null].filter(Boolean);
   return { embeds: [{ title: u ? String(u.global_name || u.username) : "Member", color: blocked ? 0xff6b6b : BRAND_COLOR, description: `<@${id}>${tags.length ? " \xB7 " + tags.join(" \xB7 ") : ""}${blocked?.note ? `\nBlocked: ${md(blocked.note)}` : ""}`, fields: [
     { name: "Orders", value: `${orders.length} \xB7 ${pesoShort(Math.round(spent))}`, inline: true },
     { name: "Vouches", value: vs.length ? `${vs.length} \xB7 ${avg}\u2605` : "None", inline: true },
@@ -5855,7 +5911,7 @@ async function ticketReply(req, me) {
   const content = e ? str(b.content, "Message", 2000, false) : str(b.content, "Message", 2000);
   let embeds;
   if (e) {
-    const desc = str(e.description, "Text", 4e3, false).replace(/^\s*---\s*$/gm, EMBED_LINE);
+    const desc = str(e.description, "Text", 4e3, false);
     const embed = { title: str(e.title, "Title", 256, false) || void 0, description: desc || void 0, footer: e.footer ? { text: str(e.footer, "Footer", 200, false) } : void 0 };
     const color = cleanColor(e.color);
     embed.color = color ? parseInt(color.slice(1), 16) : BRAND_COLOR;
@@ -6152,18 +6208,18 @@ function gwMessage(g, count, meta, claimed) {
     lines.push(`**Winner${ws.length === 1 ? "" : "s"}:** ${ws.length ? "" : "No valid entries"}`);
     for (const w of ws) {
       const dl = m.deadlines[w];
-      lines.push(`- <@${w}> ${claimed && claimed.has(w) ? "\u2705 claimed" : dl && Date.parse(dl) > Date.now() ? `\u23F3 claim <t:${unix(new Date(dl))}:R>` : ""}`.trimEnd());
+      lines.push(`- <@${w}> ${claimed && claimed.has(w) ? "· claimed" : dl && Date.parse(dl) > Date.now() ? `· claim by <t:${unix(new Date(dl))}:R>` : ""}`.trimEnd());
     }
   } else {
     lines.push(`**Ends** <t:${unix(g.endsAt)}:R> (<t:${unix(g.endsAt)}:f>)`);
     lines.push(`**Winners:** ${g.winners}`);
   }
   lines.push(`**Entries:** ${count}`);
-  lines.push("---", `-# \u{1F381} Winners claim by pressing **Claim prize**, which opens a giveaway ticket. Claim within **${m.claimHours} hours** or the prize is rerolled.`);
+  lines.push("---", `-# Winners claim by pressing **Claim prize**, which opens a giveaway ticket. Claim within **${m.claimHours} hours** or the prize is rerolled.`);
   return {
     content: !ended && m.notify && m.roles.length ? m.roles.map((r) => `<@&${r}>`).join(" ") : "",
     allowed_mentions: !ended && m.notify && m.roles.length ? { roles: m.roles } : { parse: [] },
-    embeds: [{ title: `\u{1F389} ${g.prize}`, description: lines.join("\n").replace(/\n---\n/g, "\n\n"), color: ended ? 0x4e5058 : 0x3b82f6, ...m.image ? { image: { url: m.image } } : {}, footer: { text: ended ? "Giveaway ended" : "Press Enter to join" }, timestamp: new Date(g.endsAt).toISOString() }],
+    embeds: [{ title: `${g.prize}`, description: lines.join("\n"), color: ended ? 0x4e5058 : 0x3b82f6, ...m.image ? { image: { url: m.image } } : {}, footer: { text: ended ? "Giveaway ended" : "Press Enter to join" }, timestamp: new Date(g.endsAt).toISOString() }],
     components: [{ type: 1, components: [{ type: 2, style: 3, label: ended ? "Giveaway ended" : "Enter giveaway", custom_id: `gw:enter:${g.id}`, disabled: ended }] }]
   };
 }
@@ -6186,7 +6242,7 @@ async function gwWinPost(g, meta, winners, head) {
   return discordSend("POST", `/channels/${g.channelId}/messages`, {
     content: winners.map((w) => `<@${w}>`).join(" "),
     allowed_mentions: { users: winners },
-    embeds: [{ title: `\u{1F389} ${g.prize}`, description: body.join("\n"), color: 0x5cf0b5, footer: { text: claimOn ? `Unclaimed prizes are rerolled after ${meta.claimHours} hours` : "Giveaway" } }],
+    embeds: [{ title: `${g.prize}`, description: body.join("\n"), color: 0x5cf0b5, footer: { text: claimOn ? `Unclaimed prizes are rerolled after ${meta.claimHours} hours` : "Giveaway" } }],
     ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {},
     ...claimOn ? { components: [{ type: 1, components: [{ type: 2, style: 3, label: "Claim prize", custom_id: "tk:open:giveaway:0" }] }] } : {}
   });
@@ -6217,7 +6273,7 @@ async function endGiveaway(id, by, reroll = false) {
   const [row] = await db.update(giveaways).set({ status: "ended", winnerIds, endedAt: /* @__PURE__ */ new Date() }).where(eq8(giveaways.id, id)).returning();
   await gwRefresh(row);
   if (winnerIds.length) await gwWinPost(row, meta, winnerIds, await tx("gw_win", { winners: winnerIds.map((w) => `<@${w}>`).join(" "), prize: g.prize }));
-  else await discordSend("POST", `/channels/${g.channelId}/messages`, { embeds: [{ title: `\u{1F389} ${g.prize}`, description: "This giveaway ended with no valid entries.", color: 0x4e5058 }], ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {} });
+  else await discordSend("POST", `/channels/${g.channelId}/messages`, { embeds: [{ title: `${g.prize}`, description: "This giveaway ended with no valid entries.", color: 0x4e5058 }], ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {} });
   await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${g.prize}`, admin: by, note: "Ended" });
   return row;
 }
@@ -6236,8 +6292,8 @@ async function gwReplace(g, meta, out, why, by) {
   const [row] = await db.update(giveaways).set({ winnerIds }).where(eq8(giveaways.id, g.id)).returning();
   await gwRefresh(row);
   const head = out.map((w) => `<@${w}> ${why}.`).join("\n") + "\n" + (fresh.length ? `**New winner${fresh.length > 1 ? "s" : ""}:**` : "There's no one else left to pick.");
-  if (fresh.length) await gwWinPost(row, meta, fresh, `\u{1F504} **Rerolled**\n${head}`);
-  else await discordSend("POST", `/channels/${g.channelId}/messages`, { embeds: [{ title: `\u{1F504} ${g.prize}`, description: head, color: 0x4e5058 }], allowed_mentions: { parse: [] }, ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {} });
+  if (fresh.length) await gwWinPost(row, meta, fresh, `**Rerolled**\n${head}`);
+  else await discordSend("POST", `/channels/${g.channelId}/messages`, { embeds: [{ title: `${g.prize} (rerolled)`, description: head, color: 0x4e5058 }], allowed_mentions: { parse: [] }, ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {} });
   await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${g.prize}`, admin: by, note: `Rerolled ${out.length}: ${why}` });
   return { row, fresh };
 }
