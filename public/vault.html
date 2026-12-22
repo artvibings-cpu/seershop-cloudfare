@@ -1025,6 +1025,11 @@
     .ky-bar select, .ky-bar input[type=search] { margin: 0; width: auto; }
     .ky-bar input[type=search] { flex: 1; min-width: 200px; }
     .ky-tab { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 13px; }
+    .cu-keys { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+    .cu-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+    .cu-key code { background: var(--raised); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 12.5px; user-select: all; word-break: break-all; }
+    .cu-key .link-btn { font-size: 12px; }
+    .cu-key .link-btn.danger { color: #ff7a8a; }
     .ky-given .ky-r { grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.2fr) minmax(170px, 1.2fr) auto; align-items: center; }
     .ky-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     @media (max-width: 760px) { .ky-given .ky-r { grid-template-columns: 1fr; } .ky-acts { justify-content: flex-start; } }
@@ -5882,6 +5887,7 @@
           <div><label>Discount cap (₱, % codes)</label><input data-f="cap" type="number" min="0" step="0.01" value="${r.cap ?? ""}" placeholder="No cap" /></div>
           <div><label>Minimum order (₱)</label><input data-f="min" type="number" min="0" step="1" value="${r.min ?? 200}" /></div>
           <div><label>Valid for (days)</label><input data-f="days" type="number" min="0" max="365" step="1" value="${r.days ?? 14}" placeholder="No end" /></div>
+          <div><label>&nbsp;</label><label class="check-row" style="margin:6px 0 0"><input type="checkbox" data-f="noOpti"${r.noOpti ? " checked" : ""} /> Not for PC Optimization</label></div>
           ${k === "boost" ? `<div><label for="sd-bch">Server boosts channel</label><select id="sd-bch" onchange="chLines()">${chOpts(ST.channels || [], ST.discord.boostChannelId, "Server's system channel", "boost")}</select></div>` : ""}
         </div>${k === "boost" ? `<div class="hint" style="margin:8px 0 0">The channel where Discord posts "just boosted the server". /claim only works there.</div>` : ""}</div>`;
     }
@@ -6555,6 +6561,34 @@
       setBusy(btn, false);
     }
 
+    // Owner: show the keys of each purchase (hidden until asked, like on the stocked keys page).
+    let CUK = null;
+    async function cuKeys(uid) {
+      const btn = document.getElementById("cu-keys-btn");
+      if (CUK && CUK.uid === uid && btn.dataset.on === "1") { document.querySelectorAll(".cu-keys").forEach(x => x.classList.add("hidden")); btn.dataset.on = "0"; btn.textContent = "Show keys"; return; }
+      setBusy(btn, true);
+      try { CUK = { uid, keys: (await api(`/api/customers/keys?id=${encodeURIComponent(uid)}`)).keys || {} }; }
+      catch (x) { toast(x.message); setBusy(btn, false); return; }
+      setBusy(btn, false);
+      document.querySelectorAll(".cu-buy").forEach(row => {
+        const box = row.querySelector(".cu-keys"), ks = CUK.keys[row.dataset.log] || [];
+        box.innerHTML = ks.length ? ks.map(k => `<span class="cu-key"><code>${esc(k.value)}</code><button type="button" class="link-btn" onclick="cuKeyCopy(this, ${k.id})">Copy</button><button type="button" class="link-btn" onclick="cuKeyFix(${k.id}, 'restock')">Return to stock</button><button type="button" class="link-btn danger" onclick="cuKeyFix(${k.id}, 'remove')">Remove</button></span>`).join("") : `<small class="sub">No keys stored for this purchase.</small>`;
+        box.classList.remove("hidden");
+      });
+      btn.dataset.on = "1"; btn.textContent = "Hide keys";
+    }
+    async function cuKeyCopy(b, id) {
+      const k = Object.values(CUK.keys).flat().find(x => x.id === id); if (!k) return;
+      try { await navigator.clipboard.writeText(k.value); b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1200); } catch { toast("Couldn't copy. Select the key and copy it by hand."); }
+    }
+    async function cuKeyFix(id, action) {
+      const msg = action === "restock"
+        ? "Put this key back in stock? The customer has already seen it, so only do this if it's still safe to sell. It's removed from their purchase and can be delivered again."
+        : "Remove this key for good? Use this if it shouldn't be used again (for example after resetting it with your supplier). It's removed from their purchase. This can't be undone.";
+      if (!await ask(msg)) return;
+      try { await api("/api/keys/given", { id, action }); toast(action === "restock" ? "Key returned to stock" : "Key removed"); const uid = CUK.uid; CUK = null; document.getElementById("cu-keys-btn").dataset.on = "0"; await cuKeys(uid); }
+      catch (x) { toast(x.message); }
+    }
     // ---------- Customers: one place for each customer's orders, purchases, tickets and codes ----------
     let CU = [], CU_ONE = null, cuTimer = null;
     const cuAv = (name, avatar) => avatar ? `<span class="cu-av"><img src="${esc(avatar)}" alt=""></span>` : `<span class="cu-av">${esc(String(name || "?").charAt(0).toUpperCase())}</span>`;
@@ -6590,7 +6624,8 @@
           <div class="acts"><a class="btn btn-sm" style="text-decoration:none;display:inline-block;border:1px solid var(--border-strong);border-radius:10px;color:var(--text);padding:6px 12px;font-size:12px" href="https://discord.com/users/${esc(c.id)}" target="_blank" rel="noopener">Discord profile</a>${isOwner() ? (c.blocked ? `<button type="button" class="btn btn-sm" onclick="cuBlock(false)">Unblock</button>` : `<button type="button" class="btn btn-sm btn-danger" onclick="cuBlock(true)">Block</button>`) : ""}</div></div>
         <div class="cu-stats">${[["Spent", peso(s.spent)], ["Purchases", s.purchases], ["Vouched", `${s.vouches} of ${s.purchases}`], ["Website orders", s.orders], ["Tickets", s.tickets], ["Codes ready", s.codesReady], ...(c.points ? [["Points", `${c.points.balance} <small style="display:inline;font-size:11px">(${c.points.earned} earned)</small>`]] : []), ...(c.referrals && c.referrals.n ? [["Friends invited", `${c.referrals.n} <small style="display:inline;font-size:11px">(${c.referrals.done} rewarded)</small>`]] : [])].map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join("")}</div>
         ${sec("Website orders", c.orders.length, c.orders.map(o => `<div class="cu-line click" onclick="cuOrder('${esc(o.ref)}')"><span><b>${esc(o.ref)}</b> · ${o.items.map(l => esc(l.product + " · " + l.tier) + (l.qty > 1 ? " ×" + l.qty : "")).join(", ")}<small>${esc(o.placed)}${o.code ? " · code " + esc(o.code) : ""}${o.note ? " · note: " + esc(o.note) : ""}</small></span><span class="cu-tags">${tag(...(STO[o.status] || [o.status]))}<b class="mono">${peso(o.total)}</b></span></div>`).join(""), "No website orders.")}
-        ${sec("Purchases (delivered)", c.deliveries.length, c.deliveries.map(d => `<div class="cu-line"><span><b>${esc(d.item)}${d.qty > 1 ? " ×" + d.qty : ""}</b><small><span class="mono">${esc(d.ref)}</span> · ${esc(d.at)}${d.by ? " · by " + esc(d.by) : ""}</small></span><span class="cu-tags">${d.vouched ? tag("Vouched" + (d.stars ? " " + "★".repeat(d.stars) : ""), "good") : d.vouchOpen ? tag("Vouch due", "warn") : tag("No vouch")}${d.price != null ? `<b class="mono">${peso(d.price)}</b>` : ""}</span></div>`).join(""), "Nothing delivered yet.")}
+        ${isOwner() && c.deliveries.length ? `<div class="btn-row" style="margin:0 0 -4px;justify-content:flex-end"><button type="button" class="btn btn-sm" id="cu-keys-btn" onclick="cuKeys('${esc(c.id)}')">Show keys</button></div>` : ""}
+        ${sec("Purchases (delivered)", c.deliveries.length, c.deliveries.map(d => `<div class="cu-line cu-buy" data-log="${d.id || ""}"><span><b>${esc(d.item)}${d.qty > 1 ? " ×" + d.qty : ""}</b><small><span class="mono">${esc(d.ref)}</span> · ${esc(d.at)}${d.by ? " · by " + esc(d.by) : ""}</small><span class="cu-keys hidden"></span></span><span class="cu-tags">${d.vouched ? tag("Vouched" + (d.stars ? " " + "★".repeat(d.stars) : ""), "good") : d.vouchOpen ? tag("Vouch due", "warn") : tag("No vouch")}${d.price != null ? `<b class="mono">${peso(d.price)}</b>` : ""}</span></div>`).join(""), "Nothing delivered yet.")}
         ${sec("Tickets", c.tickets.length, c.tickets.map(t => `<div class="cu-line ${canTab("tickets") ? "click" : ""}" ${canTab("tickets") ? `onclick="showTab('tickets').then(() => openTicket(${t.id}))"` : ""}><span><b>${esc(t.kindName)} · ${esc(t.subject || (t.orderRef ? "Order " + t.orderRef : "Ticket"))}</b><small>Opened ${esc(t.opened)}${t.closed ? " · closed " + esc(t.closed) : ""}</small></span>${t.status === "open" ? tag("Open", "warn") : tag("Closed")}</div>`).join(""), "No tickets.")}
         ${sec("Personal codes", c.codes.length, c.codes.map(k => `<div class="cu-line"><span><b class="mono">${esc(k.code)}</b><small>${esc(k.label)}${k.source ? " · from " + esc(k.source) : ""}${k.expires ? " · until " + esc(k.expires) : ""}</small></span>${tag({ ready: "Ready", used: "Used", expired: "Expired", off: "Off" }[k.status] || k.status, k.status === "ready" ? "good" : "")}</div>`).join(""), "No personal codes.")}`;
       if (isOwner()) cuWipeUi(c);
@@ -6848,7 +6883,7 @@
         document.querySelectorAll("#sd-tickets [data-tk]").forEach(r => { ticketChannels[r.dataset.tk] = r.querySelector('[data-f="ch"]').value; welcome[r.dataset.tk] = r.querySelector('[data-f="welcome"]').value; });
         document.querySelectorAll("[data-rw]").forEach(r => {
           const f = n => r.querySelector(`[data-f="${n}"]`);
-          rewards[r.dataset.rw] = { on: f("on").checked, kind: f("kind").value, value: f("value").value, cap: f("cap").value, min: f("min").value, days: f("days").value };
+          rewards[r.dataset.rw] = { on: f("on").checked, kind: f("kind").value, value: f("value").value, cap: f("cap").value, min: f("min").value, days: f("days").value, noOpti: f("noOpti").checked };
         });
         body = { section, ticketAlertChannelId: document.getElementById("sd-tac").value, staffRoleId: document.getElementById("sd-role").value, vouchChannelId: document.getElementById("sd-vch").value, orderChannelId: document.getElementById("sd-och").value, ticketChannels, welcome, rewards,
           vouchRoles: { customer: document.getElementById("sd-rc").value, optimized: document.getElementById("sd-ro").value },
