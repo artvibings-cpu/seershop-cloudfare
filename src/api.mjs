@@ -491,8 +491,13 @@ function toLayoutV2(d) {
     const logo = e.thumbnail?.url || (!priv ? shopIcon() : "");
     parts.forEach((part, k) => {
       if (k) inner.push({ type: 14, divider: true, spacing: 1 });
-      if (k === 0 && logo) inner.push({ type: 9, components: [{ type: 10, content: part.slice(0, 4e3) }], accessory: { type: 11, media: { url: logo } } });
-      else inner.push({ type: 10, content: part.slice(0, 4e3) });
+      if (k === 0 && logo) {
+        // The logo sits beside the title only. Anything from the first code block on goes below it,
+        // so the logo never covers Discord's copy icon on keys.
+        const cb = part.indexOf("```"), top = (cb >= 0 ? part.slice(0, cb) : part).trim(), rest = cb >= 0 ? part.slice(cb).trim() : "";
+        if (top) inner.push({ type: 9, components: [{ type: 10, content: top.slice(0, 4e3) }], accessory: { type: 11, media: { url: logo } } });
+        if (rest) inner.push({ type: 10, content: rest.slice(0, 4e3) });
+      } else inner.push({ type: 10, content: part.slice(0, 4e3) });
     });
     if (e.image?.url) inner.push({ type: 12, items: [{ media: { url: e.image.url } }] });
     // Footer: the note (when there is one) above a small "seershop · date" line.
@@ -566,7 +571,7 @@ function vouchPanelMessage() {
         fields: [
           {
             name: "Warranty",
-            value: `Vouch within ${VOUCH_HOURS} hours of delivery. Orders without a vouch are not covered for replacement or support.`
+            value: `Warranty only works if you vouch within ${VOUCH_HOURS} hours after delivery. Orders without a vouch are not covered for replacement or support.`
           }
         ],
         footer: { text: "Your Transaction ID only verifies your purchase. It is never shown in the vouch." }
@@ -2334,7 +2339,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v69";
+var SITE_VERSION = "v71";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -3013,7 +3018,7 @@ async function saveOrderChannel(req, me) {
 }
 
 // netlify/functions/vault-api.mts
-var CATALOG_CHANGES = /* @__PURE__ */ new Set(["/api/restock", "/api/dispense", "/api/catalog", "/api/product", "/api/tier", "/api/category", "/api/import", "/api/order", "/api/keys"]);
+var CATALOG_CHANGES = /* @__PURE__ */ new Set(["/api/restock", "/api/dispense", "/api/catalog", "/api/product", "/api/tier", "/api/category", "/api/import", "/api/order", "/api/keys", "/api/keys/given"]);
 var SESSION_HOURS = 12;
 var MAX_QTY2 = 200;
 var MAX_KEYS_PER_REQUEST = 5e3;
@@ -3560,7 +3565,42 @@ async function handleKeysList(req) {
   });
 }
 // ---------- Owner: every unused key in stock, across all products ----------
+// ---------- Given-out keys (owner): every released key with its delivery, newest first ----------
+async function handleKeysGiven(req, me) {
+  const u = new URL(req.url), q = String(u.searchParams.get("q") || "").trim().slice(0, 100), cat = String(u.searchParams.get("cat") || "").slice(0, 100);
+  const all = u.searchParams.get("all") === "1", page = Math.max(0, Number(u.searchParams.get("page")) || 0), per = all ? 2e4 : 100;
+  const conds = [sql3`(${stockKeys.dispensedLogId} is not null or ${stockKeys.dispensedAt} is not null)`];
+  if (cat) conds.push(eq8(catalogItems.category, cat));
+  if (q) conds.push(sql3`(${stockKeys.value} like ${"%" + q + "%"} or ${catalogItems.product} like ${"%" + q + "%"} or ${catalogItems.tier} like ${"%" + q + "%"} or ${auditLogs.recipient} like ${"%" + q + "%"} or ${auditLogs.code} like ${"%" + q.toUpperCase() + "%"})`);
+  const where = and4(...conds);
+  const base = () => db.select({ id: stockKeys.id, value: stockKeys.value, dispensedAt: stockKeys.dispensedAt, cat: catalogItems.category, prod: catalogItems.product, tier: catalogItems.tier,
+    logId: auditLogs.id, code: auditLogs.code, recipient: auditLogs.recipient, admin: auditLogs.admin, logAt: auditLogs.createdAt })
+    .from(stockKeys).innerJoin(catalogItems, eq8(stockKeys.itemId, catalogItems.id)).leftJoin(auditLogs, eq8(stockKeys.dispensedLogId, auditLogs.id));
+  const rows = await base().where(where).orderBy(desc3(stockKeys.dispensedAt), desc3(stockKeys.id)).limit(per).offset(all ? 0 : page * per);
+  const [{ n }] = await db.select({ n: sql3`count(*)`.mapWith(Number) }).from(stockKeys).innerJoin(catalogItems, eq8(stockKeys.itemId, catalogItems.id)).leftJoin(auditLogs, eq8(stockKeys.dispensedLogId, auditLogs.id)).where(where);
+  const cats = (await db.selectDistinct({ c: catalogItems.category }).from(catalogItems)).map((r) => r.c).sort();
+  if (all) await db.insert(auditLogs).values({ type: "CATALOG", item: "Given-out keys", admin: me, note: `Exported ${rows.length} key(s)${cat ? ` from ${cat}` : ""}${q ? ` matching "${q}"` : ""}` });
+  return json({ total: n, page, per, cats, given: true, keys: rows.map((k) => ({ id: k.id, value: k.value, cat: k.cat, prod: k.prod, tier: k.tier,
+    customer: k.recipient || "", ref: k.code || (k.logId ? orderRef({ id: k.logId }) : ""), by: k.admin || "", givenAt: manilaTime(k.dispensedAt || k.logAt) })) });
+}
+// Fix a key that was sent by mistake: put it back in stock, or remove it for good (for example after resetting it with the supplier).
+async function handleKeyGivenFix(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id) || 0, action = String(b.action || "");
+  if (!["restock", "remove"].includes(action)) throw new HttpError(400, "Choose Return to stock or Remove.");
+  const [k] = await db.select().from(stockKeys).where(eq8(stockKeys.id, id)).limit(1);
+  if (!k || (k.dispensedLogId == null && k.dispensedAt == null)) throw new HttpError(404, "That key isn't in the given-out list anymore.");
+  const [item] = await db.select().from(catalogItems).where(eq8(catalogItems.id, k.itemId)).limit(1);
+  const [log] = k.dispensedLogId ? await db.select().from(auditLogs).where(eq8(auditLogs.id, k.dispensedLogId)).limit(1) : [];
+  const ref = log ? log.code || orderRef(log) : "";
+  if (action === "restock") await db.update(stockKeys).set({ dispensedLogId: null, dispensedAt: null }).where(eq8(stockKeys.id, id));
+  else await db.delete(stockKeys).where(eq8(stockKeys.id, id));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: item ? itemLabel(item.category, item.product, item.tier) : "Key", admin: me, recipient: log?.recipient || null,
+    note: `${action === "restock" ? "Given-out key returned to stock" : "Given-out key removed"}${ref ? ` (from ${ref})` : ""}` });
+  return json({ ok: true });
+}
 async function handleKeysAll(req, me) {
+  if (new URL(req.url).searchParams.get("given") === "1") return await handleKeysGiven(req, me);
   const u = new URL(req.url), q = String(u.searchParams.get("q") || "").trim().slice(0, 100), cat = String(u.searchParams.get("cat") || "").slice(0, 100);
   const all = u.searchParams.get("all") === "1", page = Math.max(0, Number(u.searchParams.get("page")) || 0), per = all ? 2e4 : 100;
   const conds = [isNull2(stockKeys.dispensedLogId), isNull2(stockKeys.dispensedAt)];
@@ -4122,7 +4162,7 @@ async function warrantyNotice(items) {
   if (!ws.length) return { line: "", footer: "" };
   const days = Math.min(...ws.map((w) => w.days));
   const line = cfg.needVouch ? await tx("warranty_vouch", { hours: cfg.vouchHours, days }) : `Your **${days}-day warranty** starts from delivery.`;
-  return { line, footer: cfg.needVouch ? await tx("warranty_footer") : "" };
+  return { line, footer: cfg.needVouch ? await tx("warranty_footer", { hours: cfg.vouchHours }) : "" };
 }
 // The last message in an order ticket: everything is delivered, with the warranty rule and the vouch button.
 async function orderCompleteMessage({ userId, items, total, subtotal, discount, code, ref, orderRef: oref }) {
@@ -4480,8 +4520,8 @@ var BOT_TEXTS = [
   ["Tickets", "dm_ticket_text", "DM when a ticket opens: text", "Staff will reply in your ticket. Tap **Go to my ticket** to open it.", ""],
   ["Orders", "done_title", "Last message in the ticket when the whole order is delivered: title", "Order completed", ""],
   ["Orders", "st_delivered", "Last message in the ticket when the whole order is delivered: text", "Everything in this order has been delivered. Thank you for buying from seershop!", ""],
-  ["Orders", "warranty_vouch", "Warranty line in the completed message and delivery DM", "Vouch within **{hours} hours** of delivery to activate your **{days}-day warranty**. No vouch, no warranty.", "{hours} {days}"],
-  ["Orders", "warranty_footer", "Footer under the completed message and delivery DM", "Warranty is only active after delivery and your vouch.", ""],
+  ["Orders", "warranty_vouch", "Warranty line in the completed message and delivery DM", "Your **{days}-day warranty** only works if you vouch within **{hours} hours** after delivery. No vouch, no warranty.", "{hours} {days}"],
+  ["Orders", "warranty_footer", "Footer under the completed message, delivery DM and vouch reminder", "Warranty only works if you vouch within {hours} hours after delivery.", "{hours}"],
   ["Orders", "st_cancelled", "Posted in the ticket when an order is cancelled", "This order was cancelled.", ""],
   ["Orders", "dm_title", "Delivery DM: title", "Your order is complete", ""],
   ["Orders", "dm_account", "Delivery and ticket-closed DMs: where to find everything", "Your purchase history, keys, account details and codes are always on your **seershop account**.", ""],
@@ -4728,7 +4768,7 @@ async function handleTrack(req, context) {
 
 // ---------- Warranty: rules by category and product, and claims from the website or Discord ----------
 // A product's rule wins over its category's, which wins over the default. "none" means no warranty.
-var WARRANTY_DEFAULT = { days: 7, needVouch: true, vouchHours: 8, note: "Vouch within 8 hours of delivery to keep the warranty.", text: "We replace it if it stops working during the warranty.", cats: {}, prods: {} };
+var WARRANTY_DEFAULT = { days: 7, needVouch: true, vouchHours: 8, note: "Warranty only works if you vouch within 8 hours after delivery.", text: "We replace it if it stops working during the warranty.", cats: {}, prods: {} };
 async function warrantySettings() {
   const v = await getJsonSetting("warranty_cfg", null).catch(() => null);
   const cfg = { ...WARRANTY_DEFAULT, ...v && typeof v === "object" ? v : {}, cats: v?.cats || {}, prods: v?.prods || {} };
@@ -4776,7 +4816,7 @@ async function warrantyStatus(log, cfg) {
   if (w.none || !w.days) { state = "none"; why = "This product has no warranty."; }
   else if (Date.now() > ends) { state = "ended"; why = `The ${w.days}-day warranty ended on ${manilaTime(new Date(ends))}.`; }
   else if (cfg.needVouch && !vouched && !vouchOpen) { state = "void"; why = `No vouch was left within ${VOUCH_HOURS} hours of delivery, so the warranty doesn't apply.`; }
-  else if (cfg.needVouch && vouchOpen) why = `Covered until ${manilaTime(new Date(ends))}. Vouch within ${VOUCH_HOURS} hours of delivery to keep it.`;
+  else if (cfg.needVouch && vouchOpen) why = `Covered until ${manilaTime(new Date(ends))}, but only if you vouch within ${VOUCH_HOURS} hours after delivery.`;
   return { state, why, days: w.days, endsAt: w.days ? manilaTime(new Date(ends)) : null, text: w.text };
 }
 async function findDeliveryFor(ref, userId) {
@@ -5186,7 +5226,7 @@ async function vouchUpkeep() {
     if (now < deadline) {
       if (r.nudged) continue;
       const text = await tx("vouch_nudge", { deadline: `<t:${Math.floor(deadline / 1e3)}:t>`, left: `<t:${Math.floor(deadline / 1e3)}:R>` });
-      const wfoot = await tx("warranty_footer");
+      const wfoot = await tx("warranty_footer", { hours: VOUCH_HOURS });
       const msg = (dm) => ({ ...dm ? {} : { content: `<@${userId}>`, allowed_mentions: { users: [userId] } },
         embeds: [{ title: "Vouch reminder", color: 15844367, description: `${text}\n---\n**Order:** ${prod}${tier ? ` \xB7 ${tier}` : ""}\n**Transaction ID:** \`${ref}\``, footer: { text: wfoot } }],
         components: [{ type: 1, components: dm ? goTicket : [{ type: 2, style: 1, label: "Leave a vouch", custom_id: `vouch:open:${ref}` }] }].filter((x) => x.components.length) });
@@ -6956,6 +6996,7 @@ async function staffRoute(path, m, req, me) {
   if (path === "/api/resellers" && m === "GET") return await handleResellersGet();
   if (path === "/api/media" && m === "POST") return await handleMediaUpload(req, me);
   if (path === "/api/keys/all" && m === "GET") return await handleKeysAll(req, me);
+  if (path === "/api/keys/given" && m === "POST") return await handleKeyGivenFix(req, me);
   if (path === "/api/bot-texts" && m === "GET") return await handleBotTextsGet();
   if (path === "/api/bot-texts" && m === "POST") return await handleBotTextsSave(req, me);
   if (path === "/api/music" && m === "GET") return json({ settings: await musicSettings() });
