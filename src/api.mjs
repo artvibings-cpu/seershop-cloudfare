@@ -2257,7 +2257,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v63";
+var SITE_VERSION = "v64";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -2572,30 +2572,47 @@ async function styleResponse(res) {
   } catch {}
   return res;
 }
-// ---------- Server rules: "I agree" gives the member role ----------
-var VERIFY_DEFAULTS = { title: "\u{1F4DC} Server rules", button: "I agree", text: "" };
+// ---------- Terms of Service post: read the terms, view the roles, then "I agree" gives the member role ----------
+// A button on a public post can't unlock per member, so the post's own "I agree" stays greyed out and the working one
+// appears in the private "Roles" reply: members can only agree after reading the terms and viewing the roles.
+var VERIFY_DEFAULTS = { title: "\u{1F4DC} Terms of Service", button: "I agree", text: "" };
 async function verifySettings() {
-  const [ch, role, title, text, button, msg] = await Promise.all(["verify_channel_id", "verify_role_id", "verify_title", "verify_text", "verify_button", "verify_message_id"].map((k) => getSetting(k)));
-  return { channelId: isId2(ch) ? ch : null, roleId: isId2(role) ? role : null, title: title || VERIFY_DEFAULTS.title, text: text || "", button: button || VERIFY_DEFAULTS.button, messageId: isId2(msg) ? msg : null };
+  const [ch, role, title, text, button, msg, roles] = await Promise.all(["verify_channel_id", "verify_role_id", "verify_title", "verify_text", "verify_button", "verify_message_id", "verify_roles"].map((k) => getSetting(k)));
+  let list = []; try { list = JSON.parse(roles || "[]"); } catch {}
+  return { channelId: isId2(ch) ? ch : null, roleId: isId2(role) ? role : null, title: title || VERIFY_DEFAULTS.title, text: text || "", button: button || VERIFY_DEFAULTS.button, messageId: isId2(msg) ? msg : null,
+    roles: (Array.isArray(list) ? list : []).filter((r) => r && isId2(r.roleId)).map((r) => ({ roleId: String(r.roleId), text: String(r.text || "") })) };
 }
 function verifyMessage(v, tosFallback) {
-  const text = (v.text || tosFallback || "Please read the rules, then press the button below.").slice(0, 4e3);
+  const text = (v.text || tosFallback || "Please read our terms, then view the roles to agree.").slice(0, 4e3);
   return {
-    embeds: [{ title: v.title.slice(0, 256), description: text, color: BRAND_COLOR, footer: { text: `Press "${v.button}" to unlock the rest of the server` } }],
-    components: [{ type: 1, components: [{ type: 2, style: 3, label: v.button.slice(0, 80), custom_id: "tos:agree", emoji: { name: "\u2705" } }] }],
+    embeds: [{ title: v.title.slice(0, 256), description: text, color: BRAND_COLOR, footer: { text: `Press "Roles" to view the server roles, then "${v.button}" to unlock the server` } }],
+    components: [{ type: 1, components: [
+      { type: 2, style: 3, label: v.button.slice(0, 80), custom_id: "tos:locked", disabled: true },
+      { type: 2, style: 2, label: "Roles", custom_id: "tos:roles" }
+    ] }],
     allowed_mentions: { parse: [] }
+  };
+}
+function verifyRolesReply(v, done) {
+  const lines = v.roles.map((r) => `**<@&${r.roleId}>**\n${cut(r.text, 200) || "\u200B"}`);
+  return {
+    embeds: [{ title: "Server roles", description: [`-# How you get each role`, "", ...lines.length ? lines : ["No roles listed yet."]].join("\n").slice(0, 4e3), color: BRAND_COLOR, footer: { text: done ? "You agreed to the terms" : `Press "${v.button}" to accept the terms and unlock the server` } }],
+    components: done ? [] : [{ type: 1, components: [{ type: 2, style: 3, label: v.button.slice(0, 80), custom_id: "tos:agree", emoji: { name: "\u2705" } }] }],
+    flags: 64, allowed_mentions: { parse: [] }
   };
 }
 async function saveVerify(req, me) {
   const b = await req.json().catch(() => ({}));
   const channelId = String(b.channelId || "").trim(), roleId = String(b.roleId || "").trim();
-  if (!isId2(channelId)) throw new HttpError(400, "Choose the rules channel.");
+  if (!isId2(channelId)) throw new HttpError(400, "Choose the TOS channel.");
   if (!isId2(roleId)) throw new HttpError(400, "Choose the member role to give.");
   const title = str(b.title, "Title", 256, false) || VERIFY_DEFAULTS.title;
-  const text = str(b.text, "Rules text", 4e3, false);
+  const text = str(b.text, "Terms text", 4e3, false);
   const button = str(b.button, "Button text", 80, false) || VERIFY_DEFAULTS.button;
+  const roles = (Array.isArray(b.roles) ? b.roles : []).filter((r) => r && isId2(String(r.roleId || ""))).slice(0, 15).map((r) => ({ roleId: String(r.roleId), text: String(r.text || "").trim().slice(0, 200) }));
+  if (!roles.length) throw new HttpError(400, "Add at least one role to the roles list, so members have something to view before agreeing.");
   const old = await verifySettings();
-  const v = { channelId, roleId, title, text, button };
+  const v = { channelId, roleId, title, text, button, roles };
   const msg = verifyMessage(v, await getSetting("tos_text"));
   let messageId = old.messageId && old.channelId === channelId ? old.messageId : null;
   if (messageId) {
@@ -2604,28 +2621,33 @@ async function saveVerify(req, me) {
   }
   if (!messageId) {
     const r = await discordSend("POST", `/channels/${channelId}/messages`, msg);
-    if (!r.ok) throw new HttpError(502, r.status === 403 ? "The bot can't post in that channel. Give it View Channel, Send Messages and Embed Links there." : "Discord didn't accept the rules post. Try again.");
+    if (!r.ok) throw new HttpError(502, r.status === 403 ? "The bot can't post in that channel. Give it View Channel, Send Messages and Embed Links there." : "Discord didn't accept the TOS post. Try again.");
     messageId = String(r.data.id);
     if (old.messageId && old.channelId) await discordSend("DELETE", `/channels/${old.channelId}/messages/${old.messageId}`).catch(() => {});
   }
-  for (const [k, val] of Object.entries({ verify_channel_id: channelId, verify_role_id: roleId, verify_title: title, verify_text: text, verify_button: button, verify_message_id: messageId })) await setSetting(k, val);
-  await db.insert(auditLogs).values({ type: "CATALOG", item: "Server rules post", admin: me, note: old.messageId ? "Updated" : "Posted" });
+  for (const [k, val] of Object.entries({ verify_channel_id: channelId, verify_role_id: roleId, verify_title: title, verify_text: text, verify_button: button, verify_message_id: messageId, verify_roles: JSON.stringify(roles) })) await setSetting(k, val);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Terms of Service post", admin: me, note: old.messageId ? "Updated" : "Posted" });
   return json({ ok: true, messageId, updated: !!(old.messageId && old.messageId === messageId) });
 }
 async function handleVerifyInteraction(i) {
-  if (i.type !== 3 || i.data?.custom_id !== "tos:agree") return null;
+  const id = i.type === 3 ? i.data?.custom_id : "";
+  if (!["tos:roles", "tos:agree", "tos:locked"].includes(id)) return null;
   const eph = (content) => Response.json({ type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] } } });
   const user = i.member?.user;
   if (!user || !i.guild_id) return eph("Please press this inside the server.");
   const v = await verifySettings();
-  if (!v.roleId) return eph("This button isn't set up yet. Please tell a staff member.");
-  if ((i.member.roles || []).includes(v.roleId)) return eph(`You've already agreed, so you have <@&${v.roleId}> and can see the server.`);
+  if (!v.roleId) return eph("This isn't set up yet. Please tell a staff member.");
+  const has = (i.member.roles || []).includes(v.roleId);
+  if (id === "tos:roles" || id === "tos:locked") return Response.json({ type: 4, data: verifyRolesReply(v, has) });
+  // tos:agree comes from the private roles reply, so the member has read the terms and viewed the roles.
+  const done = (text) => Response.json({ type: 7, data: { ...verifyRolesReply(v, true), embeds: [...verifyRolesReply(v, true).embeds, { description: text, color: BRAND_COLOR }] } });
+  if (has) return done(`You've already agreed, so you have <@&${v.roleId}> and can see the server.`);
   const r = await discordSend("PUT", `/guilds/${i.guild_id}/members/${user.id}/roles/${v.roleId}`);
   if (!r.ok) {
     console.error("verify role", r.status, r.data?.message);
     return eph("I couldn't give you the role right now. Please tell a staff member.");
   }
-  return eph(`\u2705 Thanks for agreeing! You now have <@&${v.roleId}>, so the rest of the server is unlocked.`);
+  return done(`\u2705 Thanks for agreeing! You now have <@&${v.roleId}>, so the rest of the server is unlocked.`);
 }
 async function routeInteraction(i, context) {
   if (i.type === 2) return await handleCommand(i, context);
