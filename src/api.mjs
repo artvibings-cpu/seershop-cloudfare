@@ -407,7 +407,7 @@ async function discordGet(path) {
   }
 }
 // v57: every message the bot posts is an embed with the shop header and footer, and buttons sit under it.
-var SHOP_NAME = "Seer Shop";
+var SHOP_NAME = "seershop";
 var shopIcon = () => siteUrl() + "/assets/logo-sm.png";
 function brandEmbed(e) {
   if (!e || typeof e !== "object") return e;
@@ -453,10 +453,16 @@ function styleMsg(d, opt = {}) {
   // Titles show big: a Discord header at the top of the text (# on posts, ## on private replies). Titles with a link stay as they are.
   if (embeds) out.embeds = embeds.slice(0, 10).map((e) => bigTitle(brandEmbed(e), (d.flags & 64) ? "## " : "# "));
   if (Array.isArray(out.components)) out.components = out.components.map(noEmojiComp);
-  // A real solid divider only exists in Discord's newer layout, so messages with "---" are sent that way.
-  if (opt.v2 !== false && out.embeds && out.embeds.some((e) => DIVIDER_RE.test(e.description || ""))) return toLayoutV2(out);
+  // Every bot message uses Discord's newer layout (a box with real solid dividers), unless it is too long for it.
+  if (opt.v2 !== false && out.embeds && out.embeds.length && v2Fits(out)) return toLayoutV2(out);
   if (out.embeds) out.embeds = out.embeds.map((e) => e.description ? { ...e, description: e.description.replace(DIVIDER_LINES, EMBED_LINE) } : e);
   return out;
+}
+// The newer layout allows 4,000 characters of text per message and 40 parts; longer messages stay classic embeds.
+function v2Fits(d) {
+  const text = (d.content || "").length + d.embeds.reduce((n, e) => n + (e.description || "").length + (e.fields || []).reduce((m, f) => m + f.name.length + f.value.length + 6, 0) + (e.footer?.text || "").length + 10, 0);
+  const parts = d.embeds.reduce((n, e) => n + 2 + ((e.description || "").match(DIVIDER_LINES) || []).length * 2 + (e.image ? 1 : 0) + (e.footer ? 2 : 0), 0) + (d.components || []).reduce((n, r) => n + 1 + (r.components || []).length, 0);
+  return text <= 3800 && parts <= 38;
 }
 var DIVIDER_RE = /^\s*(?:---|\u2501{3,})\s*$/m, DIVIDER_LINES = /^\s*(?:---|\u2501{3,})\s*$/gm;
 function toLayoutV2(d) {
@@ -465,7 +471,8 @@ function toLayoutV2(d) {
   if (content && content.trim()) top.push({ type: 10, content: content.trim() });
   for (const e of embeds) {
     const fields = (e.fields || []).map((f) => `**${f.name}**\n${f.value}`).join("\n\n");
-    const parts = [e.description || "", fields].filter(Boolean).join("\n\n").split(DIVIDER_LINES).map((x) => x.trim()).filter(Boolean);
+    const head = [e.author?.name && e.author.name !== SHOP_NAME ? `-# ${e.author.name}` : "", e.title ? `# ${e.url ? `[${e.title}](${e.url})` : e.title}` : ""].filter(Boolean).join("\n");
+    const parts = [[head, e.description || ""].filter(Boolean).join("\n"), fields].filter(Boolean).join("\n\n").split(DIVIDER_LINES).map((x) => x.trim()).filter(Boolean);
     const inner = [];
     parts.forEach((part, k) => {
       if (k) inner.push({ type: 14, divider: true, spacing: 1 });
@@ -2305,7 +2312,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v66";
+var SITE_VERSION = "v67";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -2594,7 +2601,7 @@ async function handleInteraction(req, context) {
   const first = await Promise.race([work.then((res) => ({ res }), (err) => ({ err })), late]);
   clearTimeout(timer);
   if (first !== "late") {
-    if (!first.err) return await styleResponse(first.res);
+    if (!first.err) return await styleResponse(first.res, i);
     console.error("interaction", i.data?.name || i.data?.custom_id, first.err);
     return Response.json({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, content: first.err instanceof HttpError ? first.err.message : "Something went wrong on our side. Please try again in a minute." } });
   }
@@ -2613,10 +2620,12 @@ async function handleInteraction(req, context) {
   })());
   return Response.json({ type: 5, data: { flags: 64 } });
 }
-async function styleResponse(res) {
+async function styleResponse(res, i) {
   try {
     const out = await res.clone().json();
-    if (out && (out.type === 4 || out.type === 7) && out.data) return Response.json({ ...out, data: styleMsg(out.data, { v2: out.type === 4 || !!(out.data.flags & COMPONENTS_V2) }) });
+    // New replies use the newer layout. An update (type 7) follows the message it replaces: an older classic message stays classic.
+    const v2 = out && (out.type === 4 || !!(out.data?.flags & COMPONENTS_V2) || !!(i?.message?.flags & COMPONENTS_V2));
+    if (out && (out.type === 4 || out.type === 7) && out.data) return Response.json({ ...out, data: styleMsg(out.data, { v2 }) });
   } catch {}
   return res;
 }
@@ -5493,7 +5502,7 @@ async function handleBotCheck(req) {
   const checks = [];
   const add = (id, ok, title, detail, fix) => checks.push({ id, ok, title, detail, ...fix ? { fix } : {} });
   const pk = (Netlify.env.get("DISCORD_PUBLIC_KEY") || "").trim();
-  if (!botToken()) { add("token", false, "Bot token", "DISCORD_BOT_TOKEN is missing in Netlify (Keys and secrets)."); return json({ checks }); }
+  if (!botToken()) { add("token", false, "Bot token", "DISCORD_BOT_TOKEN is missing in Cloudflare (Worker → Settings → Variables and Secrets)."); return json({ checks }); }
   const me = await discordGet("/users/@me").catch(() => null);
   if (!me || me.status !== 200) { add("token", false, "Bot token", "Discord didn't accept the bot token. Copy a fresh one from the Developer Portal (Bot, Reset Token) into DISCORD_BOT_TOKEN, then redeploy."); return json({ checks }); }
   add("token", true, "Bot token", `Signed in as ${me.data.username}.`);
@@ -5503,7 +5512,7 @@ async function handleBotCheck(req) {
   else {
     add("key", !!pk && pk.toLowerCase() === String(a.verify_key || "").toLowerCase(), "Public key",
       !pk ? "DISCORD_PUBLIC_KEY is missing in Cloudflare (Worker \u2192 Settings \u2192 Variables and Secrets). Copy the Public Key from the Developer Portal (General Information), then redeploy."
-        : pk.toLowerCase() === String(a.verify_key || "").toLowerCase() ? "Matches the Developer Portal." : "DISCORD_PUBLIC_KEY in Netlify doesn't match the Developer Portal's Public Key. Copy it again, then redeploy.");
+        : pk.toLowerCase() === String(a.verify_key || "").toLowerCase() ? "Matches the Developer Portal." : "DISCORD_PUBLIC_KEY in Cloudflare doesn't match the Developer Portal's Public Key. Copy it again, then redeploy.");
     const want = interactionsUrl(), have = a.interactions_endpoint_url || "";
     add("endpoint", have === want, "Interactions endpoint", have === want ? `Buttons and commands go to ${want}.`
       : have ? `It's set to ${have}, but it must be ${want}. Buttons and commands can't reach the shop until this is fixed.` : `It's empty, so Discord doesn't send button clicks or commands anywhere. It must be ${want}.`,
@@ -6850,7 +6859,15 @@ async function staffRoute(path, m, req, me) {
 async function scheduledTick(minute) {
   await ensureDbSchema();
   await restickAll().catch((e) => console.error("sticky messages", e));
-  if (minute % 5 === 0) await handleCron(new Request("https://worker.internal/api/cron", { method: "POST", headers: { "x-cron-key": secretFor("cron") } }));
+  if (minute % 5 === 0) {
+    await handleCron(new Request("https://worker.internal/api/cron", { method: "POST", headers: { "x-cron-key": secretFor("cron") } }));
+    await fixShopName().catch((e) => console.error("shop name", e));
+  }
+}
+// The shop is written "seershop": saved texts (also ones restored from an older backup) are kept in line.
+async function fixShopName() {
+  await db.execute(sql3`update settings set value = replace(replace(value, 'Seer Shop', 'seershop'), 'SeerShop', 'seershop') where value like '%Seer Shop%' or value like '%SeerShop%'`);
+  await db.execute(sql3`update bot_messages set data = replace(replace(data, 'Seer Shop', 'seershop'), 'SeerShop', 'seershop'), name = replace(name, 'Seer Shop', 'seershop') where data like '%Seer Shop%' or data like '%SeerShop%' or name like '%Seer Shop%'`);
 }
 export {
   ensureDbSchema,
