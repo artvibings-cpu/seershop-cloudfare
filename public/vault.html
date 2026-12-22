@@ -1025,6 +1025,9 @@
     .ky-bar select, .ky-bar input[type=search] { margin: 0; width: auto; }
     .ky-bar input[type=search] { flex: 1; min-width: 200px; }
     .ky-tab { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 13px; }
+    .ky-given .ky-r { grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.2fr) minmax(170px, 1.2fr) auto; align-items: center; }
+    .ky-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    @media (max-width: 760px) { .ky-given .ky-r { grid-template-columns: 1fr; } .ky-acts { justify-content: flex-start; } }
     .ky-r { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(160px, 2fr) minmax(140px, 1.2fr) 70px; gap: 10px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--border); }
     .ky-hd { border-top: 0; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; background: rgba(255,255,255,.02); }
     .ky-grp { padding: 9px 12px 5px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; background: rgba(111,211,255,.03); }
@@ -2191,10 +2194,11 @@
       </div>
       <div data-wsec="keys" class="hidden">
         <section class="panel st-card">
-          <div class="st-card-h"><div><h3>Stocked keys <span class="sub" id="ky-total"></span></h3><p class="sub">Every key and account still in stock, across all products. Only the owner can see this page.</p></div></div>
+          <div class="st-card-h"><div><h3><span id="ky-h">Stocked keys</span> <span class="sub" id="ky-total"></span></h3><p class="sub" id="ky-p">Every key and account still in stock, across all products. Only the owner can see this page.</p></div></div>
+          <div class="seg" role="tablist" style="margin-bottom:12px"><button type="button" class="on" data-kym="stock" onclick="kyMode('stock')">In stock</button><button type="button" data-kym="given" onclick="kyMode('given')">Given out</button></div>
           <div class="ky-bar">
             <select id="ky-cat" onchange="kyGo(0)"><option value="">All categories</option></select>
-            <input id="ky-q" type="search" placeholder="Search a key, product or tier" oninput="clearTimeout(KY.t); KY.t = setTimeout(() => kyGo(0), 300)" />
+            <input id="ky-q" type="search" placeholder="Search a key, product, tier, customer or transaction ID" oninput="clearTimeout(KY.t); KY.t = setTimeout(() => kyGo(0), 300)" />
             <label class="check-row" style="margin:0;white-space:nowrap"><input type="checkbox" id="ky-show" onchange="kyDraw()" /> Show keys</label>
             <button type="button" class="btn btn-sm" onclick="kyExport()">Export CSV</button>
           </div>
@@ -2983,7 +2987,7 @@
         { k: "stock", label: "Inventory", ic: "box", desc: "Products, tiers, prices, bundles and keys. Shared by the website and Discord.", show: () => canTab("stock"), go: () => showTab("stock") },
         { k: "c-codes", label: "Discount codes", ic: "tag", desc: "Codes customers can use at checkout, with limits and expiry.", show: () => canTab("checkout"), go: async () => { await showTab("checkout"); coSec("codes"); } },
         { k: "d-warranty", label: "Warranty", ic: "shield", desc: "What each product and tier is covered for: product details, the checkout Warranty pop-up and claim tickets.", show: () => owner(), go: async () => { await showTab("discord"); dSec("warranty"); } },
-        { k: "c-keys", label: "Stocked keys", ic: "key", desc: "Every key and account in stock, across all products: search, reveal, copy and export.", show: () => owner(), go: async () => { await showTab("website"); wSec("keys"); } } ] },
+        { k: "c-keys", label: "Keys", ic: "key", desc: "Keys in stock and keys given out, across all products: search, reveal, copy and export.", show: () => owner(), go: async () => { await showTab("website"); wSec("keys"); } } ] },
       { g: "Customers", items: [
         { k: "customers", label: "Customer list", ic: "users", desc: "Everyone who has ordered or opened a ticket: their orders, purchases, tickets, codes and total spent.", show: () => canTab("customers"), go: () => { CU_ONE = null; return showTab("customers"); } },
         { k: "loyalty", label: "Referrals & points", ic: "gift", desc: "Invite links that reward both people, and points customers swap for codes.", show: () => owner(), go: () => showTab("loyalty") },
@@ -6295,11 +6299,17 @@
     function btReset(k) { delete BT.texts[k]; btRender(); }
     async function btSave() { const r = await api("/api/bot-texts", { texts: BT.texts }); BT.texts = r.texts || {}; btRender(); }
     // ---------- Stocked keys (owner) ----------
-    const KY = { page: 0, data: null, t: 0 };
+    const KY = { page: 0, data: null, t: 0, mode: "stock" };
+    function kyMode(m) {
+      KY.mode = m; document.querySelectorAll("[data-kym]").forEach(b => b.classList.toggle("on", b.dataset.kym === m));
+      document.getElementById("ky-h").textContent = m === "given" ? "Given-out keys" : "Stocked keys";
+      document.getElementById("ky-p").textContent = m === "given" ? "Every key that was delivered, newest first, with who got it and the Transaction ID. Sent one by mistake? Return it to stock, or remove it if it shouldn't be used again." : "Every key and account still in stock, across all products. Only the owner can see this page.";
+      kyGo(0);
+    }
     async function kyGo(page) {
       KY.page = page;
       const cat = document.getElementById("ky-cat").value, q = document.getElementById("ky-q").value.trim();
-      try { KY.data = await api(`/api/keys/all?page=${page}&cat=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}`); } catch (x) { toast(x.message); return; }
+      try { KY.data = await api(`/api/keys/all?page=${page}&cat=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}${KY.mode === "given" ? "&given=1" : ""}`); } catch (x) { toast(x.message); return; }
       const sel = document.getElementById("ky-cat");
       if (sel.options.length <= 1) { KY.data.cats.forEach(c => sel.add(new Option(c, c))); sel.value = cat; }
       kyDraw();
@@ -6308,8 +6318,18 @@
     function kyDraw() {
       const d = KY.data; if (!d) return;
       const show = document.getElementById("ky-show").checked;
-      document.getElementById("ky-total").textContent = `· ${d.total.toLocaleString()} in stock`;
+      document.getElementById("ky-total").textContent = `· ${d.total.toLocaleString()} ${d.given ? "given out" : "in stock"}`;
       let last = "";
+      if (d.given) {
+        document.getElementById("ky-list").innerHTML = d.keys.length ? `<div class="ky-tab ky-given"><div class="ky-r ky-hd"><span>Product · tier</span><span>Key</span><span>Given to</span><span></span></div>${d.keys.map(k => `<div class="ky-r">
+            <span><b>${esc(k.prod)}</b><br><span class="sub">${esc(k.cat)} · ${esc(k.tier)}</span></span>
+            <code class="ky-v${show ? "" : " masked"}" title="${show ? "" : "Tick Show keys to see it"}">${esc(show ? k.value : kyMask(k.value))}</code>
+            <span>${esc((k.customer || "-").replace(/\s*\(\d{17,20}\)$/, ""))}<br><span class="sub">${esc(k.givenAt)}${k.ref ? ` · <code>${esc(k.ref)}</code>` : ""}${k.by ? ` · by ${esc(k.by)}` : ""}</span></span>
+            <span class="ky-acts"><button type="button" class="btn btn-sm" onclick="kyCopy(${k.id}, this)">Copy</button><button type="button" class="btn btn-sm" onclick="kyFix(${k.id}, 'restock')">Return to stock</button><button type="button" class="btn btn-sm btn-danger" onclick="kyFix(${k.id}, 'remove')">Remove</button></span></div>`).join("")}</div>` : `<p class="sub">No given-out keys match.</p>`;
+        const pages = Math.ceil(d.total / d.per);
+        document.getElementById("ky-pg").innerHTML = pages > 1 ? `<button type="button" class="btn btn-sm" ${d.page ? "" : "disabled"} onclick="kyGo(${d.page - 1})">‹ Previous</button><span class="sub">Page ${d.page + 1} of ${pages}</span><button type="button" class="btn btn-sm" ${d.page + 1 < pages ? "" : "disabled"} onclick="kyGo(${d.page + 1})">Next ›</button>` : "";
+        return;
+      }
       document.getElementById("ky-list").innerHTML = d.keys.length ? `<div class="ky-tab"><div class="ky-r ky-hd"><span>Product · tier</span><span>Key</span><span>Added</span><span></span></div>${d.keys.map(k => {
         const head = k.cat + " / " + k.prod;
         const grp = head !== last ? `<div class="ky-grp">${esc(k.cat)} <b>${esc(k.prod)}</b></div>` : ""; last = head;
@@ -6322,14 +6342,26 @@
       const k = KY.data.keys.find(x => x.id === id); if (!k) return;
       try { await navigator.clipboard.writeText(k.value); btn.textContent = "Copied"; setTimeout(() => btn.textContent = "Copy", 1200); } catch { toast("Couldn't copy. Tick Show keys and copy it by hand."); }
     }
+    async function kyFix(id, action) {
+      const k = KY.data.keys.find(x => x.id === id); if (!k) return;
+      const who = (k.customer || "the customer").replace(/\s*\(\d{17,20}\)$/, "");
+      const msg = action === "restock"
+        ? `Put this ${k.prod} · ${k.tier} key back in stock? ${who} has already seen it, so only do this if it's still safe to sell. It's removed from their order history and can be delivered again.`
+        : `Remove this ${k.prod} · ${k.tier} key for good? Use this if it shouldn't be used again (for example after resetting it with your supplier). It's removed from ${who}'s order history. This can't be undone.`;
+      if (!await ask(msg)) return;
+      try { await api("/api/keys/given", { id, action }); toast(action === "restock" ? "Key returned to stock" : "Key removed"); kyGo(KY.page); }
+      catch (x) { toast(x.message); }
+    }
     async function kyExport() {
       if (!await ask("Download every key that matches as a CSV file? It has the real key values, so keep it private. The download is noted in the audit log.")) return;
       const cat = document.getElementById("ky-cat").value, q = document.getElementById("ky-q").value.trim();
       try {
-        const d = await api(`/api/keys/all?all=1&cat=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}`);
+        const d = await api(`/api/keys/all?all=1&cat=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}${KY.mode === "given" ? "&given=1" : ""}`);
         const cell = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
-        const csv = ["Category,Product,Tier,Key,Added by,Added at", ...d.keys.map(k => [k.cat, k.prod, k.tier, k.value, k.addedBy, k.addedAt].map(cell).join(","))].join("\r\n");
-        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = `stocked-keys-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+        const csv = d.given
+          ? ["Category,Product,Tier,Key,Given to,Transaction ID,Given by,Given at", ...d.keys.map(k => [k.cat, k.prod, k.tier, k.value, k.customer, k.ref, k.by, k.givenAt].map(cell).join(","))].join("\r\n")
+          : ["Category,Product,Tier,Key,Added by,Added at", ...d.keys.map(k => [k.cat, k.prod, k.tier, k.value, k.addedBy, k.addedAt].map(cell).join(","))].join("\r\n");
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = `${d.given ? "given-out" : "stocked"}-keys-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast(`Exported ${d.keys.length} keys.`);
       } catch (x) { toast(x.message); }
     }
