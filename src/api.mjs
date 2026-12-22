@@ -79,6 +79,9 @@ var auditLogs = pgTable(
     code: text(),
     // Website order this delivery belongs to (one vouch reward per order).
     webOrderId: integer("web_order_id"),
+    // Vouch reminder sent / warranty lapsed notice sent (each once per delivery).
+    vouchNudgedAt: timestamp("vouch_nudged_at", { withTimezone: true }),
+    warrantyVoidAt: timestamp("warranty_void_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
   },
   (t) => [index("audit_logs_created_idx").on(t.createdAt), uniqueIndex("audit_logs_code_uq").on(t.code)]
@@ -467,20 +470,36 @@ function v2Fits(d) {
 var DIVIDER_RE = /^\s*(?:---|\u2501{3,})\s*$/m, DIVIDER_LINES = /^\s*(?:---|\u2501{3,})\s*$/gm;
 function toLayoutV2(d) {
   const { embeds, content, ...rest } = d;
+  const priv = !!(rest.flags & 64);
   const top = [];
   if (content && content.trim()) top.push({ type: 10, content: content.trim() });
   for (const e of embeds) {
-    const fields = (e.fields || []).map((f) => `**${f.name}**\n${f.value}`).join("\n\n");
+    // Short details read as "**Label:** value" lines; longer ones get their own block.
+    const fl = e.fields || [], blocks = [];
+    let run = [];
+    for (const f of fl) {
+      const v = String(f.value || "");
+      if (f.inline && !v.includes("\n") && v.length <= 80) run.push(`**${f.name}:** ${v}`);
+      else { if (run.length) blocks.push(run.join("\n")), run = []; blocks.push(`**${f.name}**\n${v}`); }
+    }
+    if (run.length) blocks.push(run.join("\n"));
     const head = [e.author?.name && e.author.name !== SHOP_NAME ? `-# ${e.author.name}` : "", e.title ? `# ${e.url ? `[${e.title}](${e.url})` : e.title}` : ""].filter(Boolean).join("\n");
-    const parts = [[head, e.description || ""].filter(Boolean).join("\n"), fields].filter(Boolean).join("\n\n").split(DIVIDER_LINES).map((x) => x.trim()).filter(Boolean);
+    const body = [head, e.description || ""].filter(Boolean).join("\n");
+    const parts = [body, ...blocks.length ? ["---", blocks.join("\n\n")] : []].join("\n").split(DIVIDER_LINES).map((x) => x.trim()).filter(Boolean);
     const inner = [];
+    // The logo sits beside the title (posts and DMs; private replies stay compact).
+    const logo = e.thumbnail?.url || (!priv ? shopIcon() : "");
     parts.forEach((part, k) => {
       if (k) inner.push({ type: 14, divider: true, spacing: 1 });
-      if (k === 0 && e.thumbnail?.url) inner.push({ type: 9, components: [{ type: 10, content: part.slice(0, 4e3) }], accessory: { type: 11, media: { url: e.thumbnail.url } } });
+      if (k === 0 && logo) inner.push({ type: 9, components: [{ type: 10, content: part.slice(0, 4e3) }], accessory: { type: 11, media: { url: logo } } });
       else inner.push({ type: 10, content: part.slice(0, 4e3) });
     });
     if (e.image?.url) inner.push({ type: 12, items: [{ media: { url: e.image.url } }] });
-    if (e.footer?.text && e.footer.text !== SHOP_NAME) inner.push({ type: 14, divider: true, spacing: 1 }, { type: 10, content: `-# ${e.footer.text}` });
+    // Footer: the note (when there is one) above a small "seershop · date" line.
+    const ts = e.timestamp ? Math.floor(Date.parse(e.timestamp) / 1e3) : 0;
+    const note = e.footer?.text && e.footer.text !== SHOP_NAME ? e.footer.text : "";
+    const foot = [note ? note.split("\n").filter(Boolean).map((x) => `-# ${x}`).join("\n") : "", !priv ? `-# **${SHOP_NAME}** \u00B7 ${ts ? `<t:${ts}:D> at <t:${ts}:t>` : ""}`.replace(/ \u00B7 $/, "") : ""].filter(Boolean).join("\n");
+    if (foot) inner.push({ type: 14, divider: true, spacing: 1 }, { type: 10, content: foot });
     top.push({ type: 17, ...e.color != null ? { accent_color: e.color } : {}, components: inner.length ? inner : [{ type: 10, content: "\u200b" }] });
   }
   return { ...rest, flags: (rest.flags || 0) | COMPONENTS_V2, components: [...top, ...(rest.components || [])] };
@@ -2006,24 +2025,25 @@ Qty ${l.qty} \xD7 ${peso(l.unit)} = ${peso(l.line)}${l.discount ? ` (\u2212${pes
     { name: "Subtotal", value: peso(o.subtotal), inline: true },
     { name: "Discount", value: o.discount ? `\u2212${peso(o.discount)}${o.code ? ` \xB7 \`${o.code}\`` : ""}` : "None", inline: true },
     { name: "Total to pay", value: `**${peso(o.total)}**`, inline: true },
-    { name: "Customer", value: `<@${o.customerId}>
-@${o.customerName || "customer"} \xB7 \`${o.customerId}\``, inline: true },
+    { name: "Customer", value: `<@${o.customerId}> \xB7 \`${o.customerId}\``, inline: true },
     { name: "Order", value: `\`${o.ref}\``, inline: true }
   ];
   if (o.note) fields.push({ name: "Note", value: o.note.slice(0, 1e3) });
-  const ping = [`<@${o.customerId}>`, o.settings.staffRoleId ? `<@&${o.settings.staffRoleId}>` : ""].filter(Boolean).join(" ");
+  // One line of mentions: the customer, then every staff member (or the staff role when the list isn't available).
+  const staff = (o.staffIds || []).slice(0, 40), role = o.settings.staffRoleId;
+  const ping = [`<@${o.customerId}>`, ...staff.length ? staff.map((id) => `<@${id}>`) : role ? [`<@&${role}>`] : []].join(" ");
   return {
-    content: `${ping} ${o.settings.welcome}`.slice(0, 1900),
-    allowed_mentions: { users: [o.customerId], roles: o.settings.staffRoleId ? [o.settings.staffRoleId] : [] },
+    content: ping,
+    allowed_mentions: { users: [o.customerId, ...staff], roles: !staff.length && role ? [role] : [] },
     embeds: [{
-      title: "New Order",
+      title: "New order",
       color: BRAND_COLOR,
-      description: items.join("\n\n").slice(0, 3900),
+      description: [o.settings.welcome || "", "---", items.join("\n\n")].filter(Boolean).join("\n").slice(0, 3900),
       fields,
       footer: { text: "Placed on the website" },
       timestamp: (/* @__PURE__ */ new Date()).toISOString()
     }],
-    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Order status", url: `${siteUrl()}/track?id=${encodeURIComponent(o.ref)}` }, { type: 2, style: 4, label: "Close ticket", custom_id: o.ticketId ? `tk:close:${o.ticketId}` : `ticket:close:${o.ref}` }] }]
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Order status", url: `${siteUrl()}/track?id=${encodeURIComponent(o.ref)}` }, ...o.ticketId ? [{ type: 2, style: 3, label: "Mark complete", custom_id: `tk:done:${o.ticketId}` }] : [], { type: 2, style: 4, label: "Close ticket", custom_id: o.ticketId ? `tk:close:${o.ticketId}` : `ticket:close:${o.ref}` }] }]
   };
 }
 async function freshRef() {
@@ -2079,8 +2099,9 @@ async function handlePlaceOrder(req, context) {
   // A private thread in the checkout ticket channel when one is set; otherwise a ticket channel as before.
   let channelId = null, ticketId = null;
   try {
+    var staffIds = [];
     const th = await openThreadTicket("checkout", member, `Website order ${ref}`, ref);
-    if (th) { channelId = th.threadId; ticketId = th.ticket.id; }
+    if (th) { channelId = th.threadId; ticketId = th.ticket.id; staffIds = th.cfg.staffIds || []; }
   } catch (e) {
     await undoCode();
     throw e;
@@ -2092,6 +2113,7 @@ async function handlePlaceOrder(req, context) {
   }
   const post = await discordSend("POST", `/channels/${channelId}/messages`, orderMessage({
     ref,
+    staffIds,
     customerId: member.id,
     customerName: member.username,
     lines: q.lines,
@@ -2297,13 +2319,13 @@ async function updateShopOrder(req, me) {
   if (status === "completed") await referralReward(row.id).catch((e) => console.error("referral", e));
   return json({ ok: true });
 }
-async function markLineDelivered(orderId, line) {
+async function markLineDelivered(orderId, line, code) {
   const [o] = await db.select().from(shopOrders).where(eq4(shopOrders.id, orderId)).limit(1);
   if (!o || !Array.isArray(o.items) || !o.items[line]) return;
   const items = o.items.map((l, i) => i === line ? { ...l, delivered: true } : l);
   const done = items.every((l) => l.delivered);
   await db.update(shopOrders).set({ items, status: done ? "completed" : o.status }).where(eq4(shopOrders.id, orderId));
-  await syncOrderTicket(orderId, orderStatus(o)).catch((e) => console.error("order ticket status", e));
+  await syncOrderTicket(orderId, orderStatus(o), code).catch((e) => console.error("order ticket status", e));
   if (done) await referralReward(orderId).catch((e) => console.error("referral", e));
 }
 async function checkoutOpen() {
@@ -2312,7 +2334,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v67";
+var SITE_VERSION = "v69";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -2577,14 +2599,22 @@ async function submitVouch(i, n, fromButton) {
     const r = await issueReward("vouch", String(user.id), order.webOrderId ? `web:${order.webOrderId}` : `log:${order.id}`);
     if (r?.code) {
       gift = `\n\n**Your thank-you code:** \`${r.code.code}\`\n-# ${rewardText(r.code)}. One use, only with your Discord account. We also sent it to your DMs.`;
-      await dmUser(String(user.id), { content: `Thanks for your vouch! Your one-time code: \`${r.code.code}\` (${rewardText(r.code)}). It only works with your Discord account at checkout.` }).catch(() => false);
+      await dmUser(String(user.id), { embeds: [{ title: "Thanks for your vouch", color: 3066993,
+        description: `Here's your thank-you code for your next order.\n---\n**Code:** \`${r.code.code}\`\n**Reward:** ${rewardText(r.code)}`,
+        footer: { text: "One use, only with your Discord account at checkout" } }] }).catch(() => false);
     }
   } catch (e) {
     console.error("vouch reward", e);
   }
+  let active = "-# Your warranty is now active.";
+  try {
+    const [cat, prod, tier] = String(order.item || "").split(" / ");
+    const w = warrantyFor(await warrantySettings(), cat, prod, tier);
+    if (!w.none && w.days) active = `-# Your **${w.days}-day warranty** is now active, until <t:${Math.floor((new Date(order.createdAt).getTime() + w.days * 864e5) / 1e3)}:D>.`;
+  } catch {}
   return done(
     `**Thanks for your ${n}-star vouch!** It's posted in <#${vouchChannel}>.
-` + (late ? "-# It came after the 12-hour window, so staff will review your warranty case by case." : "-# Your warranty is active.") + gift,
+` + (late ? `-# It came after the ${VOUCH_HOURS}-hour window, so staff will review your warranty case by case.` : active) + gift,
     msg.data?.id ? [{ type: 1, components: [{ type: 2, style: 5, label: "View your vouch", url }] }] : []
   );
 }
@@ -3058,15 +3088,13 @@ async function postToDiscord(opts) {
     allowed_mentions: { parse: [], users: [opts.member.id] },
     embeds: [
       {
-        title: "Order Delivered",
+        title: opts.qty > 1 ? "Your keys" : "Your key",
         color: BRAND_COLOR,
-        description: asFile ? `**${keyLabel}**
-Attached as a file below.` : `**${keyLabel}**
-\`\`\`
+        description: asFile ? `${keyLabel} ${opts.qty > 1 ? "are" : "is"} attached as a file below.` : `\`\`\`
 ${keysText}
 \`\`\``,
         fields: receiptFields({ product: opts.product, tier: opts.tier, qty: opts.qty, subtotal: opts.subtotal ?? opts.total, discount: opts.discount || 0, code: opts.code, total: opts.total, ref: opts.orderId, order: opts.order }),
-        footer: { text: "Keep your Transaction ID for your vouch" },
+        footer: { text: "Keep your Transaction ID: you need it for your vouch and warranty" },
         timestamp: (/* @__PURE__ */ new Date()).toISOString()
       }
     ],
@@ -3074,14 +3102,16 @@ ${keysText}
       {
         type: 1,
         components: [
-          { type: 2, style: 2, label: opts.qty > 1 ? "Copy keys" : "Copy key", custom_id: `key:copy:${opts.orderId}` },
-          { type: 2, style: 1, label: "Leave a vouch", custom_id: `vouch:open:${opts.orderId}` }
+          { type: 2, style: 2, label: opts.qty > 1 ? "Copy keys" : "Copy key", custom_id: `key:copy:${opts.orderId}` }
         ]
       }
     ]
   };
   const url = `https://discord.com/api/v10/channels/${opts.channelId}/messages`;
-  Object.assign(payload, styleMsg(payload));
+  // Keys sent as a file keep the classic look, so the attached file shows under the message.
+  const styled = styleMsg(payload, { v2: !asFile });
+  for (const k of Object.keys(payload)) delete payload[k];
+  Object.assign(payload, styled);
   try {
     let res;
     if (asFile) {
@@ -3771,11 +3801,12 @@ async function handleDispense(req, me) {
     const wl = wo && Array.isArray(wo.items) ? wo.items[web.line] : null;
     if (wl && Number(wl.discount) > 0) rc = { subtotal: Math.round((total + Number(wl.discount)) * 100) / 100, discount: Number(wl.discount), code: wo.discountCode || null, order: wo.ref };
     else if (wo) rc.order = wo.ref;
-    await markLineDelivered(web.id, web.line).catch((e) => console.error("web order", e));
   }
   const discord = await postToDiscord({ channelId, member, product: prod, tier, qty, unit: unitR, total, orderId, keys: result.keys, ...rc });
+  if (web) await markLineDelivered(web.id, web.line, orderId).catch((e) => console.error("web order", e));
+  else if (discord.ok) await discordSend("POST", `/channels/${channelId}/messages`, await orderCompleteMessage({ userId: String(member.id), items: [{ category: cat, product: prod, tier, qty }], total, subtotal: rc.subtotal, discount: rc.discount, code: orderId, ref: orderId })).catch((e) => console.error("order complete", e));
   await db.update(auditLogs).set({ discordOk: discord.ok }).where(eq8(auditLogs.id, result.log.id));
-  const dm = await deliveryDm({ member, item: `${prod} \xB7 ${tier}`, qty, ref: orderRef(result.log), guildId: ticket.guildId, channelId, cat, prod, tier, total, ...rc }).catch((e) => { console.error("delivery dm", e); return false; });
+  const dm = await deliveryDm({ member, item: `${prod} \xB7 ${tier}`, qty, ref: orderRef(result.log), guildId: ticket.guildId, channelId, cat, prod, tier, total, keys: result.keys, ...rc }).catch((e) => { console.error("delivery dm", e); return false; });
   return json({
     keys: result.keys,
     customer,
@@ -4018,9 +4049,11 @@ async function openThreadTicket(kind, member, subject, orderRef, hereId) {
   const [row] = await db.insert(tickets).values({
     kind, threadId, parentId: parent, userId: member.id, userName: member.username, subject: (subject || "").slice(0, 400), orderRef: orderRef || null
   }).returning();
-  ticketOpenDm(row).catch((e) => console.error("ticket dm", e));
+  await ticketOpenDm(row).catch((e) => console.error("ticket dm", e));
+  // Staff are mentioned by name in the opening message (a role ping can't pull them into a private thread).
+  const staffIds = (await staffMemberIds(cfg.staffRoleId).catch(() => [])).filter((id) => id !== String(member.id));
   await notifyStaff(row, threadId, cfg).catch((e) => console.error("ticket staff notify", e));
-  return { threadId, ticket: row, cfg };
+  return { threadId, ticket: row, cfg: { ...cfg, staffIds } };
 }
 // Members with the staff role (cached 10 minutes). Needs "Server Members Intent" on in the Developer Portal → Bot.
 async function staffMemberIds(roleId) {
@@ -4038,8 +4071,6 @@ async function staffMemberIds(roleId) {
 // Private threads don't let a role ping pull staff in, so staff are mentioned by name (which adds them),
 // and the ticket is also announced in the staff alerts channel when one is set.
 async function notifyStaff(t, threadId, cfg) {
-  const ids = (await staffMemberIds(cfg.staffRoleId)).filter((id) => id !== t.userId);
-  if (ids.length) await discordSend("POST", `/channels/${threadId}/messages`, { content: ids.map((id) => `<@${id}>`).join(" "), allowed_mentions: { users: ids }, keepText: true });
   const alertCh = await getSetting("ticket_alert_channel_id");
   if (!isId2(alertCh)) return;
   const guild = await shopGuildId().catch(() => null);
@@ -4061,7 +4092,7 @@ async function ticketOpenDm(t) {
   if (t.orderRef) {
     const [o] = await db.select().from(shopOrders).where(eq8(shopOrders.ref, t.orderRef)).limit(1);
     if (o) {
-      fields.push({ name: "Order", value: `\`${o.ref}\``, inline: true }, { name: "Status", value: orderStatusLabel(o), inline: true });
+      fields.push({ name: "Order", value: `\`${o.ref}\``, inline: true }, { name: "Status", value: orderStatusLabel(o).replace(EMOJI_RE, ""), inline: true });
       const items = (o.items || []).slice(0, 10).map((l) => `- ${l.product} \xB7 ${l.tier}${l.qty > 1 ? ` \xD7 ${l.qty}` : ""}`).join("\n");
       if (items) fields.push({ name: "Items", value: cut(items, 1024), inline: false });
       fields.push({ name: "Total", value: pesoShort(Number(o.total)), inline: true });
@@ -4084,7 +4115,35 @@ function orderStatusLabel(o) {
   return st === "delivered" ? "\u{1F7E2} Delivered" : st === "cancelled" ? "\u26AA Cancelled" : st === "refunded" ? "\u{1F535} Refunded" : `\u{1F7E1} Pending${done && items.length > 1 ? ` (${done} of ${items.length} delivered)` : ""}`;
 }
 var STATUS_DOT = { pending: "\u{1F7E1}", delivered: "\u{1F7E2}", cancelled: "\u26AA", refunded: "\u{1F535}", open: "\u{1F7E1}", done: "\u{1F7E2}", declined: "\u26AA" };
-async function syncOrderTicket(orderId, before) {
+// The warranty rule shown in completed messages and delivery DMs.
+async function warrantyNotice(items) {
+  const cfg = await warrantySettings();
+  const ws = items.map((l) => warrantyFor(cfg, l.category, l.product, l.tier)).filter((w) => !w.none && w.days);
+  if (!ws.length) return { line: "", footer: "" };
+  const days = Math.min(...ws.map((w) => w.days));
+  const line = cfg.needVouch ? await tx("warranty_vouch", { hours: cfg.vouchHours, days }) : `Your **${days}-day warranty** starts from delivery.`;
+  return { line, footer: cfg.needVouch ? await tx("warranty_footer") : "" };
+}
+// The last message in an order ticket: everything is delivered, with the warranty rule and the vouch button.
+async function orderCompleteMessage({ userId, items, total, subtotal, discount, code, ref, orderRef: oref }) {
+  const w = await warrantyNotice(items);
+  const list = items.slice(0, 15).map((l) => `- ${l.product}${l.tier ? ` \xB7 ${l.tier}` : ""}${l.qty > 1 ? ` \xD7 ${l.qty}` : ""}`).join("\n");
+  const fields = [{ name: "Items", value: cut(list || "-", 1024), inline: false }];
+  if (Number(discount) > 0) fields.push({ name: "Subtotal", value: peso(subtotal), inline: true }, { name: "Discount", value: `\u2212${peso(discount)}`, inline: true });
+  fields.push({ name: "Total paid", value: `**${peso(total)}**`, inline: true }, { name: "Transaction ID", value: `\`${ref}\``, inline: true });
+  if (oref) fields.push({ name: "Order", value: `\`${oref}\``, inline: true });
+  return {
+    content: `<@${userId}>`,
+    allowed_mentions: { users: [userId] },
+    embeds: [{
+      title: await tx("done_title"), color: 3066993,
+      description: [await tx("st_delivered"), ...w.line ? ["---", "### Warranty", w.line] : []].join("\n"),
+      fields, ...w.footer ? { footer: { text: w.footer } } : {}
+    }],
+    components: [{ type: 1, components: [{ type: 2, style: 1, label: "Leave a vouch", custom_id: `vouch:open:${code}` }] }]
+  };
+}
+async function syncOrderTicket(orderId, before, code) {
   const [o] = await db.select().from(shopOrders).where(eq8(shopOrders.id, orderId)).limit(1);
   if (!o || !o.ticketId) return;
   const [t] = await db.select().from(tickets).where(eq8(tickets.id, o.ticketId)).limit(1);
@@ -4092,6 +4151,11 @@ async function syncOrderTicket(orderId, before) {
   const st = orderStatus(o);
   // Discord allows only 2 renames per 10 minutes, so the name changes only when the status does.
   if (before ? before !== st : st !== "pending") await discordSend("PATCH", `/channels/${t.threadId}`, { name: threadName(t.kind, t.userName, st) }).catch(() => {});
+  if (before && before !== st && st === "delivered") {
+    const items = Array.isArray(o.items) ? o.items : [];
+    await discordSend("POST", `/channels/${t.threadId}/messages`, await orderCompleteMessage({ userId: o.discordUserId || t.userId, items, total: Number(o.total), subtotal: Number(o.subtotal ?? o.total), discount: Number(o.discount || 0), code: code || o.ref, ref: code || o.ref, orderRef: o.ref }));
+    return;
+  }
   if (before && before !== st && st !== "pending") await discordSend("POST", `/channels/${t.threadId}/messages`, { embeds: [{ title: orderStatusLabel(o), description: await tx(st === "delivered" ? "st_delivered" : st === "refunded" ? "st_refunded" : "st_cancelled"), color: st === "delivered" ? 3066993 : st === "refunded" ? 3447003 : 9807270, fields: [{ name: "Order", value: `\`${o.ref}\``, inline: true }] }], allowed_mentions: { parse: [] } }).catch(() => {});
 }
 // One embed per ticket: Subject, Details (when given) and Customer.
@@ -4109,12 +4173,19 @@ function ticketEmbed(t, details, title) {
   };
 }
 function ticketOpenMessage(t, cfg, details) {
-  const role = cfg.staffRoleId;
+  const role = cfg.staffRoleId, staff = (cfg.staffIds || []).slice(0, 40);
+  // One line of mentions: the customer, then every staff member (or the staff role when the list isn't available).
+  const pings = [`<@${t.userId}>`, ...staff.length ? staff.map((id) => `<@${id}>`) : role ? [`<@&${role}>`] : []].join(" ");
+  const e = ticketEmbed(t, details);
+  const welcome = cfg.welcome[t.kind] || "";
   return {
-    content: `<@${t.userId}>${role ? ` <@&${role}>` : ""} ${cfg.welcome[t.kind] || ""}`.slice(0, 1900),
-    allowed_mentions: { users: [t.userId], roles: role ? [role] : [] },
-    embeds: [ticketEmbed(t, details)],
-    components: [{ type: 1, components: [{ type: 2, style: 4, label: "Close ticket", custom_id: `tk:close:${t.id}` }] }]
+    content: pings,
+    allowed_mentions: { users: [t.userId, ...staff], roles: !staff.length && role ? [role] : [] },
+    embeds: [welcome ? { ...e, description: welcome } : e],
+    components: [{ type: 1, components: [
+      { type: 2, style: 3, label: "Mark complete", custom_id: `tk:done:${t.id}` },
+      { type: 2, style: 4, label: "Close ticket", custom_id: `tk:close:${t.id}` }
+    ] }]
   };
 }
 // Messages in the newer layout have no embeds; read their boxes back as one embed each (dividers become "---").
@@ -4166,7 +4237,18 @@ async function closeTicket(id, by) {
     if (!del.ok && del.status !== 404) await discordSend("PATCH", `/channels/${t.threadId}`, { archived: true, locked: true });
   }
   await db.insert(auditLogs).values({ type: "CATALOG", item: `Ticket #${t.id} (${TICKET_KINDS[t.kind] || t.kind})`, admin: by, note: `Closed, transcript of ${transcript.length} message(s) saved` });
+  await ticketClosedDm(t, by).catch((e) => console.error("ticket closed dm", e));
   return row;
+}
+async function ticketClosedDm(t, by) {
+  if (!(await opsSettings()).dmTicket) return;
+  const lines = [await tx("dm_closed_text"), "---", `**Ticket:** ${TICKET_KINDS[t.kind] || "Support"} #${t.id}`];
+  if (t.orderRef) lines.push(`**Order:** \`${t.orderRef}\``);
+  lines.push(`**Opened:** <t:${Math.floor(new Date(t.createdAt).getTime() / 1e3)}:f>`, `**Closed by:** ${by}`);
+  await dmUser(t.userId, {
+    embeds: [{ title: await tx("dm_closed_title"), color: BRAND_COLOR, description: lines.join("\n"), ...oauthReady() ? { footer: { text: await tx("dm_account") } } : {} }],
+    ...oauthReady() ? { components: [{ type: 1, components: [{ type: 2, style: 5, label: "My account", url: `${siteUrl()}/account` }] }] } : {}
+  });
 }
 function isStaffMember(i, staffRoleId) {
   const perms = BigInt(i.member?.permissions || "0");
@@ -4396,10 +4478,18 @@ var BOT_TEXTS = [
   ["Warranty", "wa_off", "Warranty claims have no channel yet", "Warranty claims aren't set up yet. Please message a staff member.", ""],
   ["Tickets", "dm_ticket_title", "DM when a ticket opens: title", "Your ticket is open", ""],
   ["Tickets", "dm_ticket_text", "DM when a ticket opens: text", "Staff will reply in your ticket. Tap **Go to my ticket** to open it.", ""],
-  ["Orders", "st_delivered", "Posted in the ticket when the whole order is delivered", "Everything in this order has been delivered. Thank you!", ""],
+  ["Orders", "done_title", "Last message in the ticket when the whole order is delivered: title", "Order completed", ""],
+  ["Orders", "st_delivered", "Last message in the ticket when the whole order is delivered: text", "Everything in this order has been delivered. Thank you for buying from seershop!", ""],
+  ["Orders", "warranty_vouch", "Warranty line in the completed message and delivery DM", "Vouch within **{hours} hours** of delivery to activate your **{days}-day warranty**. No vouch, no warranty.", "{hours} {days}"],
+  ["Orders", "warranty_footer", "Footer under the completed message and delivery DM", "Warranty is only active after delivery and your vouch.", ""],
   ["Orders", "st_cancelled", "Posted in the ticket when an order is cancelled", "This order was cancelled.", ""],
-  ["Orders", "dm_title", "Delivery DM: title", "Your order was delivered", ""],
-  ["Orders", "dm_thanks", "Delivery DM: last line", "Leave a vouch in your ticket to keep your warranty. Thanks for buying from us!", ""],
+  ["Orders", "dm_title", "Delivery DM: title", "Your order is complete", ""],
+  ["Orders", "dm_account", "Delivery and ticket-closed DMs: where to find everything", "Your purchase history, keys, account details and codes are always on your **seershop account**.", ""],
+  ["Warranty", "vouch_nudge", "Reminder halfway through the vouch time", "Don't forget to vouch for your order. Vouch before {deadline} ({left}) to activate your warranty.", "{deadline} {left}"],
+  ["Warranty", "warranty_lapsed", "When the vouch time passes without a vouch", "No vouch was left within {hours} hours of delivery, so the warranty for this order is not active.", "{hours}"],
+  ["Tickets", "dm_closed_title", "DM when a ticket is closed: title", "Your ticket is closed", ""],
+  ["Tickets", "dm_closed_text", "DM when a ticket is closed: text", "Thanks for reaching out to seershop. Need anything else? Open a new ticket in our server anytime.", ""],
+  ["Orders", "dm_thanks", "Delivery DM: last line", "Press **Leave a vouch** in your ticket to activate your warranty. Thanks for buying from seershop!", ""],
   ["Orders", "st_refunded", "Ticket message when an order is refunded", "Your payment for this order has been refunded.", ""],
   ["Orders", "order_bad", "/order with a Transaction ID in the wrong format", "That Transaction ID doesn't look right. It's the 12-character code on your receipt, like `K7QM-4X2P-9HTA`.", ""],
   ["Orders", "order_none", "/order finds nothing for them", "No order of yours has that Transaction ID. Check the receipt in your ticket.", ""],
@@ -5052,24 +5142,70 @@ async function handleWheelSave(req, me) {
 }
 
 // ---------- Delivery DM: tells the customer their order was delivered, with links ----------
-async function deliveryDm({ member, item, qty, ref, guildId, channelId, cat, prod, tier, total, subtotal, discount, code, order }) {
+async function deliveryDm({ member, item, qty, ref, guildId, channelId, cat, prod, tier, total, subtotal, discount, code, order, keys }) {
   if (!(await opsSettings()).dmDelivery) return false;
-  const wcfg = await warrantySettings();
-  const w = warrantyFor(wcfg, cat, prod, tier);
-  const line = warrantyLine(w, wcfg.needVouch);
+  const w = await warrantyNotice([{ category: cat, product: prod, tier }]);
   const paid = Number(total) || 0;
   return dmUser(member.id, {
     embeds: [{
       title: await tx("dm_title"), color: 3066993,
-      description: [`Your keys are in your ticket.`, line ? `${line}.` : ""].filter(Boolean).join("\n"),
+      description: [
+        "Your order has been delivered. Here are your details.",
+        ...keys && keys.length ? ["---", `### ${keys.length > 1 ? `Your ${keys.length} keys` : "Your key"}`, keys.join("\n").length <= 1500 ? `\`\`\`\n${keys.join("\n")}\n\`\`\`` : "Your keys are too long for a DM. Open your ticket to copy them."] : [],
+        ...w.line ? ["---", "### Warranty", w.line, await tx("dm_thanks")] : ["", await tx("dm_thanks")]
+      ].join("\n"),
       fields: receiptFields({ product: prod, tier, qty, subtotal: subtotal ?? paid, discount: discount || 0, code, total: paid, ref, order }),
-      footer: { text: await tx("dm_thanks") }
+      footer: { text: [w.footer, oauthReady() ? await tx("dm_account") : ""].filter(Boolean).join("\n") }
     }],
     components: [{ type: 1, components: [
       { type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${guildId}/${channelId}` },
       ...oauthReady() ? [{ type: 2, style: 5, label: "My account", url: `${siteUrl()}/account#purchases` }] : []
     ] }]
   });
+}
+// ---------- Vouch window: a reminder halfway, then a notice when the warranty lapses (cron, every 5 minutes) ----------
+async function vouchUpkeep() {
+  const cfg = await warrantySettings();
+  if (!cfg.needVouch) return 0;
+  const now = Date.now(), win = VOUCH_HOURS * 36e5;
+  const rows = await db.select({ id: auditLogs.id, code: auditLogs.code, item: auditLogs.item, recipient: auditLogs.recipient, channelId: auditLogs.channelId, createdAt: auditLogs.createdAt, nudged: auditLogs.vouchNudgedAt, lapsed: auditLogs.warrantyVoidAt, vouchId: vouches.id })
+    .from(auditLogs).leftJoin(vouches, eq8(vouches.orderLogId, auditLogs.id))
+    .where(and4(eq8(auditLogs.type, "DISPENSE"), isNull2(auditLogs.warrantyVoidAt), lt2(auditLogs.createdAt, new Date(now - win / 2)), gt2(auditLogs.createdAt, new Date(now - win - 3 * 864e5))))
+    .orderBy(asc4(auditLogs.id)).limit(15);
+  const guild = await shopGuildId().catch(() => null);
+  let n = 0;
+  for (const r of rows) {
+    const userId = (/\((\d{17,20})\)\s*$/.exec(String(r.recipient || "")) || [])[1];
+    const [cat, prod, tier] = String(r.item || "").split(" / ");
+    const w = warrantyFor(cfg, cat, prod, tier);
+    const deadline = new Date(r.createdAt).getTime() + win;
+    // Vouched, no warranty on this product, or no customer to tell: nothing to send.
+    if (r.vouchId || w.none || !w.days || !userId) { await db.update(auditLogs).set({ vouchNudgedAt: new Date(), warrantyVoidAt: new Date() }).where(eq8(auditLogs.id, r.id)); continue; }
+    const ref = r.code || orderRef(r);
+    const goTicket = guild && r.channelId ? [{ type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${guild}/${r.channelId}` }] : [];
+    if (now < deadline) {
+      if (r.nudged) continue;
+      const text = await tx("vouch_nudge", { deadline: `<t:${Math.floor(deadline / 1e3)}:t>`, left: `<t:${Math.floor(deadline / 1e3)}:R>` });
+      const wfoot = await tx("warranty_footer");
+      const msg = (dm) => ({ ...dm ? {} : { content: `<@${userId}>`, allowed_mentions: { users: [userId] } },
+        embeds: [{ title: "Vouch reminder", color: 15844367, description: `${text}\n---\n**Order:** ${prod}${tier ? ` \xB7 ${tier}` : ""}\n**Transaction ID:** \`${ref}\``, footer: { text: wfoot } }],
+        components: [{ type: 1, components: dm ? goTicket : [{ type: 2, style: 1, label: "Leave a vouch", custom_id: `vouch:open:${ref}` }] }].filter((x) => x.components.length) });
+      if (r.channelId) await discordSend("POST", `/channels/${r.channelId}/messages`, msg(false)).catch(() => {});
+      await dmUser(userId, msg(true)).catch(() => {});
+      await db.update(auditLogs).set({ vouchNudgedAt: new Date() }).where(eq8(auditLogs.id, r.id));
+    } else {
+      const text = await tx("warranty_lapsed", { hours: VOUCH_HOURS });
+      const msg = (dm) => ({ ...dm ? {} : { content: `<@${userId}>`, allowed_mentions: { users: [userId] } },
+        embeds: [{ title: "Warranty not activated", color: 15548997, description: `${text}\n---\n**Order:** ${prod}${tier ? ` \xB7 ${tier}` : ""}\n**Transaction ID:** \`${ref}\``, footer: { text: "You can still leave a vouch; warranty help is then up to staff" } }],
+        ...dm && goTicket.length ? { components: [{ type: 1, components: goTicket }] } : {} });
+      if (r.channelId) await discordSend("POST", `/channels/${r.channelId}/messages`, msg(false)).catch(() => {});
+      await dmUser(userId, msg(true)).catch(() => {});
+      await db.update(auditLogs).set({ warrantyVoidAt: new Date(), vouchNudgedAt: r.nudged || new Date() }).where(eq8(auditLogs.id, r.id));
+      await db.insert(auditLogs).values({ type: "CATALOG", item: r.item, admin: "Discord bot", recipient: r.recipient, note: `Warranty not active: no vouch within ${VOUCH_HOURS} hours (${ref})` }).catch(() => {});
+    }
+    n++;
+  }
+  return n;
 }
 
 
@@ -5850,6 +5986,20 @@ async function handleSupportInteraction(i, context) {
     })());
     return Response.json({ type: 5, data: { flags: 64 } });
   }
+  if (i.type === 3 && id.startsWith("tk:done:")) {
+    const tid = Number(id.split(":")[2]) || 0;
+    const [t] = await db.select().from(tickets).where(eq8(tickets.id, tid)).limit(1);
+    if (!t) return eph("This ticket isn't in the Vault anymore.");
+    if (t.status === "closed") return eph("This ticket is already closed.");
+    const cfg = await ticketSettings();
+    if (!isStaffMember(i, cfg.staffRoleId)) return eph("Only staff can mark a ticket complete.");
+    const by = String(user.global_name || user.username);
+    context.waitUntil((async () => {
+      await discordSend("PATCH", `/channels/${t.threadId}`, { name: threadName(t.kind, t.userName, "done") }).catch(() => {});
+      await db.insert(auditLogs).values({ type: "CATALOG", item: `Ticket #${t.id}`, admin: by, note: "Marked complete" }).catch(() => {});
+    })());
+    return Response.json({ type: 4, data: { embeds: [{ title: "Ticket completed", description: `Marked complete by <@${user.id}>. Staff can still close the ticket when you're done here.`, color: 3066993 }], allowed_mentions: { parse: [] } } });
+  }
   if (i.type === 3 && (id.startsWith("tk:close:") || id.startsWith("tk:closeok:"))) {
     const tid = Number(id.split(":")[2]) || 0;
     const [t] = await db.select({ id: tickets.id, userId: tickets.userId, status: tickets.status }).from(tickets).where(eq8(tickets.id, tid)).limit(1);
@@ -6147,22 +6297,22 @@ async function handleDeliverService(req, me) {
     type: "DISPENSE", code, item: itemLabel(l.category, l.product, l.tier), qty: l.qty, recipient: `${o.discordName} (${o.discordUserId})`,
     note: `Website order ${o.ref}`, admin: me, unit: unit.toFixed(2), price: paid.toFixed(2), channelId: o.channelId, webOrderId: o.id
   }).returning();
-  await markLineDelivered(o.id, line);
   let discord = { ok: false, error: "The ticket is closed" };
   if (o.channelId) {
     const r = await discordSend("POST", `/channels/${o.channelId}/messages`, {
       content: `<@${o.discordUserId}>`,
       allowed_mentions: { users: [o.discordUserId] },
       embeds: [{
-        title: "Order Delivered", color: BRAND_COLOR,
+        title: "Delivered", color: BRAND_COLOR,
+        description: `**${l.product}${l.tier ? ` \xB7 ${l.tier}` : ""}** has been delivered.`,
         fields: receiptFields({ product: l.product, tier: l.tier, qty: l.qty, subtotal: Number(l.line), discount: Number(l.discount || 0), code: o.discountCode, total: paid, ref: code, order: o.ref }),
-        footer: { text: "Keep your Transaction ID for your vouch" },
+        footer: { text: "Keep your Transaction ID: you need it for your vouch and warranty" },
         timestamp: (/* @__PURE__ */ new Date()).toISOString()
-      }],
-      components: [{ type: 1, components: [{ type: 2, style: 1, label: "Leave a vouch", custom_id: `vouch:open:${code}` }] }]
+      }]
     });
     discord = r.ok ? { ok: true } : { ok: false, error: r.data?.message || "Couldn't post in the ticket" };
   }
+  await markLineDelivered(o.id, line, code);
   await db.update(auditLogs).set({ discordOk: discord.ok }).where(eq8(auditLogs.id, log.id));
   const guildId = await shopGuildId().catch(() => null);
   if (guildId && o.channelId) await deliveryDm({ member: { id: o.discordUserId }, item: `${l.product} \xB7 ${l.tier}`, qty: l.qty, ref: code, guildId, channelId: o.channelId, cat: l.category, prod: l.product, tier: l.tier, total: paid, subtotal: Number(l.line), discount: Number(l.discount || 0), code: o.discountCode, order: o.ref }).catch(() => false);
@@ -6445,9 +6595,10 @@ async function winnerNote(userId) {
 var snowflakeMs = (id) => Number(BigInt(id) >> 22n) + 14200704e5;
 async function handleCron(req) {
   if (!botToken() || req.headers.get("x-cron-key") !== secretFor("cron")) return new Response("Forbidden", { status: 403 });
-  const done = { giveaways: 0, closed: 0, lowStock: 0, boostReminders: 0 };
+  const done = { giveaways: 0, closed: 0, lowStock: 0, boostReminders: 0, vouchNotices: 0 };
   await syncCommands().catch((e) => console.error("commands sync", e));
   done.boostReminders = await boostUpkeep().catch((e) => { console.error("boost upkeep", e); return 0; });
+  done.vouchNotices = await vouchUpkeep().catch((e) => { console.error("vouch upkeep", e); return 0; });
   done.report = await dailyReport().catch((e) => { console.error("daily report", e); return false; });
   done.unpaidReminders = await unpaidReminders().catch((e) => { console.error("unpaid reminders", e); return 0; });
   // 1. End giveaways whose time is up.
