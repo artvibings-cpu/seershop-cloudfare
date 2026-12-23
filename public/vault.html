@@ -1807,7 +1807,7 @@
           <div class="gw-side">
             <div class="panel">
               <div class="panel-title"><span>Preview</span></div>
-              <div class="seg" role="tablist" style="margin-bottom:12px"><button type="button" class="on" data-gwp="post" onclick="gwPvTab('post')">Giveaway post</button><button type="button" data-gwp="win" onclick="gwPvTab('win')">Winners</button><button type="button" data-gwp="reroll" onclick="gwPvTab('reroll')">Not claimed</button></div>
+              <div class="seg" role="tablist" style="margin-bottom:12px"><button type="button" class="on" data-gwp="post" onclick="gwPvTab('post')">Giveaway post</button><button type="button" data-gwp="win" onclick="gwPvTab('win')">Winners</button><button type="button" data-gwp="ended" onclick="gwPvTab('ended')">Ended</button><button type="button" data-gwp="reroll" onclick="gwPvTab('reroll')">Not claimed</button></div>
               <div id="gw-pv" class="dc-preview"></div>
             </div>
             <div class="panel">
@@ -5586,20 +5586,21 @@
       const end = document.getElementById("gw-end").value ? new Date(document.getElementById("gw-end").value) : new Date(Date.now() + 864e5);
       const when = end.toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
       const note = `<div class="dpv-sm">Winners claim by pressing <b>Claim prize</b>, which opens a giveaway ticket. Claim within <b>${hrs} hours</b> or the prize is rerolled.</div>`;
+      const until = new Date(end.getTime() + hrs * 36e5).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      const claimBtn = `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Claim prize</span></div>`;
+      const winBox = (ws, why) => `<div class="dpv-content">${ws.map(user).join(" ")}</div>` + box("#5cf0b5", why ? "New winner" : ws.length === 1 ? "We have a winner" : `We have ${n} winners`,
+        `<div>Congratulations! You won <b>${esc(prize)}</b>.</div><hr><h3>How to claim</h3><div>1. Press <b>Claim prize</b><br>2. A private ticket opens for you<br>3. Staff hand out your prize there</div><hr><div><b>Claim before</b> ${esc(until)} (in ${hrs} hours)</div><div class="dpv-sm">After that, the prize goes to someone else.${why ? `<br>${esc(why)}` : ""}</div>`, "", "") + claimBtn;
       let html = head;
       if (GWPV === "post") {
         html += (notify && roles.length ? `<div class="dpv-content">${roles.map(ping).join(" ")}</div>` : "") +
           box("#3b82f6", esc(prize), `${desc ? mdBlock(desc) : ""}<p><b>Who can join:</b> ${allowR.length ? allowR.map(ping).join(" ") : "Everyone"}${denyR.length ? `<br><b>Can't join:</b> ${denyR.map(ping).join(" ")}` : ""}${roles.length ? `<br><b>Notified:</b> ${roles.map(ping).join(" ")}` : ""}</p><p><b>Ends</b> in 1 day (${esc(when)})<br><b>Winners:</b> ${n}<br><b>Entries:</b> 0</p>${note}`, banner, "Press Enter to join") +
           `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Enter giveaway</span></div>`;
       } else if (GWPV === "win") {
-        html += `<div class="dpv-content">${user("kenjiplays")}</div>` +
-          box("#5cf0b5", esc(prize), `<p>Congratulations ${user("kenjiplays")}! You won <b>${esc(prize)}</b>.</p><p>• ${user("kenjiplays")} · claim in ${hrs} hours</p><p><b>How to claim:</b> press <b>Claim prize</b> below. It opens a giveaway ticket and the bot checks you're a winner, so no screenshot is needed.<br><b>Claim within ${hrs} hours</b>, or the prize goes to someone else.</p>`, "", `Unclaimed prizes are rerolled after ${hrs} hours`) +
-          `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Claim prize</span></div>`;
-      } else {
-        html += `<div class="dpv-content">${user("miko.rr")}</div>` +
-          box("#5cf0b5", esc(prize), `<p><b>Rerolled</b><br>${user("kenjiplays")} didn't claim within ${hrs} hours, so the prize was rerolled.<br><b>New winner:</b></p><p>• ${user("miko.rr")} · claim in ${hrs} hours</p><p><b>How to claim:</b> press <b>Claim prize</b> below. It opens a giveaway ticket and the bot checks you're a winner, so no screenshot is needed.<br><b>Claim within ${hrs} hours</b>, or the prize goes to someone else.</p>`, "", `Unclaimed prizes are rerolled after ${hrs} hours`) +
-          `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Claim prize</span></div>`;
-      }
+        html += winBox(["kenjiplays", "miko.rr", "jaz"].slice(0, Math.min(3, n)), "");
+      } else if (GWPV === "ended") {
+        const w = ["kenjiplays", "miko.rr", "jaz"].slice(0, Math.min(3, n));
+        html += box("#5cf0b5", esc(prize), `<div>Ended ${esc(when)} · 24 entries</div><hr><h3>${n === 1 ? "Winner" : `${n} winners`}</h3><div>${w.map((u, k) => `${n > 1 ? `${k + 1}. ` : ""}${user(u)} · ${k === 0 && n > 1 ? "<b>Claimed</b>" : "Not claimed yet"}`).join("<br>")}${n > 3 ? "<br>…" : ""}</div><hr><div><b>Claim before</b> ${esc(until)} (in ${hrs} hours)</div><div class="dpv-sm">Prizes that aren't claimed in time go to someone else.</div>`, banner, "") + claimBtn;
+      } else html += winBox(["miko.rr"], `@kenjiplays didn't claim within ${hrs} hours.`);
       el.innerHTML = html;
     }
     function gwName(g, id) { const e = gwOpen && gwOpen.id === g.id ? gwOpen.entries.find(x => x.userId === id) : null; return e ? "@" + e.userName : id; }
