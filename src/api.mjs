@@ -2363,7 +2363,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v76";
+var SITE_VERSION = "v77";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -4589,7 +4589,10 @@ var BOT_TEXTS = [
   ["Tickets", "tk_close_who", "Someone else's ticket: Close pressed", "Only staff or the person who opened this ticket can close it.", ""],
   ["Tickets", "tk_closing", "While the ticket closes", "Closing this ticket…", ""],
   ["Giveaways", "gw_win", "Winners announcement", "Congratulations! You won **{prize}**.", "{winners} {prize}"],
-  ["Giveaways", "gw_claim_hint", "Under the announcement (when claim tickets are on)", "Press **Claim prize** below. The bot already knows you won, so no screenshot is needed.", ""],
+  ["Giveaways", "gw_steps", "Winners announcement: how to claim", "1. Press **Claim prize**\n2. A private ticket opens for you\n3. Staff hand out your prize there", ""],
+  ["Giveaways", "gw_after", "Small line under the claim deadline", "After that, the prize goes to someone else.", ""],
+  ["Giveaways", "gw_all", "Ended post, once every winner has claimed", "All prizes have been claimed. Thanks for joining!", ""],
+  ["Giveaways", "gw_none", "Ended post, when nobody joined", "Nobody joined this time.", ""],
   ["Giveaways", "gw_late", "A winner tries to claim after their time ran out", "Your claim time for {prizes} ended ({hours} hours), so the prize was rerolled.", "{prizes} {hours}"],
   ["Giveaways", "gw_opened", "A winner's claim ticket opened", "You're a verified winner of {prizes}. Your ticket is open: {ticket}", "{prizes} {ticket}"],
   ["Giveaways", "gw_not_winner", "Someone who didn't win presses Claim or Giveaway", "Only giveaway winners can open a giveaway ticket. When you win, the bot tags you in the winners announcement, and then this button works for you.", ""],
@@ -6675,27 +6678,31 @@ async function gwMeta(id) {
 var gwMetaSave = (id, m) => setSetting(`gw_meta:${id}`, JSON.stringify(m));
 var gwClaimed = async (gid, uid) => !!(await getSetting(`gw_claim:${gid}:${uid}`));
 // The giveaway post once it's over: the winners, who has claimed, and one deadline line.
-function gwEndedMessage(g, count, m, claimed, claimOn) {
+var oneLine = (t) => String(t || "").replace(/\s*\n\s*/g, " ");
+// {prize}, {winners} and {count} work in every text of a giveaway.
+var gwFill = (t, g, ws) => String(t || "").replace(/\{(prize|winners|count)\}/g, (x, k) => k === "prize" ? g.prize : k === "count" ? String(ws.length) : ws.map((w) => `<@${w}>`).join(" "));
+async function gwEndedMessage(g, count, m, claimed, claimOn) {
   const ws = g.winnerIds || [], has = (w) => !!claimed && claimed.has(w), now = Date.now();
   const due = (w) => m.deadlines[w] && Date.parse(m.deadlines[w]) > now ? unix(new Date(m.deadlines[w])) : 0;
   const open = claimOn ? ws.filter((w) => !has(w) && due(w)) : [], done = ws.filter(has).length;
   const times = [...new Set(open.map(due))].sort((a, b) => a - b);
   const out = [`Ended <t:${unix(g.endedAt || now)}:f> \u00B7 ${count} ${count === 1 ? "entry" : "entries"}`, "---"];
-  if (!ws.length) out.push("### No winner", "Nobody joined this time.");
+  if (!ws.length) out.push("### No winner", await tx("gw_none"));
   else {
     out.push(`### ${ws.length === 1 ? "Winner" : `${ws.length} winners`}`);
     ws.forEach((w, k) => out.push(`${ws.length > 1 ? `${k + 1}. ` : ""}<@${w}>${!claimOn ? "" : has(w) ? " \u00B7 **Claimed**" : due(w) ? ` \u00B7 Not claimed yet${times.length > 1 ? `, until <t:${due(w)}:t>` : ""}` : ""}`));
-    if (open.length) out.push("---", `**Claim before** <t:${times[0]}:f> (<t:${times[0]}:R>)`, "-# Prizes that aren't claimed in time go to someone else.");
-    else if (claimOn && done === ws.length) out.push("---", `-# ${ws.length === 1 ? "The prize has" : "All prizes have"} been claimed. Thanks for joining!`);
+    if (open.length) out.push("---", `**Claim before** <t:${times[0]}:f> (<t:${times[0]}:R>)`, `-# ${oneLine(await tx("gw_after"))}`);
+    else if (claimOn && done === ws.length) out.push("---", `-# ${oneLine(await tx("gw_all"))}`);
   }
+  if (m.endText) out.push("---", gwFill(m.endText, g, ws));
   return {
     content: "", allowed_mentions: { parse: [] },
     embeds: [{ title: `${g.prize}`, description: out.join("\n"), color: open.length ? 0x5cf0b5 : 0x4e5058, ...m.image ? { image: { url: m.image } } : {}, timestamp: new Date(g.endedAt || g.endsAt).toISOString() }],
     components: open.length ? [{ type: 1, components: [{ type: 2, style: 3, label: "Claim prize", custom_id: "tk:open:giveaway:0" }] }] : []
   };
 }
-function gwMessage(g, count, meta, claimed, claimOn) {
-  if (g.status !== "running") return gwEndedMessage(g, count, meta || { deadlines: {} }, claimed, claimOn);
+async function gwMessage(g, count, meta, claimed, claimOn) {
+  if (g.status !== "running") return await gwEndedMessage(g, count, meta || { deadlines: {} }, claimed, claimOn);
   const m = meta || { roles: [], claimHours: GW_CLAIM_HOURS, deadlines: {} };
   const lines = [];
   if (g.description) lines.push(g.description, "");
@@ -6719,25 +6726,100 @@ async function gwRefresh(g) {
   const meta = await gwMeta(g.id);
   const claimed = new Set();
   for (const w of g.winnerIds || []) if (await gwClaimed(g.id, w)) claimed.add(w);
-  const { content, allowed_mentions, ...rest } = gwMessage(g, await gwCount(g.id), meta, claimed, g.status !== "running" && !!(await ticketSettings()).channels.giveaway);
+  const { content, allowed_mentions, ...rest } = await gwMessage(g, await gwCount(g.id), meta, claimed, g.status !== "running" && !!(await ticketSettings()).channels.giveaway);
   // An edit never pings anyone again.
-  await discordSend("PATCH", `/channels/${g.channelId}/messages/${g.messageId}`, { ...rest, allowed_mentions: { parse: [] } });
+  return await discordSend("PATCH", `/channels/${g.channelId}/messages/${g.messageId}`, { ...rest, allowed_mentions: { parse: [] } });
 }
 // The winners post. The names are tagged once above the box, so the box only says what to do and by when.
-async function gwWinPost(g, meta, winners, why = "") {
+async function gwWinMessage(g, meta, winners, why = "") {
   const claimOn = !!(await ticketSettings()).channels.giveaway, one = winners.length === 1;
-  const win = await tx("gw_win", { winners: winners.map((w) => `<@${w}>`).join(" "), prize: g.prize });
-  const t = meta.deadlines[winners[0]] ? unix(new Date(meta.deadlines[winners[0]])) : 0;
+  const win = meta.winText ? gwFill(meta.winText, g, winners) : await tx("gw_win", { winners: winners.map((w) => `<@${w}>`).join(" "), prize: g.prize });
+  const due = winners.map((w) => meta.deadlines[w]).find(Boolean), t = due ? unix(new Date(due)) : 0;
   const body = [win];
-  if (claimOn) body.push("---", "### How to claim", "1. Press **Claim prize**", "2. A private ticket opens for you", "3. Staff hand out your prize there", "---", `**Claim before** <t:${t}:f> (<t:${t}:R>)`, "-# After that, the prize goes to someone else.");
-  if (why) body.push(...claimOn ? [] : ["---"], `-# ${why}`);
-  return discordSend("POST", `/channels/${g.channelId}/messages`, {
+  if (claimOn && t) body.push("---", "### How to claim", meta.howText ? gwFill(meta.howText, g, winners) : await tx("gw_steps"), "---", `**Claim before** <t:${t}:f> (<t:${t}:R>)`, `-# ${oneLine(await tx("gw_after"))}`);
+  if (why) body.push(...claimOn && t ? [] : ["---"], `-# ${why}`);
+  const title = meta.winTitle ? gwFill(meta.winTitle, { ...g }, winners).replace(/<@\d+>/g, "").trim() : why ? `New winner${one ? "" : "s"}` : one ? "We have a winner" : `We have ${winners.length} winners`;
+  return {
     content: winners.map((w) => `<@${w}>`).join(" "),
     allowed_mentions: { users: winners },
-    embeds: [{ title: why ? `New winner${one ? "" : "s"}` : one ? "We have a winner" : `We have ${winners.length} winners`, description: body.join("\n"), color: 0x5cf0b5 }],
-    ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {},
-    ...claimOn ? { components: [{ type: 1, components: [{ type: 2, style: 3, label: "Claim prize", custom_id: "tk:open:giveaway:0" }] }] } : {}
-  });
+    embeds: [{ title, description: body.join("\n"), color: 0x5cf0b5 }],
+    components: claimOn ? [{ type: 1, components: [{ type: 2, style: 3, label: "Claim prize", custom_id: "tk:open:giveaway:0" }] }] : []
+  };
+}
+async function gwWinPost(g, meta, winners, why = "") {
+  const r = await discordSend("POST", `/channels/${g.channelId}/messages`, { ...await gwWinMessage(g, meta, winners, why), ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {} });
+  // Remembered so the post can be edited later.
+  if (r.ok && r.data?.id) { meta.wins = [...meta.wins || [], { id: String(r.data.id), winners, why }].slice(-10); await gwMetaSave(g.id, meta).catch(() => {}); }
+  return r;
+}
+// The winners posts of a giveaway. Ones sent before v77 weren't remembered, so they're found by their reply to the giveaway.
+async function gwWinPosts(g, meta) {
+  if (Array.isArray(meta.wins) && meta.wins.length) return meta.wins;
+  if (!g.messageId || !g.endedAt) return [];
+  const after = String(BigInt(new Date(g.endedAt).getTime() - 5e3 - 14200704e5) << 22n);
+  const r = await discordGet(`/channels/${g.channelId}/messages?after=${after}&limit=100`).catch(() => null);
+  return (Array.isArray(r?.data) ? r.data : []).filter((m) => m.author?.bot && String(m.message_reference?.message_id || "") === String(g.messageId)).map((m) => {
+    const winners = [...new Set([...JSON.stringify([m.content, m.components]).matchAll(/<@(\d{17,20})>/g)].map((x) => x[1]))].filter((w) => (g.winnerIds || []).includes(w));
+    const old = (meta.log || []).filter((l) => l.new && winners.includes(l.new));
+    return { id: String(m.id), winners, why: old.length ? old.map((l) => `<@${l.old}>`).join(", ") + ` ${old[0].why}.` : "" };
+  }).filter((x) => x.winners.length);
+}
+// Vault: Edit on a posted giveaway. A running one can change everything but its channel; an ended one its texts, banner and claim time.
+async function editGiveaway(b, me) {
+  const [g] = await db.select().from(giveaways).where(eq8(giveaways.id, Number(b.id) || 0)).limit(1);
+  if (!g) throw new HttpError(404, "That giveaway no longer exists.");
+  if (g.status === "cancelled") throw new HttpError(409, "This giveaway was cancelled.");
+  if (!g.messageId) throw new HttpError(409, "This giveaway has no post to edit.");
+  const running = g.status === "running", meta = await gwMeta(g.id), set = { prize: str(b.prize, "Prize", 200), description: str(b.description, "Description", 2e3, false) };
+  const claimHours = Math.floor(Number(b.claimHours) || meta.claimHours);
+  if (claimHours < 1 || claimHours > 72) throw new HttpError(400, "Claim time is 1 to 72 hours.");
+  if (running) {
+    const o = gwOptions(b); set.winners = o.winners;
+    const endsAt = new Date(String(b.endsAt || ""));
+    // The end time is only checked when it was changed, so a small text fix near the end still works.
+    if (Number.isNaN(endsAt.getTime())) throw new HttpError(400, "Choose an end time.");
+    if (Math.abs(endsAt - g.endsAt) >= 6e4) { if (endsAt.getTime() < Date.now() + 6e4) throw new HttpError(400, "Choose an end time at least a minute from now."); set.endsAt = endsAt; }
+    Object.assign(meta, { roles: o.roles, allow: o.allow, deny: o.deny, notify: b.notify !== false });
+    set.requiredRoleId = null;
+  } else if (claimHours !== meta.claimHours) {
+    const add = (claimHours - meta.claimHours) * 36e5, next = {};
+    for (const w of g.winnerIds || []) if (meta.deadlines[w]) {
+      const t = Date.parse(meta.deadlines[w]) + add;
+      if (t < Date.now() + 6e4 && !(await gwClaimed(g.id, w))) throw new HttpError(400, "That claim time has already passed. Choose more hours.");
+      next[w] = new Date(t).toISOString();
+    }
+    meta.deadlines = { ...meta.deadlines, ...next };
+  }
+  meta.claimHours = claimHours;
+  if (b.image !== undefined) meta.image = b.image ? cleanUrl(b.image, "Banner") : "";
+  Object.assign(meta, gwTexts(b));
+  // Only if it's still in the same state, in case it ended while the form was open.
+  const [row] = await db.update(giveaways).set(set).where(and4(eq8(giveaways.id, g.id), eq8(giveaways.status, g.status))).returning();
+  if (!row) throw new HttpError(409, "This giveaway just ended. Open it again to edit it.");
+  const posts = running ? [] : await gwWinPosts(row, meta);
+  if (posts.length) meta.wins = posts;
+  await gwMetaSave(g.id, meta);
+  const r = await gwRefresh(row);
+  let wins = 0;
+  for (const w of posts) {
+    // A post whose winners were all replaced keeps what it said.
+    if (!w.winners.some((u) => (row.winnerIds || []).includes(u))) continue;
+    const x = await discordSend("PATCH", `/channels/${g.channelId}/messages/${w.id}`, { ...await gwWinMessage(row, meta, w.winners, w.why), allowed_mentions: { parse: [] } });
+    if (x.ok) wins++;
+  }
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${row.prize}`, admin: me, note: "Edited" });
+  if (r && !r.ok) throw new HttpError(502, r.status === 404 ? "Saved, but the giveaway post was deleted in Discord." : "Saved, but Discord didn't accept the change to the post. Try again in a minute.");
+  return json({ ok: true, giveaway: gwView(row, await gwCount(g.id)), wins });
+}
+var gwTexts = (b) => ({ winTitle: str(b.winTitle, "Winners title", 150, false) || "", winText: str(b.winText, "Winners message", 1e3, false) || "", howText: str(b.howText, "How to claim", 1e3, false) || "", endText: str(b.endText, "Ended note", 1e3, false) || "" });
+function gwOptions(b) {
+  const winners = Math.floor(Number(b.winners) || 1);
+  if (winners < 1 || winners > 20) throw new HttpError(400, "Winners must be between 1 and 20.");
+  const roles = (Array.isArray(b.roles) ? b.roles : []).map(String).filter(isId2).slice(0, 5);
+  const roleList = (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter(isId2))].slice(0, 15);
+  const allow = roleList(b.allow), deny = roleList(b.deny);
+  if (allow.some((r) => deny.includes(r))) throw new HttpError(400, "A role can't be in both \"Who can join\" and \"Can't join\".");
+  return { winners, roles, allow, deny };
 }
 function pickWinners(ids, n) {
   const pool = [...ids], out = [];
@@ -6825,7 +6907,7 @@ async function listGiveaways() {
     const claims = {};
     for (const w of g.winnerIds || []) claims[w] = extra.get(`gw_claim:${g.id}:${w}`) ? "claimed" : meta.deadlines[w] ? (Date.parse(meta.deadlines[w]) > Date.now() ? "waiting" : "late") : "";
     out.push({ ...gwView(g, by.get(g.id) || 0), winnerNames: (g.winnerIds || []).map((w) => names.get(w) || w), claims, deadlines: Object.fromEntries(Object.entries(meta.deadlines).map(([k, v]) => [k, manilaTime(new Date(v))])),
-      claimHours: meta.claimHours, roles: meta.roles, allow: meta.allow || [], deny: meta.deny || [], image: meta.image, rerolls: meta.log.map((l) => ({ old: names.get(l.old) || l.old, new: l.new ? names.get(l.new) || l.new : null, why: l.why, time: manilaTime(new Date(l.at)) })) });
+      claimHours: meta.claimHours, notify: meta.notify !== false, winTitle: meta.winTitle || "", winText: meta.winText || "", howText: meta.howText || "", endText: meta.endText || "", roles: meta.roles, allow: meta.allow || [], deny: meta.deny || [], image: meta.image, rerolls: meta.log.map((l) => ({ old: names.get(l.old) || l.old, new: l.new ? names.get(l.new) || l.new : null, why: l.why, time: manilaTime(new Date(l.at)) })) });
   }
   return json({ giveaways: out });
 }
@@ -6836,26 +6918,22 @@ async function giveawayEntriesRoute(req) {
 }
 async function saveGiveaway(req, me) {
   const b = await req.json().catch(() => ({}));
+  if (b.id) return await editGiveaway(b, me);
   const prize = str(b.prize, "Prize", 200);
   const description = str(b.description, "Description", 2e3, false);
   const channelId = typeof b.channelId === "string" ? b.channelId.trim() : "";
   if (!isId2(channelId)) throw new HttpError(400, "Choose a channel.");
-  const winners = Math.floor(Number(b.winners) || 1);
-  if (winners < 1 || winners > 20) throw new HttpError(400, "Winners must be between 1 and 20.");
+  const { winners, roles, allow, deny } = gwOptions(b);
   const endsAt = new Date(String(b.endsAt || ""));
   if (Number.isNaN(endsAt.getTime()) || endsAt.getTime() < Date.now() + 6e4) throw new HttpError(400, "Choose an end time at least a minute from now.");
   const requiredRoleId = isId2(b.requiredRoleId) ? b.requiredRoleId : null;
-  const roles = (Array.isArray(b.roles) ? b.roles : []).map(String).filter(isId2).slice(0, 5);
-  const roleList = (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter(isId2))].slice(0, 15);
-  const allow = roleList(b.allow), deny = roleList(b.deny);
-  if (allow.some((r) => deny.includes(r))) throw new HttpError(400, "A role can't be in both \"Who can join\" and \"Can't join\".");
   const claimHours = Math.floor(Number(b.claimHours) || GW_CLAIM_HOURS);
   if (claimHours < 1 || claimHours > 72) throw new HttpError(400, "Claim time is 1 to 72 hours.");
   const image = b.image ? cleanUrl(b.image, "Banner") : "";
   const [g] = await db.insert(giveaways).values({ prize, description, channelId, winners, endsAt, requiredRoleId, createdBy: me }).returning();
-  const meta = { roles, allow, deny, notify: b.notify !== false, image, claimHours, deadlines: {}, past: [], log: [], look: 2 };
+  const meta = { roles, allow, deny, notify: b.notify !== false, image, claimHours, deadlines: {}, past: [], log: [], look: 2, ...gwTexts(b) };
   await gwMetaSave(g.id, meta);
-  const r = await discordSend("POST", `/channels/${channelId}/messages`, gwMessage(g, 0, meta));
+  const r = await discordSend("POST", `/channels/${channelId}/messages`, await gwMessage(g, 0, meta));
   if (!r.ok) {
     await db.delete(giveaways).where(eq8(giveaways.id, g.id));
     await db.delete(settings).where(eq8(settings.key, `gw_meta:${g.id}`)).catch(() => {});

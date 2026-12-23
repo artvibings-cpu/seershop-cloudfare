@@ -922,6 +922,8 @@
     .pn-zoom { width: 154%; transform: scale(.65); transform-origin: 0 0; }
     .pn-zoom .ph { color: #949ba4; }
     .up-row .btn { height: auto; align-self: stretch; margin-bottom: 14px; padding-top: 0; padding-bottom: 0; }
+    .gw-when { grid-template-columns: 90px 1fr !important; } #gw-txt textarea { font-family: inherit; font-size: 13px; }
+    .gw-txt { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 14px 0; } .gw-txt summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     .bt-pv { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: #2b2d31; color: #dbdee1; font-size: 13.5px; line-height: 1.45; }
     .pn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
     .pn-tabs button { border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 999px; padding: 7px 13px; font: 500 13px/1.3 inherit; font-family: inherit; cursor: pointer; }
@@ -1766,30 +1768,33 @@
       <div data-dsec="giveaways" class="hidden">
         <div class="grid-2">
           <form class="panel" onsubmit="gwCreate(event)">
-            <div class="panel-title"><span>New giveaway</span></div>
-            <label>Prize from the shop (optional)</label>
+            <div class="panel-title"><span id="gw-h">New giveaway</span><small id="gw-hs"></small></div>
+            <div class="gw-lock" data-gwnew><label>Prize from the shop (optional)</label>
             <div class="edit-grid g3 gw-pick">
               <div><select id="gw-cat" onchange="gwPickCat()" aria-label="Category"></select></div>
               <div><select id="gw-prod" onchange="gwPickProd()" aria-label="Product"></select></div>
               <div><select id="gw-tier" onchange="gwPickTier()" aria-label="Tier"></select></div>
-            </div>
+            </div></div>
             <label for="gw-prize">Prize</label>
             <input id="gw-prize" type="text" maxlength="200" placeholder="Discord Nitro 1 Month" autocomplete="off" oninput="clearTimeout(window.__gwT);window.__gwT=setTimeout(gwBanner,250)" />
-            <label for="gw-desc">Description (optional)</label>
+            <div data-gwrun><label for="gw-desc">Description (optional)</label>
             <textarea id="gw-desc" rows="3" maxlength="2000" oninput="gwPv()" data-fmt style="font-family:inherit;font-size:13px" placeholder="Press Enter to join. Winners are picked at random."></textarea>
-            <label for="gw-ch">Channel</label>
-            <select id="gw-ch"></select>
-            <div class="edit-grid">
+            </div>
+            <div data-gwnew><label for="gw-ch">Channel</label>
+            <select id="gw-ch"></select></div>
+            <div data-gwrun>
+            <div class="edit-grid gw-when">
               <div><label for="gw-n">Winners</label><input id="gw-n" type="number" min="1" max="20" value="1" oninput="gwBanner()" /></div>
               <div><label for="gw-end">Ends</label><input id="gw-end" type="datetime-local" /></div>
             </div>
             <div class="chips">
               <button type="button" class="chip" onclick="gwIn(1)">1 hour</button><button type="button" class="chip" onclick="gwIn(24)">1 day</button>
               <button type="button" class="chip" onclick="gwIn(72)">3 days</button><button type="button" class="chip" onclick="gwIn(168)">7 days</button>
-            </div>
+            </div></div>
             <label for="gw-claim">Winners must claim within</label>
             <div class="gw-inline"><input id="gw-claim" type="number" min="1" max="72" value="12" oninput="gwPv()" /><span>hours, or the prize is rerolled</span></div>
-            <label>Who can join</label>
+            <div class="sub hidden" id="gw-claim-h">Changing this moves the deadline of winners who haven't claimed yet.</div>
+            <div data-gwrun><label>Who can join</label>
             <div class="seg" role="tablist" style="margin-bottom:8px"><button type="button" class="on" data-gwa="all" onclick="gwAccess('all')">Everyone</button><button type="button" data-gwa="roles" onclick="gwAccess('roles')">Only certain roles</button></div>
             <div id="gw-allow" class="gw-roles hidden"></div>
             <label>Can't join <span class="sub" style="text-transform:none;letter-spacing:0">(optional)</span></label>
@@ -1799,10 +1804,20 @@
             <div id="gw-roles" class="gw-roles"></div>
             <label class="check-row"><input id="gw-notify" type="checkbox" checked onchange="gwPv()" /> Notify these roles</label>
             <div class="hint">The roles show inside the giveaway box. Discord only sends a notification when the ping is in the message text, so with this on the ping also sits just above the box.</div>
+            </div>
+            <details class="gw-txt" id="gw-txt"><summary>Texts when it ends <span class="sub">(optional)</span></summary>
+              <div class="sub" style="margin:8px 0 12px">Leave a box empty to use the usual text. You can write <code>{prize}</code>, <code>{winners}</code> and <code>{count}</code>.</div>
+              <label for="gw-wt">Winners post: title</label><input id="gw-wt" type="text" maxlength="150" placeholder="We have {count} winners" autocomplete="off" oninput="gwPvTab('win')" />
+              <label for="gw-wm">Winners post: message</label><textarea id="gw-wm" rows="2" maxlength="1000" data-fmt placeholder="Congratulations! You won **{prize}**." oninput="gwPvTab('win')"></textarea>
+              <label for="gw-wh">Winners post: how to claim</label><textarea id="gw-wh" rows="3" maxlength="1000" data-fmt placeholder="1. Press **Claim prize**&#10;2. A private ticket opens for you&#10;3. Staff hand out your prize there" oninput="gwPvTab('win')"></textarea>
+              <label for="gw-et">Ended post: extra note</label><textarea id="gw-et" rows="2" maxlength="1000" data-fmt placeholder="Thanks for joining! The next giveaway is on Friday." oninput="gwPvTab('ended')"></textarea>
+            </details>
             <label for="gw-bg">Banner</label>
-            <select id="gw-bg" onchange="gwBanner()"><option value="dark">Blue flames, dark</option><option value="light">Blue flames, light</option><option value="own">My own picture…</option><option value="none">No banner</option></select>
+            <select id="gw-bg" onchange="gwBanner()"><option value="keep" hidden disabled>Keep the current one</option><option value="dark" selected>Blue flames, dark</option><option value="light">Blue flames, light</option><option value="own">My own picture…</option><option value="none">No banner</option></select>
+            <div class="sub hidden" id="gw-bg-h" style="margin-top:-6px">The banner still shows the old prize or number of winners. Choose a style above to redraw it.</div>
             <canvas id="gw-cv" width="1600" height="640" class="np-cv" aria-label="Giveaway banner preview"></canvas>
             <button id="btn-gw" class="btn btn-primary" type="submit" style="width:100%;margin-top:14px">Post giveaway</button>
+            <button id="btn-gw-x" class="btn hidden" type="button" style="width:100%;margin-top:8px" onclick="gwEditStop()">Stop editing</button>
           </form>
           <div class="gw-side">
             <div class="panel">
@@ -5541,6 +5556,7 @@
               ${(g.rerolls || []).length ? `<div class="sub" style="margin-top:6px">${g.rerolls.map(r => `↻ @${esc(r.old)} ${esc(r.why)}${r.new ? ` → @${esc(r.new)}` : ""} · ${esc(r.time)}`).join("<br>")}</div>` : ""}</div>` : ""}
             <div class="ip-acts" style="margin-top:8px">
               <button type="button" class="btn btn-sm" onclick="gwEntries(${g.id})">${gwOpen && gwOpen.id === g.id ? "Hide" : "Show"} participants</button>
+              ${g.status !== "cancelled" && g.messageId ? `<button type="button" class="btn btn-sm" onclick="gwEdit(${g.id})">Edit</button>` : ""}
               ${g.status === "running" ? `<button type="button" class="btn btn-sm btn-primary" onclick="gwAct(${g.id},'end')">End now</button><button type="button" class="btn btn-sm btn-danger" onclick="gwAct(${g.id},'cancel')">Cancel</button>` : ""}
               ${g.status === "ended" ? `<button type="button" class="btn btn-sm" onclick="gwAct(${g.id},'reroll')">Reroll</button>` : ""}
               ${g.status !== "running" && isOwner() ? delBtn("Delete", `gwDel(${g.id})`) : ""}
@@ -5564,9 +5580,10 @@
     const gwAllow = () => GWA === "roles" ? gwPicked("gw-allow") : [];
     async function gwBanner() {
       const cv = document.getElementById("gw-cv"); if (!cv) return;
-      const mode = document.getElementById("gw-bg").value;
-      cv.classList.toggle("hidden", mode === "none");
-      if (mode !== "none") await bannerDraw(cv, { mode, bgSel: "gw-bg", redraw: gwBanner, title: document.getElementById("gw-prize").value.trim() || "Prize", tag: "GIVEAWAY", sub: `${Number(document.getElementById("gw-n").value) || 1} winner${Number(document.getElementById("gw-n").value) > 1 ? "s" : ""}` });
+      const mode = document.getElementById("gw-bg").value, off = mode === "none" || mode === "keep";
+      cv.classList.toggle("hidden", off);
+      document.getElementById("gw-bg-h").classList.toggle("hidden", !(GWE && mode === "keep" && (document.getElementById("gw-prize").value.trim() !== GWE.prize || Number(document.getElementById("gw-n").value) !== GWE.winners)));
+      if (!off) await bannerDraw(cv, { mode, bgSel: "gw-bg", redraw: gwBanner, title: document.getElementById("gw-prize").value.trim() || "Prize", tag: "GIVEAWAY", sub: `${Number(document.getElementById("gw-n").value) || 1} winner${Number(document.getElementById("gw-n").value) > 1 ? "s" : ""}` });
       gwPv();
     }
     let GWPV = "post";
@@ -5579,7 +5596,7 @@
       const notify = document.getElementById("gw-notify").checked;
       const roleOf = id => (DC.roles || []).find(r => r.id === id);
       const allowR = gwAllow().map(roleOf).filter(Boolean), denyR = gwPicked("gw-deny").map(roleOf).filter(Boolean);
-      const banner = document.getElementById("gw-bg").value !== "none" ? document.getElementById("gw-cv").toDataURL("image/jpeg", .7) : "";
+      const bg = document.getElementById("gw-bg").value, banner = bg === "keep" ? (GWE && GWE.image) || "" : bg !== "none" ? document.getElementById("gw-cv").toDataURL("image/jpeg", .7) : "";
       const ping = r => `<span class="dpv-ping">@${esc(r.name)}</span>`, user = u => `<span class="dpv-ping">@${u}</span>`;
       const head = `<div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>`;
       const box = (color, title, body, img, foot, thumb) => `<div class="dpv-box" style="border-left-color:${color}"><div class="dpv-auth">seershop</div>${thumb ? `<img class="dpv-thumb" src="${thumb}" alt="">` : ""}<div class="dpv-t">${title}</div><div class="dpv-d">${body}</div>${img ? `<img class="dpv-img" src="${img}" alt="">` : ""}<div class="sm">${foot}</div></div>`;
@@ -5588,8 +5605,9 @@
       const note = `<div class="dpv-sm">Winners claim by pressing <b>Claim prize</b>, which opens a giveaway ticket. Claim within <b>${hrs} hours</b> or the prize is rerolled.</div>`;
       const until = new Date(end.getTime() + hrs * 36e5).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
       const claimBtn = `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Claim prize</span></div>`;
-      const winBox = (ws, why) => `<div class="dpv-content">${ws.map(user).join(" ")}</div>` + box("#5cf0b5", why ? "New winner" : ws.length === 1 ? "We have a winner" : `We have ${n} winners`,
-        `<div>Congratulations! You won <b>${esc(prize)}</b>.</div><hr><h3>How to claim</h3><div>1. Press <b>Claim prize</b><br>2. A private ticket opens for you<br>3. Staff hand out your prize there</div><hr><div><b>Claim before</b> ${esc(until)} (in ${hrs} hours)</div><div class="dpv-sm">After that, the prize goes to someone else.${why ? `<br>${esc(why)}` : ""}</div>`, "", "") + claimBtn;
+      const own = (id, def, ws) => { const v = document.getElementById(id).value.trim() || def; return v.replace(/\{prize\}/g, prize).replace(/\{count\}/g, n).replace(/\{winners\}/g, ws.map(u => "@" + u).join(" ")); };
+      const winBox = (ws, why) => `<div class="dpv-content">${ws.map(user).join(" ")}</div>` + box("#5cf0b5", esc(own("gw-wt", why ? "New winner" : n === 1 ? "We have a winner" : "We have {count} winners", [])),
+        `${mdBlock(own("gw-wm", "Congratulations! You won **{prize}**.", ws))}<hr><h3>How to claim</h3>${mdBlock(own("gw-wh", "1. Press **Claim prize**\n2. A private ticket opens for you\n3. Staff hand out your prize there", ws))}<hr><div><b>Claim before</b> ${esc(until)} (in ${hrs} hours)</div><div class="dpv-sm">After that, the prize goes to someone else.${why ? `<br>${esc(why)}` : ""}</div>`, "", "") + claimBtn;
       let html = head;
       if (GWPV === "post") {
         html += (notify && roles.length ? `<div class="dpv-content">${roles.map(ping).join(" ")}</div>` : "") +
@@ -5599,7 +5617,7 @@
         html += winBox(["kenjiplays", "miko.rr", "jaz"].slice(0, Math.min(3, n)), "");
       } else if (GWPV === "ended") {
         const w = ["kenjiplays", "miko.rr", "jaz"].slice(0, Math.min(3, n));
-        html += box("#5cf0b5", esc(prize), `<div>Ended ${esc(when)} · 24 entries</div><hr><h3>${n === 1 ? "Winner" : `${n} winners`}</h3><div>${w.map((u, k) => `${n > 1 ? `${k + 1}. ` : ""}${user(u)} · ${k === 0 && n > 1 ? "<b>Claimed</b>" : "Not claimed yet"}`).join("<br>")}${n > 3 ? "<br>…" : ""}</div><hr><div><b>Claim before</b> ${esc(until)} (in ${hrs} hours)</div><div class="dpv-sm">Prizes that aren't claimed in time go to someone else.</div>`, banner, "") + claimBtn;
+        html += box("#5cf0b5", esc(prize), `<div>Ended ${esc(when)} · 24 entries</div><hr><h3>${n === 1 ? "Winner" : `${n} winners`}</h3><div>${w.map((u, k) => `${n > 1 ? `${k + 1}. ` : ""}${user(u)} · ${k === 0 && n > 1 ? "<b>Claimed</b>" : "Not claimed yet"}`).join("<br>")}${n > 3 ? "<br>…" : ""}</div><hr><div><b>Claim before</b> ${esc(until)} (in ${hrs} hours)</div><div class="dpv-sm">After that, the prize goes to someone else.</div>${document.getElementById("gw-et").value.trim() ? "<hr>" + mdBlock(own("gw-et", "", w)) : ""}`, banner, "") + claimBtn;
       } else html += winBox(["miko.rr"], `@kenjiplays didn't claim within ${hrs} hours.`);
       el.innerHTML = html;
     }
@@ -5614,23 +5632,55 @@
       try { await api("/api/giveaways/action", { id, action }); toast(action === "cancel" ? "Giveaway cancelled" : "Winners picked and posted"); if (gwOpen && gwOpen.id === id) gwOpen = null; loadGiveaways(); }
       catch (x) { toast(x.message); }
     }
+    // ---- editing a posted giveaway: the same form, filled in
+    let GWE = null;
+    const gwLocal = iso => { const d = new Date(iso), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+    function gwMode(g) {
+      GWE = g; const v = (id, x) => { document.getElementById(id).value = x; }, ended = !!g && g.status === "ended";
+      document.getElementById("gw-h").textContent = g ? (ended ? "Edit ended giveaway" : "Edit giveaway") : "New giveaway";
+      document.getElementById("gw-hs").textContent = g ? `In #${chName(g.channelId)}` : "";
+      document.getElementById("btn-gw").textContent = g ? "Save & update in Discord" : "Post giveaway";
+      document.getElementById("btn-gw-x").classList.toggle("hidden", !g);
+      document.querySelectorAll("[data-gwnew]").forEach(d => d.classList.toggle("hidden", !!g));
+      document.querySelectorAll("[data-gwrun]").forEach(d => d.classList.toggle("hidden", ended));
+      document.getElementById("gw-claim-h").classList.toggle("hidden", !ended);
+      const keep = document.querySelector("#gw-bg option[value=keep]"); keep.hidden = keep.disabled = !(g && g.image);
+      v("gw-prize", g ? g.prize : ""); v("gw-desc", g ? g.description || "" : ""); v("gw-n", g ? g.winners : 1); v("gw-claim", g ? g.claimHours : 12);
+      v("gw-wt", g ? g.winTitle : ""); v("gw-wm", g ? g.winText : ""); v("gw-wh", g ? g.howText : ""); v("gw-et", g ? g.endText : "");
+      v("gw-bg", g ? (g.image ? "keep" : "none") : "dark");
+      if (g) v("gw-end", gwLocal(g.endsAt)); else gwIn(24);
+      const tick = (id, list) => document.querySelectorAll(`#${id} input`).forEach(i => { i.checked = list.includes(i.value); });
+      const allow = g ? ((g.allow || []).length ? g.allow : g.requiredRoleId ? [g.requiredRoleId] : []) : [];
+      tick("gw-roles", g ? g.roles || [] : []); tick("gw-allow", allow); tick("gw-deny", g ? g.deny || [] : []);
+      document.getElementById("gw-notify").checked = g ? g.notify !== false : true;
+      if (ended || (g && (g.winTitle || g.winText || g.howText || g.endText))) document.getElementById("gw-txt").open = true;
+      gwAccess(allow.length ? "roles" : "all"); GWPV = ended ? "ended" : "post"; gwPvTab(GWPV); gwBanner();
+    }
+    function gwEdit(id) { const g = GW.find(x => x.id === id); if (!g) return; gwMode(g); document.getElementById("gw-h").scrollIntoView({ behavior: "smooth", block: "center" }); }
+    function gwEditStop() { gwMode(null); }
     async function gwCreate(e) {
       e.preventDefault();
       const end = document.getElementById("gw-end").value;
       const body = { prize: document.getElementById("gw-prize").value.trim(), description: document.getElementById("gw-desc").value.trim(), channelId: document.getElementById("gw-ch").value, winners: Number(document.getElementById("gw-n").value), endsAt: end ? new Date(end).toISOString() : "" };
       if (!body.prize) return toast("Enter the prize.");
+      if (GWE) { body.id = GWE.id; body.channelId = GWE.channelId; }
       if (!body.channelId) return toast("Choose a channel.");
+      body.winTitle = document.getElementById("gw-wt").value.trim(); body.winText = document.getElementById("gw-wm").value.trim(); body.howText = document.getElementById("gw-wh").value.trim(); body.endText = document.getElementById("gw-et").value.trim();
       body.allow = gwAllow(); body.deny = gwPicked("gw-deny");
       if (GWA === "roles" && !body.allow.length) return toast("Tick at least one role under Who can join, or choose Everyone.");
       body.roles = gwRolesPicked(); body.notify = document.getElementById("gw-notify").checked; body.claimHours = Number(document.getElementById("gw-claim").value) || 12;
-      if (!await ask(`Post the "${body.prize}" giveaway in #${chName(body.channelId)}?${body.roles.length && body.notify ? ` It pings ${body.roles.length} role${body.roles.length > 1 ? "s" : ""}.` : ""} ${body.allow.length ? `Only ${body.allow.length} role${body.allow.length > 1 ? "s" : ""} can join.` : "Everyone can join."}${body.deny.length ? ` ${body.deny.length} role${body.deny.length > 1 ? "s are" : " is"} blocked.` : ""}`)) return;
+      if (GWE ? !await ask(`Update the "${body.prize}" giveaway in Discord? Nobody is pinged again.${GWE.status === "running" && GWE.entries ? ` The ${GWE.entries} ${GWE.entries === 1 ? "person" : "people"} who joined stay in.` : ""}`) : !await ask(`Post the "${body.prize}" giveaway in #${chName(body.channelId)}?${body.roles.length && body.notify ? ` It pings ${body.roles.length} role${body.roles.length > 1 ? "s" : ""}.` : ""} ${body.allow.length ? `Only ${body.allow.length} role${body.allow.length > 1 ? "s" : ""} can join.` : "Everyone can join."}${body.deny.length ? ` ${body.deny.length} role${body.deny.length > 1 ? "s are" : " is"} blocked.` : ""}`)) return;
       const btn = document.getElementById("btn-gw"); setBusy(btn, true);
       try {
-        if (document.getElementById("gw-bg").value !== "none") {
+        const bg = document.getElementById("gw-bg").value;
+        if (bg === "none") body.image = "";
+        else if (bg !== "keep") {
           const cv = document.getElementById("gw-cv"); let out = cv.toDataURL("image/webp", .9); if (!out.startsWith("data:image/webp")) out = cv.toDataURL("image/jpeg", .9);
           body.image = (await api("/api/media", { image: out })).url;
         }
-        await api("/api/giveaways", body); document.getElementById("gw-prize").value = ""; document.getElementById("gw-desc").value = ""; toast("Giveaway posted"); loadGiveaways(); }
+        await api("/api/giveaways", body); toast(GWE ? "Giveaway updated" : "Giveaway posted");
+        if (GWE) gwMode(null); else ["gw-prize", "gw-desc", "gw-wt", "gw-wm", "gw-wh", "gw-et"].forEach(id => { document.getElementById(id).value = ""; });
+        loadGiveaways(); }
       catch (x) { toast(x.message); }
       setBusy(btn, false);
     }
