@@ -361,6 +361,10 @@ window.setHTML = function (el, html) {
     var o = tierOf(category, product, tier); if (!o) return '';
     return o.t.size > 1 ? 'Only ' + o.t.stock + ' of ' + product + ' left.' : 'Only ' + o.t.stock + ' left of ' + product + ' (' + tier + ').';
   }
+  // PC Optimization is always its own order, so it never shares a cart with other products.
+  var OPTI = 'PC Optimization';
+  function cartClash(category, cart) { return (cart || getCart()).some(function (l) { return (l.category === OPTI) !== (category === OPTI); }); }
+  function buyUrl(category, product, tier) { return '/checkout?buy=' + encodeURIComponent(JSON.stringify([category, product, tier])); }
   // Returns false when there isn't enough stock for one more.
   function addToCart(category, product, tier) {
     var c = getCart(), hit = c.filter(function (l) { return l.category === category && l.product === product && l.tier === tier; })[0];
@@ -475,6 +479,11 @@ window.setHTML = function (el, html) {
     mBody.addEventListener('click', function (e) {
       var b = e.target.closest('button.tadd'); if (!b || !openKey) return;
       var p = CAT.P[openKey];
+      if (cartClash(p.cat)) {
+        // Buying just this item leaves the saved cart as it is.
+        if (b.dataset.buy) { seerNav(buyUrl(p.cat, p.name, b.dataset.tier)); return; }
+        siteToast((p.cat === OPTI ? 'PC Optimization is a separate order.' : 'Your cart has PC Optimization, which is a separate order.') + ' <a href="' + esc(buyUrl(p.cat, p.name, b.dataset.tier)) + '">Order this on its own</a>'); return;
+      }
       var ok = addToCart(p.cat, p.name, b.dataset.tier);
       var inCartNow = getCart().some(function (l) { return l.category === p.cat && l.product === p.name && l.tier === b.dataset.tier; });
       if (b.dataset.buy && (ok || inCartNow)) { seerNav('/checkout'); return; }
@@ -748,7 +757,7 @@ window.setHTML = function (el, html) {
     function warPop(focus) {
       var c = cGet().filter(function (it) { return warOf(it); }); if (!c.length) return;
       var o = document.createElement('div'); o.className = 'movl on'; o.id = 'warOvl';
-      o.innerHTML = '<div class="mbox cdlg war-box" role="dialog" aria-modal="true" aria-labelledby="warT"><div class="mtop"><div class="mh"><h3 id="warT">Warranty</h3><button class="mx" data-x aria-label="Close">&#10005;</button></div></div><div class="mbody">' + (SHOPDATA.warrantyNote ? '<div class="war-note">' + md(SHOPDATA.warrantyNote) + '</div>' : '') + '<div class="war-list">' +
+      o.innerHTML = '<div class="mbox cdlg war-box" role="dialog" aria-modal="true" aria-labelledby="warT"><div class="mtop"><div class="mh"><h3 id="warT">Warranty</h3><button class="mx" data-x aria-label="Close">&#10005;</button></div></div><div class="mbody">' + (SHOPDATA.warrantyNote && c.some(function (it) { return it.category !== 'PC Optimization'; }) ? '<div class="war-note">' + md(SHOPDATA.warrantyNote) + '</div>' : '') + '<div class="war-list">' +
         c.map(function (it, i) {
           var w = warOf(it);
           return '<div class="war-it' + (focus && focus.product === it.product && focus.tier === it.tier ? ' on' : '') + '"><div class="war-h"><b>' + esc(it.product) + ' · ' + esc(it.tier) + '</b><span class="war-tag' + (w.none ? ' off' : '') + '">' + (w.none ? 'No warranty' : esc((w.line || '').split(' from ')[0] || 'Warranty')) + '</span></div>' +
@@ -930,7 +939,7 @@ window.setHTML = function (el, html) {
         cSet([]); $('coGrid').hidden = true; $('coPaused').hidden = true; $('ckBar').hidden = true;
         var d = $('coDone'); d.hidden = false;
         d.innerHTML = '<div class="done-h"><span class="done-ic" aria-hidden="true">' + check + '</span><div><h2>Order placed</h2><p>Your private ticket is open in our Discord.</p></div></div>' + table +
-          '<ol class="steps-ol"><li>Open your private ticket in our Discord.</li><li>Pay with the details staff send you.</li><li>Get your order in the same ticket.</li><li>Leave a vouch within 12 hours to keep your warranty.</li></ol>' +
+          '<ol class="steps-ol"><li>Open your private ticket in our Discord.</li><li>Pay with the details staff send you.</li><li>Get your order in the same ticket.</li><li>Leave a vouch. It gives you the Customer role, which lets you join exclusive giveaways.</li></ol>' +
           '<div class="done-acts">' + ticketBtn + (r.ref ? '<a class="btn btn-g" href="/track?id=' + encodeURIComponent(r.ref) + '">Track this order</a>' : '') + '<a class="btn btn-g" href="/shop">Continue shopping</a></div>';
         scrollTo({ top: 0, behavior: 'smooth' });
         var o = document.createElement('div'); o.className = 'movl on'; o.id = 'doneOvl';
@@ -1207,11 +1216,11 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     purchases: function () {
       if (!A.deliveries.length) return empty('Nothing delivered yet. Your keys and accounts show here once staff deliver them in your ticket.', shopBtn);
       return '<div class="ac-list">' + A.deliveries.map(function (d) {
-        var v = d.vouched ? ['Vouched' + (d.stars ? ' ' + '★'.repeat(d.stars) : ''), 'ok'] : d.vouchOpen ? ['Vouch now to keep your warranty', 'due'] : ['Not vouched', 'off'];
-        var w = d.warranty || {}, wc = { active: ['Warranty until ' + (w.until || ''), 'ok'], ended: ['Warranty ended', 'off'], void: ['No warranty (no vouch)', 'off'], none: ['No warranty', 'off'] }[w.state];
+        var v = d.vouched ? ['Vouched' + (d.stars ? ' ' + '★'.repeat(d.stars) : ''), 'ok'] : ['Not vouched yet', 'off'];
+        var w = d.warranty || {}, wc = { active: ['Warranty until ' + (w.until || ''), 'ok'], ended: ['Warranty ended', 'off'], none: ['No warranty', 'off'] }[w.state];
         var name = d.product ? d.product + (d.tier ? ' · ' + d.tier : '') : d.item;
         return '<div class="ac-row ac-buy" data-ref="' + esc(d.ref) + '"><div><b>' + esc(name) + (d.qty > 1 ? ' × ' + d.qty : '') + '</b><small>Transaction ID <button type="button" class="ac-copy" data-copy="' + esc(d.ref) + '" title="Copy">' + esc(d.ref) + '</button> · ' + esc(d.at) + '</small>' +
-          '<div class="ac-badges">' + chip(v) + (wc ? '<span class="ac-chip ' + wc[1] + '" title="' + esc(w.why || '') + '">' + esc(wc[0]) + '</span>' : '') + '</div>' + keyList(d.keys) + '</div>' +
+          '<div class="ac-badges">' + (d.noVouch && !d.vouched ? '' : chip(v)) + (wc ? '<span class="ac-chip ' + wc[1] + '" title="' + esc(w.why || '') + '">' + esc(wc[0]) + '</span>' : '') + '</div>' + keyList(d.keys) + '</div>' +
           '<div class="ac-acts">' + concernBtn([d]) +
           (d.category && d.product && d.tier ? '<button type="button" class="btn btn-p btn-sm" data-again="' + esc(JSON.stringify([[d.category, d.product, d.tier, 1]])) + '">Buy again</button>' : '') + '</div></div>';
       }).join('') + '</div><p class="ac-note">Something stopped working? Press Concern while it\'s under warranty.</p>';
@@ -1243,7 +1252,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
         '<h3 class="ac-h3">Friends you invited</h3>' + (R.friends.length ? '<div class="ac-list">' + R.friends.map(function (f, i) { return '<div class="ac-row"><div><b>Friend ' + (R.friends.length - i) + '</b><small>Joined ' + esc(f.at) + '</small></div>' + chip(f.done ? ['Reward sent ✓', 'ok'] : ['Waiting for their first delivery', 'due']) + '</div>'; }).join('') + '</div>' : empty('No one yet. Send your link to a friend!'));
     },
     rewards: function () {
-      if (!A.codes.length) return empty('No reward codes yet. You get one for vouching after a purchase and for boosting our server.');
+      if (!A.codes.length) return empty('No reward codes yet. You get one for boosting our server.');
       return '<div class="ac-list">' + A.codes.map(function (c) {
         return '<div class="ac-row"><div><b><button type="button" class="ac-copy big" data-copy="' + esc(c.code) + '" title="Copy">' + esc(c.code) + '</button></b><small>' + esc(c.label) + (c.expires ? ' · until ' + esc(c.expires) : '') + '</small></div>' +
           (c.status === 'ready' ? '<button type="button" class="btn btn-p btn-sm" data-use="' + esc(c.code) + '">Use at checkout</button>' : chip(CODE[c.status] || [c.status, 'off'])) + '</div>';
@@ -1309,6 +1318,12 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     if (ag) {
       var add = []; try { add = JSON.parse(ag.dataset.again); } catch (x) {}
       var cart = []; try { cart = JSON.parse(localStorage.getItem('seershop_cart') || '[]') || []; } catch (x) {}
+      // An older order could mix both; the other products are added and PC Optimization is left out.
+      if (add.some(function (l) { return l[0] !== OPTI; })) add = add.filter(function (l) { return l[0] !== OPTI; });
+      if (add.length && cartClash(add[0][0], cart)) {
+        if (add.length === 1) { seerNav(buyUrl(add[0][0], add[0][1], add[0][2])); return; }
+        siteToast('PC Optimization is a separate order. <a href="/checkout">Finish or clear your cart first</a>'); return;
+      }
       add.forEach(function (l) { var hit = cart.filter(function (c) { return c.category === l[0] && c.product === l[1] && c.tier === l[2]; })[0]; if (hit) hit.qty = Math.min(50, hit.qty + (l[3] || 1)); else cart.push({ category: l[0], product: l[1], tier: l[2], qty: l[3] || 1 }); });
       try { localStorage.setItem('seershop_cart', JSON.stringify(cart)); } catch (x) {}
       seerNav('/checkout'); return;
@@ -1591,7 +1606,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
   function show(d) {
     var st = LABEL[d.status] || [d.status, ''];
     var dl = (d.deliveries || []).map(function (x) {
-      return '<div class="trk-dl"><div><b>' + esc(x.item) + '</b>' + (x.qty > 1 ? ' × ' + x.qty : '') + '<small>Transaction ID <code>' + esc(x.ref) + '</code> · ' + esc(x.at) + '</small></div><span class="trk-v ' + (x.vouched ? 'ok' : x.vouchOpen ? 'due' : 'late') + '">' + (x.vouched ? 'Vouched ✓' : x.vouchOpen ? 'Vouch now to keep your warranty' : 'Not vouched') + '</span></div>';
+      return '<div class="trk-dl"><div><b>' + esc(x.item) + '</b>' + (x.qty > 1 ? ' × ' + x.qty : '') + '<small>Transaction ID <code>' + esc(x.ref) + '</code> · ' + esc(x.at) + '</small></div>' + (x.noVouch && !x.vouched ? '' : '<span class="trk-v ' + (x.vouched ? 'ok' : 'late') + '">' + (x.vouched ? 'Vouched ✓' : 'Not vouched yet') + '</span>') + '</div>';
     }).join('');
     out.innerHTML = '<div class="trk-card"><div class="trk-head"><span class="trk-st ' + esc(d.status) + '">' + esc(st[0]) + '</span>' + (d.ref ? '<b>Order ' + esc(d.ref) + '</b>' : '') + (d.placed ? '<small>Placed ' + esc(d.placed) + '</small>' : '') + '</div>' +
       '<p class="trk-note">' + esc(st[1]) + '</p>' +

@@ -914,13 +914,32 @@
     @media (max-width: 560px) { .hc { flex-wrap: wrap; } .hc .btn { margin-left: 34px; } }
     .dpv-groups { row-gap: 16px; margin-top: 6px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,.06); }
     .dpv-wide { display: grid; gap: 10px; margin-bottom: 10px; font-size: 13.5px; }
-    .pn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-    .pn-card { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; background: var(--surface); }
-    .pn-prev { padding: 14px; background: #313338; max-height: 300px; overflow: hidden; position: relative; font-size: 13px; }
-    .pn-prev::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(transparent, #313338); pointer-events: none; }
+    .pn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+    .pn-card { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); cursor: pointer; transition: border-color .15s; }
+    .pn-card:hover, .pn-card:focus-within { border-color: var(--accent); }
+    .pn-prev { padding: 12px; border-radius: 0; background: #313338; height: 210px; overflow: hidden; position: relative; pointer-events: none; }
+    .pn-prev::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(transparent, #313338); }
+    .pn-zoom { width: 154%; transform: scale(.65); transform-origin: 0 0; }
+    .pn-zoom .ph { color: #949ba4; }
+    .up-row .btn { height: auto; align-self: stretch; margin-bottom: 14px; padding-top: 0; padding-bottom: 0; }
+    .bt-pv { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: #2b2d31; color: #dbdee1; font-size: 13.5px; line-height: 1.45; }
+    .pn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+    .pn-tabs button { border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 999px; padding: 7px 13px; font: 500 13px/1.3 inherit; font-family: inherit; cursor: pointer; }
+    .pn-tabs button:hover { color: var(--text); border-color: var(--border-strong); }
+    .pn-tabs button.on { color: var(--accent-text); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+    .pn-tabs i { font-style: normal; opacity: .65; margin-left: 6px; font-size: 12px; }
+    .pn-t { display: flex; align-items: center; } .pn-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .lay-box { margin-top: 20px; } .lay-box summary { cursor: pointer; font-weight: 600; display: flex; justify-content: space-between; gap: 12px; list-style: none; } .lay-box summary small { color: var(--muted); font-weight: 400; }
+    .lay h5 small { display: block; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+    .ins { position: absolute; z-index: 400; width: 280px; background: var(--raised); border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px; box-shadow: 0 16px 40px rgba(0,0,0,.55); }
+    .ins input { margin: 0 0 6px; padding: 8px 10px; font-size: 13px; }
+    .ins-l { max-height: 230px; overflow: auto; } .ins-l h6 { margin: 8px 8px 3px; font-size: 11px; color: var(--faint); font-weight: 600; } .ins-l p { margin: 8px; font-size: 13px; color: var(--muted); }
+    .ins-l button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--text); font: 500 13.5px/1.3 inherit; font-family: inherit; padding: 7px 8px; border-radius: 6px; cursor: pointer; }
+    .ins-l button:hover, .ins-l button.on { background: rgba(111,211,255,.14); }
+    .mr-box { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13.5px; } .mr-box > div { flex: 1 1 260px; }
     .pn-meta { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
     .pn-meta b { font-size: 14.5px; } .pn-meta p { color: var(--muted); font-size: 12.5px; margin: 0; flex: 1; }
-    .pn-meta .btn { align-self: flex-start; margin-top: 4px; } .pn-meta .tagx { margin-left: 8px; }
+    .pn-meta .btn { flex: none; } .pn-meta .tagx { margin-left: 8px; }
     .cmd { align-items: flex-start; } .cmd > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .cmd small { color: var(--muted); font-size: 12px; line-height: 1.45; }
     .cc-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .cc-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 12px; font: 600 12.5px var(--mono, monospace); cursor: pointer; }
@@ -973,7 +992,7 @@
     .ov-top button:hover { border-color: var(--border-strong); } .ov-top .rk { font-family: var(--display); font-weight: 700; color: var(--faint); text-align: center; } .ov-top .rk.g1 { color: #F2C46D; } .ov-top .rk.g2 { color: #C9CED8; } .ov-top .rk.g3 { color: #D08B5B; }
     .ov-top small { color: var(--muted); font-size: 12px; } .ov-top b.mono { font-family: var(--mono); }
     .pn-group { grid-column: 1 / -1; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 0; }
-    .pn-where { font-size: 12px; color: var(--muted); margin: 4px 0 8px; } .pn-where b { color: var(--text); font-weight: 600; } .pn-where .miss { color: #fbbf24; }
+    .pn-where { font-size: 12px; color: var(--muted); } .pn-where b { color: var(--text); font-weight: 600; } .pn-where .miss { color: #fbbf24; }
     .lay { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
     .lay > div { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surface); }
     .lay h5 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
@@ -1025,6 +1044,11 @@
     .ky-bar select, .ky-bar input[type=search] { margin: 0; width: auto; }
     .ky-bar input[type=search] { flex: 1; min-width: 200px; }
     .ky-tab { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 13px; }
+    .pf-tab { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .pf-r { display: grid; grid-template-columns: 28px minmax(0, 2fr) minmax(0, 1fr) 90px 90px; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border); cursor: pointer; }
+    .pf-r small { display: block; }
+    .pf-hd { border-top: 0; background: var(--raised); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); cursor: default; }
+    @media (max-width: 700px) { .pf-r { grid-template-columns: 28px 1fr 80px 80px; } .pf-r > span:nth-child(3) { display: none; } }
     .cu-keys { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
     .cu-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
     .cu-key code { background: var(--raised); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 12.5px; user-select: all; word-break: break-all; }
@@ -1412,7 +1436,7 @@
             <textarea id="edit-summary" rows="2" maxlength="300" data-fmt style="font-family:inherit;font-size:13px" placeholder="Full external with silent aim, skin changer and deep ESP." oninput="edPreview()"></textarea>
             <div class="hint">Shown on the shop card and under the name in Discord.</div>
             <label for="edit-warranty">Warranty</label>
-            <textarea id="edit-warranty" rows="3" maxlength="1500" data-fmt style="font-family:inherit;font-size:13px" placeholder="7-day replacement if the key stops working. Vouch within 12 hours to keep it active." oninput="edPreview()"></textarea>
+            <textarea id="edit-warranty" rows="3" maxlength="1500" data-fmt style="font-family:inherit;font-size:13px" placeholder="7-day replacement if the key stops working." oninput="edPreview()"></textarea>
             <div class="hint">Shown in the product details (shop and Discord) and in the checkout <b>Warranty</b> pop-up. <button type="button" class="link-btn" onclick="waGoProduct()">Days, per-tier warranty and checkout preview →</button></div>
             <label class="check-row"><input id="edit-hidden" type="checkbox" /> Hide this product from the shop and Discord</label>
             <div class="ed-banner"><button type="button" class="btn btn-sm" onclick="editing && bannerOpen(editing.cat, editing.prod)">Product banner…</button><span class="hint" style="margin:0">Shown at the top of the shop card, the product pop-up and the Discord product details. Best size 1200 × 600.</span></div>
@@ -1516,7 +1540,7 @@
     <div id="tab-discord" class="hidden">
       <div class="seg" id="dsec" style="max-width:460px">
         <button type="button" data-d="posts" class="on" onclick="dSec('posts')">Posts</button>
-        <button type="button" data-d="panels" onclick="dSec('panels')">Panel maker</button>
+        <button type="button" data-d="panels" onclick="dSec('panels')">Templates</button>
         <button type="button" data-d="commands" onclick="dSec('commands')">Commands</button>
         <button type="button" data-d="giveaways" onclick="dSec('giveaways')">Giveaways</button>
         <button type="button" data-d="vouches" onclick="dSec('vouches')">Vouches</button>
@@ -1532,12 +1556,11 @@
         <div class="sub" style="margin-top:4px">Discord sends button and menu clicks to the live site only. Messages posted from here show up in Discord, but their buttons and menus reply "This button isn't active anymore" until this version is published. Messages posted here are also saved only in the preview, so the live Vault can't update them, keep them sticky or delete them. After publishing, delete them in Discord and post them again from the live Vault.</div>
       </div>
       <div class="panel" style="margin-bottom:20px">
-        <div class="panel-title"><span id="dc-list-t">Posts &amp; drafts</span><span style="display:flex;gap:10px;align-items:center"><small id="dc-count"></small><button type="button" class="btn btn-sm" onclick="newMessage(dcMode === 'products' ? 'products' : 'card')">New</button></span></div>
+        <div class="panel-title"><span id="dc-list-t">Posts &amp; drafts</span><span style="display:flex;gap:10px;align-items:center"><small id="dc-count"></small><button type="button" class="btn btn-sm btn-primary" onclick="dcMode === 'products' ? newMessage('products') : navGo('d-panels')">New post</button></span></div>
         <div id="dc-list" class="dc-list"></div>
       </div>
       <div class="panel" id="dc-form-wrap">
-          <div class="panel-title"><span id="dc-title">New embed</span><span class="dc-top"><small id="dc-status"></small>
-            <select id="dc-preset" onchange="newFromPreset(this)" aria-label="Start from a template"></select></span></div>
+          <div class="panel-title"><span id="dc-title">New post</span><span class="dc-top"><small id="dc-status"></small></span></div>
           <div id="dc-tabs" class="hidden"></div>
           <div class="dc-editor">
             <form id="dc-form" onsubmit="event.preventDefault(); saveMsg(true)" oninput="renderPreview()" onchange="renderPreview()">
@@ -1546,6 +1569,7 @@
                 <input id="dc-name" type="text" maxlength="80" placeholder="Help desk" />
                 <label for="dc-channel">Post in channel</label>
                 <select id="dc-channel"></select>
+                <div class="hint" id="dc-ch-hint" style="margin-top:-8px"></div>
               </div>
 
               <div id="dc-tpl" class="dc-tpl hidden">
@@ -1554,14 +1578,16 @@
                   <div id="dc-sale-note" class="hint"></div>
                   <button type="button" class="btn btn-sm" onclick="tplSale(true)">Read the pop-up again</button>
                 </div>
-                <div data-t="newproduct">
-                  <div class="dc-tpl-h"><b>New product</b><span class="sub">Pick a product: its name goes on the banner and its prices into the post.</span></div>
+                <div data-t="newproduct restock">
+                  <div class="dc-tpl-h"><b id="np-h">New product</b><span class="sub">Pick a product and the post fills itself in.</span></div>
+                  <label for="np-prod">Product</label><select id="np-prod" onchange="npFill()"></select>
+                  <div id="np-banner">
                   <div class="edit-grid">
-                    <div><label for="np-prod">Product</label><select id="np-prod" onchange="npFill()"></select></div>
                     <div><label for="np-bg">Background</label><select id="np-bg" onchange="npDraw()"><option value="dark">Blue flames, dark</option><option value="light">Blue flames, light</option><option value="own">My own picture…</option></select></div>
                   </div>
                   <canvas id="np-cv" width="1600" height="640" class="np-cv" aria-label="Banner preview"></canvas>
                   <div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-sm btn-primary" id="np-use" onclick="npUse()">Use this banner</button><span class="sub" id="np-st" style="align-self:center"></span></div>
+                  </div>
                 </div>
               </div>
 
@@ -1571,10 +1597,6 @@
                   <input id="dc-t" type="text" maxlength="200" placeholder="Need help? Start here" />
                   <label for="dc-b">Text</label>
                   <textarea id="dc-b" rows="6" maxlength="3000" data-fmt style="font-family:inherit;font-size:13px" placeholder="For help with products, pricing, orders or keys, go to #ask."></textarea>
-                  <div class="insert-row">
-                    <select id="dc-insert" onchange="insertChannel(this)"><option value="">Insert a channel link…</option></select>
-                  </div>
-                  <div class="hint">"—" adds a divider line.</div>
                   <div class="edit-grid">
                     <div><label for="dc-thumb">Thumbnail (optional)</label><div class="up-row"><input id="dc-thumb" type="url" placeholder="Upload or paste a link" /><button type="button" class="btn btn-sm" onclick="uploadPic('dc-thumb', 512)">Upload</button></div></div>
                     <div><label for="dc-img">Large picture (optional)</label><div class="up-row"><input id="dc-img" type="url" placeholder="Upload or paste a link" /><button type="button" class="btn btn-sm" onclick="uploadPic('dc-img', 1600)">Upload</button></div></div>
@@ -1694,11 +1716,14 @@
 
       <div data-dsec="panels" class="hidden">
         <div class="panel">
-          <div class="panel-title"><span>Suggested server layout</span><small>✓ = you already have this channel</small></div>
-          <div class="lay" id="pn-layout" style="margin-bottom:18px"></div>
-          <div class="panel-title"><span>Choose a panel</span><small>Live previews of how each looks in Discord, and where it goes</small></div>
+          <div class="panel-title"><span>Templates</span><small>Pick one to edit it before posting</small></div>
+          <div class="pn-tabs" id="pn-tabs" role="group" aria-label="Template groups"></div>
           <div class="pn-grid" id="pn-grid"></div>
         </div>
+        <details class="panel lay-box"><summary><span>Suggested server layout</span><small id="pn-lay-n"></small></summary>
+          <div class="hint" style="margin:10px 0 14px">A tick means your server already has a channel like it. Make the others in Discord, then the templates choose them for you.</div>
+          <div class="lay" id="pn-layout"></div>
+        </details>
       </div>
 
       <div data-dsec="commands" class="hidden">
@@ -1721,7 +1746,7 @@
               </div>
               <div class="cc-checks"><label class="check-row"><input type="checkbox" id="cc-private" onchange="ccRead()" checked /> Only the member who used it sees the reply</label><label class="check-row"><input type="checkbox" id="cc-staff" onchange="ccRead()" /> Staff only</label><label class="check-row"><input type="checkbox" id="cc-on" onchange="ccRead()" checked /> On</label></div>
               <label for="cc-title">Title</label><input id="cc-title" maxlength="200" placeholder="How to pay" oninput="ccRead()" />
-              <label for="cc-body">Text</label><textarea id="cc-body" rows="5" maxlength="3000" data-fmt placeholder="We accept GCash, Maya, bank transfer, PayPal and crypto." oninput="ccRead()" style="font-family:inherit;font-size:13px"></textarea>
+              <label for="cc-body">Text</label><textarea id="cc-body" rows="5" maxlength="3000" data-fmt placeholder="We accept GCash and PayPal." oninput="ccRead()" style="font-family:inherit;font-size:13px"></textarea>
               <div class="edit-grid g3">
                 <div><label for="cc-color">Colour</label><input id="cc-color" type="color" value="#6fd3ff" oninput="ccRead()" /></div>
                 <div><label for="cc-img">Picture (optional)</label><div class="up-row"><input id="cc-img" placeholder="Upload or paste a link" oninput="ccRead()" /><button type="button" class="btn btn-sm" onclick="uploadPic('cc-img', 1600)">Upload</button></div></div>
@@ -1830,6 +1855,8 @@
           <button type="button" class="btn btn-sm" onclick="vfAddRole()" style="margin-top:6px">+ Add role</button>
           <div class="st-prev"><div class="sub" style="margin:12px 0 6px">Preview</div><div class="dpv" id="vf-pv"></div></div>
           <div class="btn-row" style="margin-top:12px"><button type="button" class="btn btn-primary" id="btn-vf" onclick="vfPost()">Post TOS</button><span class="sub" id="vf-state"></span></div>
+          <div class="mr-box"><div><b>Give the member role to everyone already here</b><div class="sub">For members who joined before the I agree button. Bots are skipped, and nobody is messaged.</div><div class="sub" id="mr-st" aria-live="polite"></div></div>
+            <button type="button" class="btn btn-sm" id="btn-mr" onclick="memberRoleAll()">Give to all members</button></div>
           <details class="tip" style="margin-top:12px"><summary class="sub" style="cursor:pointer">How to show only the TOS and rules channels until members agree</summary>
             <ol class="sub" style="margin:8px 0 0 18px;line-height:1.7">
               <li>In Discord: <b>Server Settings → Roles</b>. Drag the bot's role <b>above</b> the member role, and make sure the bot has <b>Manage Roles</b>.</li>
@@ -1887,7 +1914,7 @@
           <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></span><div><h3>Vouch roles</h3><p>Given automatically after a vouch. The bot's role must be above these roles.</p></div></div>
           <div class="edit-grid g3">
             <div><label for="sd-rc">After a product vouch</label><select id="sd-rc"></select></div>
-            <div><label for="sd-ro">After a PC Optimization vouch</label><select id="sd-ro"></select></div>
+            <div><label for="sd-ro">When a PC Optimization is delivered</label><select id="sd-ro"></select></div>
           </div>
         </section>
         <section class="panel st-card" id="sdc-reward">
@@ -1905,7 +1932,7 @@
           <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg></span><div><h3>Bot replies</h3><p>Every message the bot sends customers on its own. Change the wording; leave a box as it is to keep the default. Words in {curly brackets} are filled in by the bot.</p></div></div>
           <div class="bt-bar"><input type="search" id="bt-q" placeholder="Search the messages" oninput="btRender()" /><div class="seg" id="bt-grp"></div></div>
           <div id="bt-list"></div>
-          <div class="hint">Other wording lives with its feature: ticket first messages are under Tickets above, panel and post text in Panel maker and Posts, product panel wording in Products, and command replies in Commands.</div>
+          <div class="hint">Other wording lives with its feature: ticket first messages are under Tickets above, post text in Templates and Posts, product panel wording in Products, and command replies in Commands.</div>
         </section>
         <div class="sd-grp" id="sdg-cmds"><h2>Commands</h2><p>Slash commands have their own page.</p></div>
         <section class="panel st-card" id="sdc-cmds">
@@ -1951,12 +1978,12 @@
           <div class="edit-grid g3">
             <div><label for="wa-ch">Claims open in</label><select id="wa-ch"></select></div>
             <div><label for="wa-days">Default warranty (days)</label><input id="wa-days" type="number" min="0" max="3650" /></div>
-            <div style="align-self:end"><label class="check-row"><input type="checkbox" id="wa-vouch" /> Vouch within <input type="number" id="wa-vh" min="1" max="168" step="1" style="width:64px;margin:0 6px;padding:4px 8px" aria-label="Hours to vouch" /> hours to keep it</label><label class="check-row"><input type="checkbox" id="wa-show" /> Show the warranty in product details</label><label class="check-row"><input type="checkbox" id="wa-co" /> Warranty button at checkout</label></div>
+            <div style="align-self:end"><label class="check-row"><input type="checkbox" id="wa-show" /> Show the warranty in product details</label><label class="check-row"><input type="checkbox" id="wa-co" /> Warranty button at checkout</label></div>
           </div>
           <label for="wa-text">What the default warranty covers</label>
           <textarea id="wa-text" rows="2" maxlength="600"></textarea>
           <label for="wa-wel">First message in a claim ticket</label>
-          <textarea id="wa-wel" rows="2" maxlength="600"></textarea>
+          <textarea id="wa-wel" rows="2" maxlength="600" data-fmt></textarea>
           <div class="hint">Use a staff-only text channel, like <b>#warranty-claims</b>. Each claim is a private thread only the customer and staff can see.</div>
         </section>
         <section class="panel st-card" style="margin-top:16px">
@@ -2357,7 +2384,7 @@
         <input id="sw-invite" type="url" maxlength="80" autocomplete="off" placeholder="https://discord.gg/zyQ7qDM5mC" />
         <div class="hint">Use an invite that never expires.</div>
         <label for="sw-tos">Terms of Service</label>
-        <textarea id="sw-tos" rows="10" maxlength="6000" data-fmt style="font-family:inherit;font-size:13px" placeholder="1. All sales are final once a key is delivered.&#10;2. The warranty only applies if you vouch within 12 hours.&#10;3. …"></textarea>
+        <textarea id="sw-tos" rows="10" maxlength="6000" data-fmt style="font-family:inherit;font-size:13px" placeholder="1. All sales are final once a key is delivered.&#10;2. The warranty starts from delivery.&#10;3. …"></textarea>
         <div class="hint">Customers tick "I agree" at checkout. Leave empty to skip.</div>
         <button id="btn-sw" class="btn btn-primary" type="submit">Save website settings</button>
       </form>
@@ -2402,6 +2429,11 @@
         </div></div>
         <div class="fold open" data-fold="fin-list"><button type="button" class="fold-h open" onclick="toggleFold(this)"><i></i><span id="fin-list-t">Expenses</span></button><div class="fold-b"><div id="fin-list"></div></div></div>
         <div class="fold" data-fold="fin-top"><button type="button" class="fold-h" onclick="toggleFold(this)"><i></i>Top products</button><div class="fold-b"><div id="fin-top"></div></div></div>
+        <div class="fold hidden" id="fin-fix-fold" data-fold="fin-fix"><button type="button" class="fold-h" onclick="toggleFold(this)"><i></i>Fix sales saved without the discount</button><div class="fold-b">
+          <p class="sub" style="margin:0 0 10px">Finds deliveries of website orders that were saved at the full price although the customer paid less with a discount code. You see every change first, and only the ones you tick are corrected.</p>
+          <div class="btn-row"><button type="button" class="btn btn-sm" id="btn-pf" onclick="pfCheck()">Check past sales</button><span class="sub" id="pf-sum"></span></div>
+          <div id="pf-list" style="margin-top:10px"></div>
+        </div></div>
       </div>
       <div class="panel">
       <div class="panel-title">
@@ -2480,6 +2512,7 @@
       document.querySelector('#disp-mode [data-m="dispense"]').classList.toggle("hidden", !hasPerm("dispense"));
       if (!hasPerm("dispense") && hasPerm("restock") && D.mode !== "restock") setDispMode("restock");
       document.querySelectorAll(".owner-only").forEach(el => el.classList.toggle("hidden", !hasPerm("inventory")));
+      { const ff = document.getElementById("fin-fix-fold"); if (ff) ff.classList.toggle("hidden", !isOwner()); }
       const cur = ALL_TABS.find(t => !document.getElementById("tab-" + t).classList.contains("hidden"));
       if (cur && !canTab(cur)) { const first = ALL_TABS.find(canTab); if (first) showTab(first); }
     }
@@ -2560,6 +2593,27 @@
           ${rl.length ? rl.map(r => `<div style="margin-bottom:8px"><b>${esc(rname(r.roleId))}</b><div>${esc(r.text)}</div></div>`).join("") : `<div class="sub">Add roles above.</div>`}
           <div class="sm">Now press "${esc(btn)}" on the terms to unlock the server</div></div>
         <div class="sub" style="margin-top:8px">"${esc(btn)}" only works after a member has viewed the roles; before that it privately asks them to press Roles first. Once it works, they get <b>${esc(role)}</b>.</div>`;
+    }
+    // Gives the chosen role to every current member, a small batch at a time.
+    async function memberRoleAll() {
+      const sel = document.getElementById("vf-role"), roleId = sel.value, st = document.getElementById("mr-st"), btn = document.getElementById("btn-mr");
+      if (!roleId) return toast("Choose the role to give first.");
+      const name = sel.options[sel.selectedIndex].text;
+      setBusy(btn, true);
+      try {
+        let missing = 0, total = 0, after = "0";
+        do { const r = await api("/api/member-role", { roleId, after, check: true }); missing += r.missing; total += r.members; after = r.next; } while (after);
+        if (!missing) { st.textContent = `All ${total} members already have ${name}.`; return; }
+        if (!await ask(`Give ${name} to ${missing} of ${total} members? They will see every channel this role opens.`)) return;
+        let done = 0, failed = 0; after = "0";
+        do {
+          st.textContent = `Giving ${name}: ${done} of ${missing}. Keep this page open.`;
+          const r = await api("/api/member-role", { roleId, after }); done += r.done; failed += r.failed; after = r.next;
+          if (after) await new Promise(ok => setTimeout(ok, Math.max(1, r.wait) * 1000));
+        } while (after);
+        st.textContent = `Done. ${done} members got ${name}.${failed ? ` ${failed} couldn't get it; run it again for those.` : ""}`;
+      } catch (e) { st.textContent = ""; toast(e.message); }
+      finally { setBusy(btn, false); }
     }
     async function vfPost() {
       const body = { channelId: document.getElementById("vf-ch").value, roleId: document.getElementById("vf-role").value, title: document.getElementById("vf-title").value.trim(), text: document.getElementById("vf-text").value.trim(), button: document.getElementById("vf-btn").value.trim(), roles: vfRoles() };
@@ -3000,7 +3054,7 @@
         { k: "blocklist", label: "Blocklist", ic: "ban", desc: "Discord accounts that can't order, ask questions or open tickets.", show: () => owner(), go: () => showTab("blocklist") } ] },
       { g: "Discord", items: [
         { k: "d-posts", label: "Posts", ic: "post", desc: "Announcements, ticket buttons and other bot posts.", show: () => canTab("discord") && hasPerm("discord"), go: () => dcGo("posts") },
-        { k: "d-panels", label: "Panel maker", ic: "panel", desc: "Ready-made panels for tickets, vouches, boosts, products and more, with a live preview. Pick one, edit it and post it.", show: () => canTab("discord") && hasPerm("discord"), go: async () => { await showTab("discord"); dSec("panels"); } },
+        { k: "d-panels", label: "Templates", ic: "panel", desc: "Ready-made posts for every channel, with a preview of each. Pick one, edit it and post it.", show: () => canTab("discord") && hasPerm("discord"), go: async () => { await showTab("discord"); dSec("panels"); } },
         { k: "d-products", label: "Products panel", ic: "box", desc: "The products panel in Discord: where it's posted, what it shows and its Buy buttons.", show: () => canTab("discord") && hasPerm("discord"), go: () => dcGo("products") },
         { k: "d-giveaways", label: "Giveaways", ic: "party", desc: "Run giveaways for a product or anything else, and see who entered.", show: () => canTab("discord") && hasPerm("discord"), go: async () => { await showTab("discord"); dSec("giveaways"); } },
         { k: "d-vouches", label: "Vouches", ic: "star", desc: "Every vouch customers have left. The vouch channel, roles and thank-you codes are in Discord settings.", show: () => canTab("discord") && hasPerm("vouches"), go: async () => { await showTab("discord"); dSec("vouches"); } },
@@ -3033,7 +3087,7 @@
       { g: "Website", items: [{ p: "Pages & FAQ", ic: "page", subs: ["w-pages", "w-faq", "w-code"] } ] },
       { g: "Admin", items: [{ p: "Reports", ic: "chart", subs: ["logs"] }, { p: "Settings", ic: "gear", subs: ["w-settings", "d-settings", "team"] }] }
     ];
-    const SUB_LABEL = { "c-orders": "Orders", tickets: "Tickets", stock: "Inventory", "c-keys": "Stocked keys", "d-warranty": "Warranty", "c-codes": "Discount codes", loyalty: "Referrals & points", customers: "All customers", resellers: "Resellers", blocklist: "Blocklist", "w-look": "Themes & pop-up", "w-wheel": "Discount wheel", "d-posts": "Posts", "d-panels": "Panel maker", "d-products": "Products panel", "w-pages": "Page editor", "w-faq": "FAQs", "w-code": "Announcement & CSS", "w-settings": "Website", "d-settings": "Discord", team: "Team" };
+    const SUB_LABEL = { "c-orders": "Orders", tickets: "Tickets", stock: "Inventory", "c-keys": "Stocked keys", "d-warranty": "Warranty", "c-codes": "Discount codes", loyalty: "Referrals & points", customers: "All customers", resellers: "Resellers", blocklist: "Blocklist", "w-look": "Themes & pop-up", "w-wheel": "Discount wheel", "d-posts": "Posts", "d-panels": "Templates", "d-products": "Products panel", "w-pages": "Page editor", "w-faq": "FAQs", "w-code": "Announcement & CSS", "w-settings": "Website", "d-settings": "Discord", team: "Team" };
     const NAV_LAST = {};
     const navParent = k => { for (const g of NAV_TREE) for (const p of g.items) if (p.subs.includes(k)) return { ...p, g: g.g }; return null; };
     const navSubs = p => p.subs.map(k => navItems().find(x => x.k === k)).filter(it => it && it.show());
@@ -4381,7 +4435,6 @@
         DC.messages = m.messages; DC.orderChannelId = m.orderChannelId; DC.opti = m.opti || [];
         document.getElementById("dc-preview-warn").classList.toggle("hidden", m.live !== false);
         if (ch) { DC.channels = ch.channels; DC.roles = ch.roles || []; DC.guildId = ch.guildId; DC.loaded = true; }
-        document.getElementById("dc-insert").innerHTML = channelOptions("", "Insert a channel link…");
         renderMsgList();
         if (cur && cur.id) { const fresh = DC.messages.find(x => x.id === cur.id); if (fresh) document.getElementById("dc-status").innerHTML = statusHTML(fresh); }
       } catch (e) { toast(e.message); }
@@ -4390,7 +4443,7 @@
     function statusHTML(m) { return esc(statusText(m)) + (m.messageId && DC.guildId ? ` · <a href="https://discord.com/channels/${esc(DC.guildId)}/${esc(m.channelId)}/${esc(m.messageId)}" target="_blank" rel="noopener">Open in Discord ↗</a>` : ""); }
     // Posts and Products share the editor; Products shows only product panels, Posts everything else.
     let dcMode = "posts";
-    async function dcGo(mode) {
+    async function dcGo(mode, fresh) {
       dcMode = mode; cur = null;
       await showTab("discord"); dSec("posts");
       if (mode === "products") { const m = DC.messages.find(x => x.kind === "products"); m ? fillForm(m) : newMessage("products"); }
@@ -4423,7 +4476,7 @@
       const d = m.data || {};
       const isPanel = m.kind === "products";
       document.getElementById("dc-form-wrap").classList.remove("hidden");
-      document.getElementById("dc-title").textContent = m.id ? "Edit " + m.name : (isPanel ? "New products panel" : "New embed");
+      document.getElementById("dc-title").textContent = m.id ? "Edit " + m.name : (isPanel ? "New products panel" : "New post");
       document.getElementById("dc-status").innerHTML = m.id ? statusHTML(m) : "Draft, not posted";
       document.getElementById("dc-card-fields").classList.toggle("hidden", isPanel);
       document.getElementById("dc-panel-fields").classList.toggle("hidden", !isPanel);
@@ -4451,7 +4504,7 @@
       tplShow(m.tpl || "");
       document.getElementById("dc-sticky").checked = !!m.sticky;
       cardButtons = (d.buttons || []).map(b => ({ ...b }));
-      renderButtons();
+      renderButtons(); chHint("");
       document.getElementById("btn-dc-repost").disabled = !m.messageId;
       document.getElementById("btn-dc-del").disabled = !m.id;
       document.getElementById("btn-dc-post").innerHTML = m.messageId ? "Save &amp; update in Discord" : "Save &amp; post";
@@ -4467,42 +4520,96 @@
     // Post templates. Each one is a starting point: change any text, colour or button before posting.
     const SHOP_BTN = () => ({ type: "link", label: "Open the shop", url: SITE + "/shop" });
     const BROWSE_BTN = (style) => ({ type: "products", label: "Browse here", style: style || "secondary" });
-    const PRESET_GROUPS = [
-      ["Announcements", ["announcement", "sale", "newproduct", "restock", "update", "maintenance"]],
-      ["Server info", ["welcome", "order", "payment", "rules"]],
-      ["Buttons & panels", ["tickets", "support", "warranty", "vouch", "giveawayclaim", "boost", "products"]],
-      ["Other", ["blank"]]
-    ];
+    // ---- Every template: its group, the channel it belongs in (name + words that find it), and what it is for.
+    const ICE = "#6fd3ff", GREEN = "#5cf0b5", YELLOW = "#f5c451";
+    const TK_BTN = (kind, label, style) => ({ type: "ticket", kind, label, style: style || "secondary" });
+    const LINK_BTN = (label, path) => ({ type: "link", label, url: SITE + path });
+    const card = (g, label, desc, ch, re, title, color, body, buttons, extra) => ({ g, label, desc, ch, re, kind: "card", name: label, data: { title, body, color, buttons: buttons || [], inside: false, ...(extra && extra.data) }, ...(extra && extra.tpl ? { tpl: extra.tpl } : {}) });
+    const PRESET_GROUPS = ["Start here", "Announcements", "Shop", "PC Optimization", "seertweaks", "Tickets", "Community", "Blank"];
     const PRESETS = {
-      blank: { label: "Blank post", kind: "card", name: "", data: {} },
-      announcement: { label: "Announcement", kind: "card", name: "Announcement", data: { title: "Announcement", body: "Write the news here in one or two short lines.\n---\n### Details\n- First point\n- Second point\n---\n-# Questions? Open a ticket and we'll help.", color: "#6fd3ff", footer: "seershop", buttons: [SHOP_BTN()] } },
-      sale: { label: "Sale announcement (from the pop-up)", tpl: "sale" },
-      newproduct: { label: "New product (with banner)", tpl: "newproduct", kind: "card", name: "New product", data: { title: "New in the shop", body: "", color: "#3b82f6", footer: "seershop · Prices in PHP", inside: true, imageTop: true, buttons: [SHOP_BTN(), BROWSE_BTN()] } },
-      restock: { label: "Restock", kind: "card", name: "Restock", data: { title: "Back in stock", body: "**Product name** is available again.\n---\n- 7 Days · **₱000**\n- 30 Days · **₱000**\n---\n-# Stock is limited. First come, first served.", color: "#5cf0b5", footer: "seershop", buttons: [BROWSE_BTN("success"), SHOP_BTN()] } },
-      update: { label: "Shop update", kind: "card", name: "Shop update", data: { title: "Shop update", body: "### New\n- …\n### Changed\n- …\n### Fixed\n- …", color: "#6fd3ff", footer: "seershop" } },
-      maintenance: { label: "Maintenance / pause", kind: "card", name: "Maintenance", data: { title: "Orders are paused", body: "We're doing maintenance and will be back soon.\n---\n**Back by:** time here\nOpen tickets are still answered.\n-# Thanks for your patience.", color: "#f5c451", footer: "seershop" } },
-      welcome: { label: "Welcome", kind: "card", name: "Welcome", data: { title: "Welcome to seershop", body: "Gaming products and PC optimization, delivered here in Discord.\n---\n### Start here\n- Read the rules\n- See how to order\n- Ask questions in a ticket\n---\n-# Every order comes with a warranty.", color: "#6fd3ff", footer: "seershop", buttons: [SHOP_BTN(), BROWSE_BTN()] } },
-      order: { label: "How to order", kind: "card", name: "How to order", data: { title: "How to order", body: "**1.** Pick a product and tier in the shop.\n**2.** Check out with your Discord username.\n**3.** A private ticket opens here. Pay there and get your order in the same ticket.\n---\n-# Questions? Read the FAQ or open a ticket.", color: "#6fd3ff", footer: "seershop", buttons: [SHOP_BTN(), { type: "link", label: "FAQ", url: SITE + "/faq" }] } },
-      payment: { label: "Payment methods", kind: "card", name: "Payment methods", data: { title: "Payment methods", body: "We accept:\n- **GCash**\n- **Maya**\n- **Bank transfer**\n---\nSend your payment in your ticket and attach the receipt.\n-# Never send payment outside your ticket.", color: "#6fd3ff", footer: "seershop" } },
-      rules: { label: "Rules", kind: "card", name: "Rules", data: { title: "Server rules", body: "**1.** Be respectful to everyone.\n**2.** No scams, spam or advertising.\n**3.** Orders and support go through tickets only.\n**4.** Don't share keys or accounts you bought.\n---\n-# Breaking the rules can get you removed from the server.", color: "#8b98ab", footer: "seershop" } },
-      tickets: { label: "Ticket buttons", kind: "card", name: "Ticket buttons", data: { title: "How can we help?", body: "**Want to buy?** Press **Purchase** to open the shop.\n**Have a question?** Press **Question**.\n**Won a giveaway or have a problem?** Use the buttons below.\n-# Only you and our staff can see your ticket.", color: "#6fd3ff", footer: "seershop", buttons: [{ type: "link", label: "Purchase", url: SITE + "/shop" }, { type: "link", label: "Question", url: SITE + "/faq#ask" }, { type: "ticket", kind: "giveaway", label: "Claim a giveaway", style: "success" }, { type: "ticket", kind: "warranty", label: "Warranty claim", style: "primary" }, { type: "ticket", kind: "concern", label: "Report a concern", style: "secondary" }] } },
-      support: { label: "Support / concerns", kind: "card", name: "Support", data: { title: "Need help with an order?", body: "Press the button and tell us what happened.\nInclude your **Transaction ID** if it's about an order.\n-# Only you and our staff can see your ticket.", color: "#f5c451", footer: "seershop", buttons: [{ type: "ticket", kind: "concern", label: "Report a concern", style: "danger" }] } },
-      warranty: { label: "Warranty claims", kind: "card", name: "Warranty claims", data: { title: "Something stopped working?", body: "Press **Warranty claim** and enter your **Transaction ID** (it's on your receipt).\nThe bot checks your warranty and opens a private ticket.\n---\n-# Vouch after delivery to keep your warranty.", color: "#6fd3ff", footer: "seershop", buttons: [{ type: "ticket", kind: "warranty", label: "Warranty claim", style: "primary" }] } },
-      vouch: { label: "Vouch panel", kind: "card", name: "Vouch panel", data: { title: "Leave a vouch", body: "Bought from us? Press the button, enter your **Transaction ID** and rate your order.\n-# You get a discount code after vouching.", color: "#f5c451", footer: "seershop", buttons: [{ type: "vouch", label: "Leave a vouch", style: "primary" }] } },
-      giveawayclaim: { label: "Giveaway claim", kind: "card", name: "Giveaway claim", data: { title: "Won a giveaway?", body: "Press the button to claim your prize.\nThe bot checks the winner list for you, and staff hand out your prize in your ticket.", color: "#5cf0b5", footer: "seershop", buttons: [{ type: "ticket", kind: "giveaway", label: "Claim my prize", style: "success" }] } },
-      boost: { label: "Boost reward", kind: "card", name: "Boost reward", data: { title: "Boost rewards", body: "Boost the server and get a discount code for every boost, plus one more for every 30 days you keep boosting.\n---\nType **/claim** or press the button to get your codes.", color: "#ff73fa", footer: "seershop", buttons: [{ type: "boost", label: "Claim my reward", style: "primary" }] } },
-      products: { label: "Products panel", kind: "products", name: "Products panel", data: { title: "Products" } }
+      welcome: card("Start here", "Welcome", "First thing new members read.", "#welcome", /welcome|start/, "Welcome to seershop", ICE,
+        "Gaming products and PC optimization, delivered here in Discord.\n---\n### Get started\n1. Read the terms in {#tos} and press **I agree**\n2. See how ordering works in {#how-to-order}\n3. Browse the shop, or open a ticket in {#tickets}\n---\n-# Every order is handled in a private ticket with our staff.", [SHOP_BTN(), BROWSE_BTN()]),
+      rules: card("Start here", "Rules", "Your server rules.", "#rules", /rule/, "Server rules", ICE,
+        "**1. Respect everyone**\nNo harassment, hate or threats.\n\n**2. No scams, spam or ads**\nThis includes ads in DMs.\n\n**3. Use tickets for orders and support**\nStaff never ask for payment outside a ticket.\n\n**4. Don't share what you bought**\nKeys and accounts are for you only.\n---\n-# Breaking the rules can get you removed from the server."),
+      announcement: card("Announcements", "Announcement", "News in a few short lines.", "#announcements", /announce|news/, "Your headline here", ICE,
+        "Say the news in one or two short lines.\n---\n### What this means for you\n- First point\n- Second point\n---\n-# Questions? Open a ticket in {#tickets}.", [SHOP_BTN()]),
+      sale: { g: "Announcements", label: "Sale", desc: "Fills itself in from the sale pop-up running on your website.", ch: "#announcements", re: /announce|news|promo/, tpl: "sale", kind: "card", name: "Sale", data: { title: "Sale is on", body: "The code, prices and end date come from your website pop-up.", color: ICE, buttons: [SHOP_BTN()] } },
+      promo: card("Announcements", "Discount code", "Share a code and how to use it.", "#announcements", /announce|promo|news/, "Save on your next order", ICE,
+        "Use this code at checkout:\n```\nYOURCODE\n```\n### How to use it\n- **Website:** enter it at checkout\n- **Discord:** press **Purchase** in {#tickets}, then **Add coupon**\n---\n-# Until: date here. One code per order.", [SHOP_BTN()]),
+      update: card("Announcements", "Shop update", "What changed in the shop.", "#announcements", /update|announce/, "Shop update", ICE,
+        "### New\n- Write what's new\n### Improved\n- Write what's better\n### Fixed\n- Write what's fixed\n---\n-# Found a problem? Tell us in {#tickets}."),
+      maintenance: card("Announcements", "Orders paused", "Tell members when the shop is on a break.", "#announcements", /announce|status/, "Orders are paused", YELLOW,
+        "We're doing some maintenance, so new orders are on hold.\n---\n**Back by:** write the time here\n**Open tickets:** staff will still reply\n---\n-# We'll post here when we're back."),
+      reopened: card("Announcements", "Orders open again", "Follow-up after a break.", "#announcements", /announce|status/, "We're open again", GREEN,
+        "Orders are back on. Thanks for waiting!\n---\nOrder on the website, or press **Purchase** in {#tickets}.", [SHOP_BTN(), BROWSE_BTN()]),
+      newproduct: card("Shop", "New product", "Pick a product: its details, prices and banner are filled in for you.", "#announcements", /announce|new/, "New in the shop", ICE, "", [SHOP_BTN(), BROWSE_BTN()], { tpl: "newproduct", data: { imageTop: true } }),
+      restock: card("Shop", "Restock", "Pick a product: its options and prices are filled in for you.", "#restock", /restock|stock/, "Back in stock", GREEN,
+        "**Product name** is available again.\n---\n### Prices\n- Option: **price**\n---\n-# Stock is limited.", [BROWSE_BTN("success"), SHOP_BTN()], { tpl: "restock" }),
+      order: card("Shop", "How to order", "Both ways to order, step by step.", "#how-to-order", /how-to|order|guide/, "How to order", ICE,
+        "### Order here in Discord\n1. Press **Purchase** in {#tickets}, then **Order here**\n2. Choose a category, product and option, then press **Add** (up to 5 different items)\n3. Press **Add coupon** if you have a code\n4. Press **Confirm order** and choose GCash or PayPal\n---\n### Order on the website\n1. Open the shop and add products to your cart\n2. At checkout, log in with Discord and add your coupon\n3. Place your order\n---\n### After you order\nA private ticket opens here. Pay in your ticket and get your order there.\n-# PC Optimization is always a separate order.", [SHOP_BTN(), LINK_BTN("FAQ", "/faq")]),
+      payment: card("Shop", "Payment methods", "GCash and PayPal, and how to stay safe.", "#payment", /pay/, "Payment methods", ICE,
+        "### We accept\n- **GCash**\n- **PayPal**\n---\n### How to pay\n1. Place your order. A private ticket opens\n2. Staff send the payment details in your ticket\n3. Send the payment and post your receipt there\n---\n-# Only pay with details sent inside your ticket. Staff never ask for payment in DMs."),
+      products: { g: "Shop", label: "Products panel", desc: "Members browse every product and price, then press Order here.", ch: "#products", re: /product|shop|store|price/, kind: "products", name: "Products panel", data: { title: "Products" } },
+      optiservices: { ...card("PC Optimization", "Packages and prices", "Filled in from the packages on your website.", "#services", /service|optimi|pc-/, "PC Optimization", ICE, "", [LINK_BTN("See full details", "/optimization"), TK_BTN("checkout", "Order", "success")]), fill: "opti" },
+      optiprep: card("PC Optimization", "Before your session", "What customers should do first.", "#services", /service|optimi|pc-/, "Before your PC Optimization", ICE,
+        "Do these before your session so it goes smoothly.\n---\n- Back up your important files\n- Update Windows and restart your PC\n- Close your games and apps\n- Keep your charger plugged in (laptops)\n- Stay near your PC so staff can ask you questions\n---\n-# Staff arrange the time with you in your ticket."),
+      optireviews: card("PC Optimization", "Reviews", "Invites customers to rate their optimization.", "#reviews", /review|optimi/, "How did your PC turn out?", ICE,
+        "Had your PC optimized by us? Tell others how it went by posting here.\n---\n### What to include\n- Your PC or laptop specs\n- Which package you got\n- FPS before and after, or a screenshot\n- What feels better now\n---\n-# Thank you for trusting seershop."),
+      twabout: card("seertweaks", "About seertweaks", "What the app does.", "#about-seertweaks", /about.*tweak|tweaks?-about|seertweaks/, "seertweaks", ICE,
+        "Our own PC optimization app for Windows. Every change shows what it does, and you can undo it.\n---\n### What's inside\n- **Tweaks** with honest ratings, so you know which ones matter\n- **Graphics presets** for NVIDIA, AMD and Intel\n- **Processes** to give your games priority\n- **Cleanup, health and security** checks\n- **Backup and restore** for before a format\n- **Stress test** to check your PC is stable\n---\n-# Make a restore point first. Use at your own risk.", [TK_BTN("inquiry", "Ask about seertweaks", "primary")]),
+      twredeem: card("seertweaks", "How to redeem", "From key to first launch.", "#seertweaks-guide", /guide|redeem|tweak/, "How to redeem your key", ICE,
+        "1. Get your license key from your order ticket\n2. Open seertweaks and sign in with Discord\n3. Enter your key\n4. Create a **restore point** when the app asks\n---\n**Key not working?** Press the button below and include your Transaction ID.\n-# Your key is for you only. Don't share it.", [TK_BTN("concern", "Get help with my key")]),
+      twupdate: card("seertweaks", "Update notes", "What's new in a version.", "#seertweaks-updates", /tweak.*(update|log)|update|changelog/, "seertweaks v1.0", ICE,
+        "One line about this update.\n---\n### New\n- Write what's new\n### Improved\n- Write what's better\n### Fixed\n- Write what's fixed\n---\n-# Restart the app to get the update."),
+      twmaint: card("seertweaks", "Maintenance", "When the app or sign-in is down.", "#seertweaks-updates", /tweak.*(update|log)|update|status/, "seertweaks is under maintenance", YELLOW,
+        "Signing in may not work for a while. Changes you already made to your PC stay as they are.\n---\n**Back by:** write the time here\n---\n-# We'll post here when it's done."),
+      twsupport: card("seertweaks", "App support", "Where to ask for help with the app.", "#seertweaks-support", /tweak.*(support|help)|support|help/, "Need help with seertweaks?", ICE,
+        "Tell us these so we can help faster:\n- Your Windows version\n- Your CPU and graphics card\n- What you changed last\n- What happened\n---\n**Something feels off?** Undo the change in the app first, or go back to your restore point.", [TK_BTN("inquiry", "Ask a question", "primary"), TK_BTN("concern", "Report a problem")]),
+      twbios: card("seertweaks", "BIOS setup by staff", "Explains the BIOS service.", "#seertweaks-guide", /guide|bios|tweak/, "BIOS setup by our staff", ICE,
+        "BIOS settings are locked in the app because a wrong value can stop a PC from starting. Our staff set them for you.\n---\n### How it works\n1. Open a ticket and send your PC specs\n2. Staff agree on a time with you\n3. We connect with AnyDesk and guide you through the BIOS steps\n---\n-# Only allow AnyDesk for staff inside your ticket.", [TK_BTN("inquiry", "Ask for BIOS setup", "primary")]),
+      tickets: card("Tickets", "Ticket buttons", "Your main help panel. Purchase and Question let members choose the website or a ticket right here.", "#tickets", /ticket|support|help/, "How can we help?", ICE,
+        "**Purchase:** order here or on the website\n**Question:** ask about products, prices or payment\n**Concern:** report a problem\n**Warranty claim:** something you bought stopped working\n**Claim a giveaway:** you won a prize\n---\n-# Fill out the short form and a private ticket opens. Only you and our staff can see it.",
+        [TK_BTN("checkout", "Purchase", "success"), TK_BTN("inquiry", "Question", "primary"), TK_BTN("concern", "Concern"), TK_BTN("warranty", "Warranty claim"), TK_BTN("giveaway", "Claim a giveaway")]),
+      warranty: card("Tickets", "Warranty claims", "The bot checks the warranty, then opens a ticket.", "#warranty", /warrant|replace/, "Something stopped working?", ICE,
+        "1. Press **Warranty claim**\n2. Enter your **Transaction ID** and what happened\n3. The bot checks your warranty and opens a private ticket\n---\n-# Your warranty starts from delivery.", [TK_BTN("warranty", "Warranty claim", "primary")]),
+      support: card("Tickets", "Report a concern", "One button for problems.", "#support", /support|help|concern/, "Having a problem?", ICE,
+        "Press the button, choose what it's about and tell us what happened.\n---\n-# If it's about an order, add your Transaction ID. Only you and our staff can see your ticket.", [TK_BTN("concern", "Report a concern", "primary")]),
+      vouch: card("Community", "Vouch panel", "Customers rate their order.", "#vouches", /vouch/, "Leave a vouch", ICE,
+        "Bought from us? Tell others how it went.\n---\n1. Press **Leave a vouch**\n2. Enter your **Transaction ID** from your receipt\n3. Rate your order\n---\n-# Vouching gives you the {@customer} role, which lets you join exclusive giveaways.", [{ type: "vouch", label: "Leave a vouch", style: "primary" }]),
+      giveawayclaim: card("Community", "Giveaway claim", "Winners claim their prize.", "#giveaways", /giveaway/, "Won a giveaway?", GREEN,
+        "Press the button to claim your prize. The bot checks the winner list, then staff hand it out in your private ticket.\n---\n-# Claim before the time shown in the winner post, or the prize is rerolled.", [TK_BTN("giveaway", "Claim my prize", "success")]),
+      boost: card("Community", "Boost rewards", "Boosters claim their codes.", "#server-boosts", /boost/, "Boost rewards", ICE,
+        "Boost the server and get a discount code for every boost.\n---\n- **25% off**, up to ₱300\n- A new code for every 30 days you keep boosting\n- Doesn't work on PC Optimization\n---\nType **/claim** or press the button to get your codes.", [{ type: "boost", label: "Claim my reward", style: "primary" }]),
+      event: card("Community", "Event", "Game nights and server events.", "#announcements", /event|announce/, "Event name here", GREEN,
+        "One line about the event.\n---\n**When:** date and time (PH time)\n**Where:** voice channel or game\n**Prize:** what they can win\n---\n### How to join\n- Write the steps here"),
+      blank: { g: "Blank", label: "Blank post", desc: "Start from nothing.", ch: "", re: null, kind: "card", name: "", data: { color: ICE } }
     };
-    function presetOptions() {
-      document.getElementById("dc-preset").innerHTML = `<option value="">+ New post from a template…</option>` + PRESET_GROUPS.map(([g, ks]) => `<optgroup label="${esc(g)}">${ks.map(k => `<option value="${k}">${esc(PRESETS[k].label)}</option>`).join("")}</optgroup>`).join("");
+    // "{#tickets}" in a template becomes a real channel link when your server has a channel like that.
+    const CH_WORDS = { tos: /^(?!.*tweak).*(tos|terms|rule)/, "how-to-order": /how-to|order-guide/, tickets: /^(?!.*alert).*(ticket|support|help)/ };
+    const tokens = t => String(t || "").replace(/\{#([\w-]+)\}/g, (_, n) => { const c = chPublic(CH_WORDS[n] || new RegExp(n)); return c ? `<#${c.id}>` : `**#${n}**`; })
+      .replace("{@customer}", () => { const id = typeof ST !== "undefined" && ST && ST.vouchRoles && ST.vouchRoles.customer, r = (DC.roles || []).find(x => id ? x.id === id : /customer/i.test(x.name)); return r ? `<@&${r.id}>` : "**Customer**"; });
+    const chPublic = re => re ? (DC.channels || []).find(c => c.type !== 4 && c.type !== 2 && !c.priv && re.test(String(c.name || "").toLowerCase())) : null;
+    const short = n => peso(Number(n)).replace(".00", "");
+    // A copy of a template, with its links, prices and suggested channel filled in.
+    function presetPost(k) {
+      const p = PRESETS[k], m = JSON.parse(JSON.stringify({ kind: p.kind, name: p.name, data: p.data, tpl: p.tpl || "" }));
+      m.preset = k;
+      if (p.fill === "opti") m.data.body = (DC.opti || []).map(o => `### ${o.product}: ${short(o.tiers[0].price)}\n${o.summary || ""}`).join("\n") + "\n---\nWorks on laptops and desktops. Staff do everything with you in a private ticket.\n-# Every package has a warranty. See full details for what's included.";
+      if (m.data.body) m.data.body = tokens(m.data.body);
+      const fit = chPublic(p.re); if (fit) m.channelId = fit.id;
+      return m;
     }
-    async function newFromPreset(sel) {
-      const k = sel.value; sel.value = "";
+    async function usePreset(k) {
       const p = PRESETS[k]; if (!p) return;
-      if (k === "sale") return tplSale(false);
-      const m = JSON.parse(JSON.stringify(p)); delete m.label;
-      fillForm(m);
-      if (k === "newproduct") npStart();
+      if (k === "sale") await tplSale(false);
+      else { fillForm(presetPost(k)); if (p.tpl === "newproduct" || p.tpl === "restock") npStart(); }
+      const fit = chPublic(p.re); if (k === "sale" && fit) { document.getElementById("dc-channel").value = fit.id; }
+      chHint(k, fit);
+      renderPreview();
+    }
+    function chHint(k, fit) {
+      const p = PRESETS[k], el = document.getElementById("dc-ch-hint");
+      el.textContent = !p || !p.ch ? "" : fit ? `Suggested: #${fit.name}` : `Best in ${p.ch}. You don't have that channel yet, so choose another one.`;
     }
     // ---- sale announcement, read from the live pop-up
     async function tplSale(again) {
@@ -4520,7 +4627,9 @@
     function tplShow(t) {
       const box = document.getElementById("dc-tpl");
       box.classList.toggle("hidden", !t);
-      box.querySelectorAll("[data-t]").forEach(d => d.classList.toggle("hidden", d.dataset.t !== t));
+      box.querySelectorAll("[data-t]").forEach(d => d.classList.toggle("hidden", !d.dataset.t.split(" ").includes(t)));
+      document.getElementById("np-h").textContent = t === "restock" ? "Restock" : "New product";
+      document.getElementById("np-banner").classList.toggle("hidden", t === "restock");
     }
     // ---- new product: banner with the product's name over the background picture
     const NP = { img: null, own: null };
@@ -4535,15 +4644,15 @@
       const p = npCur(); if (!p) return;
       const tiers = p.tiers.filter(t => Number(t.price) > 0);
       const feats = (p.groups || []).flatMap(g => g.items || []).slice(0, 5);
-      document.getElementById("dc-name").value = "New product: " + p.product;
-      document.getElementById("dc-t").value = "New: " + p.product;
-      document.getElementById("dc-b").value = [
-        p.summary || `**${p.product}** is now in the shop.`,
-        feats.length ? "---\n### Features\n" + feats.map(f => "- " + f).join("\n") : "",
-        tiers.length ? "---\n### Prices\n" + tiers.map(t => `- ${t.tier} · **${peso(Number(t.price)).replace(".00", "")}**`).join("\n") : "",
-        "---\n-# Every order comes with a warranty."
-      ].filter(Boolean).join("\n");
-      renderPreview(); npDraw();
+      const re = cur && cur.tpl === "restock";
+      document.getElementById("dc-name").value = (re ? "Restock: " : "New product: ") + p.product;
+      document.getElementById("dc-t").value = re ? `${p.product} is back in stock` : "New: " + p.product;
+      const prices = tiers.length ? "---\n### Prices\n" + tiers.map(t => `- ${t.tier}: **${short(t.price)}**`).join("\n") : "";
+      document.getElementById("dc-b").value = (re
+        ? [p.summary || `**${p.product}** is available again.`, prices, "---\n-# Stock is limited."]
+        : [p.summary || `**${p.product}** is now in the shop.`, feats.length ? "---\n### Features\n" + feats.map(f => "- " + f).join("\n") : "", prices]
+      ).filter(Boolean).join("\n");
+      renderPreview(); if (!re) npDraw();
     }
     function npLoad(src) { return new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = no; im.src = src; }); }
     // Draws a banner: a big glowing title over the flame background (or the staff's own picture).
@@ -4620,7 +4729,7 @@
     function openMessage(id) { const m = DC.messages.find(x => x.id === id); if (m) fillForm(m); }
 
     const BTN_TYPES = { channel: "Go to channel", link: "Open website link", vouch: "Leave a vouch", products: "Browse products", ticket: "Open a ticket", boost: "Claim boost reward" };
-    const KIND_NAMES = { checkout: "Checkout", inquiry: "Inquiries", concern: "Concerns", giveaway: "Giveaways", warranty: "Warranty", reseller: "Reseller deals" };
+    const KIND_NAMES = { checkout: "Purchase", inquiry: "Question", concern: "Concern", giveaway: "Giveaways", warranty: "Warranty", reseller: "Reseller deals" };
     function renderButtons() {
       document.getElementById("dc-buttons").innerHTML = cardButtons.map((b, i) => `
         <div class="btn-card">
@@ -4632,6 +4741,7 @@
           ${b.type === "channel" ? `<label>Channel</label><select data-i="${i}" data-k="channelId" onchange="btnField(this)">${channelOptions(b.channelId || "", "Choose a channel")}</select>` : ""}
           ${b.type === "link" ? `<label>Link</label><input data-i="${i}" data-k="url" type="url" placeholder="https://" value="${esc(b.url || "")}" oninput="btnField(this)" />` : ""}
           ${b.type === "ticket" ? `<label>Ticket type</label><select data-i="${i}" data-k="kind" onchange="btnField(this)">${Object.entries(KIND_NAMES).map(([k, v]) => `<option value="${k}"${(b.kind || "inquiry") === k ? " selected" : ""}>${v}</option>`).join("")}</select>` : ""}
+          ${b.type === "ticket" && ["checkout", "inquiry", "concern"].includes(b.kind || "inquiry") ? `<div class="hint" style="margin-top:-6px">${b.kind === "checkout" ? "Members choose the website, or order here with a cart, coupon and form." : b.kind === "concern" ? "Opens a short form, then a private ticket." : "Members choose the website, or fill out a short form that opens a private ticket."}</div>` : ""}
           ${b.type === "vouch" || b.type === "products" || b.type === "ticket" || b.type === "boost" ? `<label>Colour</label><select data-i="${i}" data-k="style" onchange="btnField(this)">${[["primary","Blurple"],["secondary","Grey"],["success","Green"],["danger","Red"]].map(([k, v]) => `<option value="${k}"${(b.style || "primary") === k ? " selected" : ""}>${v}</option>`).join("")}</select>` : ""}
         </div>`).join("");
       document.getElementById("btn-addbtn").disabled = cardButtons.length >= 5;
@@ -4650,16 +4760,6 @@
     }
     function addButton() { if (cardButtons.length < 5) { cardButtons.push({ type: "channel", label: "" }); renderButtons(); renderPreview(); } }
     function removeButton(i) { cardButtons.splice(i, 1); renderButtons(); renderPreview(); }
-    function insertChannel(sel) {
-      if (!sel.value) return;
-      const ta = document.getElementById("dc-b");
-      const tag = "<#" + sel.value + ">";
-      const a = ta.selectionStart ?? ta.value.length, z = ta.selectionEnd ?? a;
-      ta.value = ta.value.slice(0, a) + tag + ta.value.slice(z);
-      ta.focus(); ta.selectionStart = ta.selectionEnd = a + tag.length;
-      sel.value = ""; renderPreview();
-    }
-    presetOptions();
     document.getElementById("dc-nocolor").addEventListener("change", () => swRender());
     document.getElementById("dc-color").addEventListener("input", e => { document.getElementById("dc-color-t").value = e.target.value; document.getElementById("dc-nocolor").checked = false; swRender(); });
     document.getElementById("dc-color-t").addEventListener("input", () => { document.getElementById("dc-nocolor").checked = false; });
@@ -4757,7 +4857,7 @@
       }).join("")}</div>` : "";
     }
     // Click any text in a Discord preview to edit it right there, with buttons for Discord formatting.
-    const PV_FMT = [["B", "**", "**", "Bold"], ["I", "*", "*", "Italic"], ["U", "__", "__", "Underline"], ["S", "~~", "~~", "Strikethrough"], ["H1", "# ", "", "Big header"], ["H2", "## ", "", "Header"], ["H3", "### ", "", "Small header"], ["•", "- ", "", "Bullet"], ["❝", "> ", "", "Quote"], ["</>", "`", "`", "Code"], ["—", "\n---\n", "", "Divider line"]];
+    const PV_FMT = [["B", "**", "**", "Bold"], ["I", "*", "*", "Italic"], ["U", "__", "__", "Underline"], ["S", "~~", "~~", "Strikethrough"], ["H1", "# ", "", "Big header"], ["H2", "## ", "", "Header"], ["H3", "### ", "", "Small header"], ["•", "- ", "", "Bullet"], ["❝", "> ", "", "Quote"], ["</>", "`", "`", "Code"], ["—", "\n---\n", "", "Divider line"], ["# Channel", "\u0001ch", "", "Insert a channel link"], ["@ Role", "\u0001role", "", "Insert a role mention"]];
     let pvEd = null;
     function pvOpen(el) {
       const src = document.getElementById(el.dataset.ed); if (!src) return;
@@ -4777,6 +4877,7 @@
         if (e.target.closest(".pv-done")) return pvClose();
         const b = e.target.closest("[data-f]"); if (!b) return;
         const [, a, z] = PV_FMT[Number(b.dataset.f)], s0 = f.selectionStart, s1 = f.selectionEnd, v = f.value;
+        if (a[0] === "\u0001") return fmtPick(b, f, a.slice(1));
         if (!z) { const ls = v.lastIndexOf("\n", s0 - 1) + 1; f.value = v.slice(0, ls) + a + v.slice(ls); f.selectionStart = f.selectionEnd = s1 + a.length; }
         else { f.value = v.slice(0, s0) + a + v.slice(s0, s1) + z + v.slice(s1); f.selectionStart = s0 + a.length; f.selectionEnd = s1 + a.length; }
         f.focus(); sync();
@@ -4789,59 +4890,57 @@
     document.addEventListener("click", e => {
       const t = e.target.closest(".dpv [data-ed]");
       if (t && !e.target.closest(".pn-card")) { e.preventDefault(); pvOpen(t); return; }
-      if (pvEd && !e.target.closest(".pv-ed")) pvClose();
+      if (pvEd && !e.target.closest(".pv-ed, .ins") && e.target.isConnected) pvClose();
     });
-    // ---------- Panel maker: ready-made panels with a live preview; "Use this panel" opens it in the editor ----------
-    // Each panel, the channel it belongs in (and words that find that channel), grouped like a tidy server.
-    const PANEL_GALLERY = [
-      ["Info", "rules", "Rules", "Your server rules.", "#rules", /rule/],
-      ["Info", "announcement", "Announcement", "A plain announcement with a heading.", "#announcements", /announce|news/],
-      ["Info", "order", "How to order", "Explains ordering, with buttons to the shop and the FAQ.", "#how-to-order", /how-to|order/],
-      ["Shop", "products", "Products panel", "Customers browse every product, tier and price, with Buy buttons.", "#products", /product|shop|store|price/],
-      ["Shop", "restock", "Restock", "A manual restock announcement.", "#restock", /restock|stock/],
-      ["Shop", "vouch", "Vouch panel", "Customers enter their Transaction ID and rate their order.", "#vouches", /vouch|review/],
-      ["Support", "tickets", "Ticket buttons", "Purchase and Question go to the website; giveaway, warranty and concern buttons open private tickets.", "#tickets", /ticket|support|help/],
-      ["Support", "warranty", "Warranty claims", "Customers enter their Transaction ID; the bot checks the warranty and opens a ticket.", "#warranty", /warrant|replace/],
-      ["Support", "support", "Support", "One button that opens a private concern ticket.", "#support", /support|help|concern/],
-      ["Community", "giveawayclaim", "Giveaway claim", "Winners press it to open a giveaway ticket. The bot checks the winner list.", "#giveaways", /giveaway/],
-      ["Community", "boost", "Boost rewards", "Boosters claim their one-time codes.", "#boosts", /boost/]
-    ];
+    // ---------- Templates: ready-made panels with a live preview; "Use this panel" opens it in the editor ----------
     // The suggested layout: which channels to make, and which of them already exist in your server.
     const SERVER_LAYOUT = [
-      ["Info", [["#rules", /rule/, "Rules panel"], ["#announcements", /announce|news/, "Announcements"], ["#how-to-order", /how-to|order/, "How to order panel"]]],
-      ["Shop", [["#products", /product|shop|store|price/, "Products panel"], ["#restock", /restock|stock/, "Restock alerts"], ["#vouches", /vouch|review/, "Vouch panel + vouches"]]],
-      ["Support", [["#tickets", /ticket|support|help/, "Ticket buttons (everyone can see, nobody types)"], ["#order-tickets", /order-ticket|orders|checkout/, "Staff only: website orders"], ["#questions", /question|inquir/, "Staff only: questions"], ["#warranty-claims", /warrant/, "Staff only: warranty claims"]]],
-      ["Community", [["#giveaways", /giveaway/, "Giveaways + claim panel"], ["#boosts", /boost/, "Boost rewards"]]]
+      ["Start here", "Everyone can see", [["#welcome", /welcome|start/, "Welcome post"], ["#tos", /tos|terms/, "TOS with I agree"], ["#rules", /rule/, "Server rules"]]],
+      ["Info", "Members only", [["#announcements", /announce|news/, "News, sales, updates"], ["#how-to-order", /how-to|order-guide/, "How to order"], ["#payment", /pay/, "Payment methods"]]],
+      ["Shop", "Members only", [["#products", /product|shop|store|price/, "Products panel"], ["#restock", /restock|stock/, "Restock posts"], ["#vouches", /vouch/, "Vouch panel and vouches"]]],
+      ["PC Optimization", "Members only", [["#services", /service|optimi/, "Packages and prices"], ["#reviews", /review/, "Optimization reviews"]]],
+      ["seertweaks", "Members only", [["#about-seertweaks", /about/, "What the app does"], ["#seertweaks-updates", /tweak.*(update|log)|changelog/, "Update notes"], ["#seertweaks-guide", /guide/, "Redeeming and BIOS setup"]]],
+      ["Support", "Members only", [["#tickets", /^(?!.*alert).*(ticket|support|help)/, "One panel with every ticket button"]]],
+      ["Community", "Members only", [["#chat", /chat|general|lounge/, "Talk"], ["#giveaways", /giveaway/, "Giveaways and claims"], ["#server-boosts", /boost/, "Boost rewards"]]],
+      ["Staff", "Staff only", [["#ticket-alerts", /alert/, "New ticket alerts"], ["#staff-chat", /staff/, "Staff talk"]]]
     ];
-    const chFind = re => (DC.channels || []).find(c => re.test(String(c.name || "").toLowerCase()));
+    const chFind = re => re ? (DC.channels || []).find(c => c.type !== 4 && re.test(String(c.name || "").toLowerCase())) : null;
+    let pnGroup = "All";
+    function pnPick(g) { pnGroup = g; renderPanelGallery(); }
+    // News posts are new every time. Panels (tickets, rules, vouches…) are posted once, so a posted one is edited in place.
+    const PN_NEWS = new Set(["announcement", "sale", "promo", "update", "maintenance", "reopened", "newproduct", "restock", "twupdate", "twmaint", "event", "blank"]);
+    const PN_OLD = { boost: "Boost reward", support: "Support" };
+    const postedAs = k => PN_NEWS.has(k) ? [] : DC.messages.filter(m => m.messageId && (PRESETS[k].kind === "products" ? m.kind === "products" : m.name === PRESETS[k].name || (PN_OLD[k] && m.name === PN_OLD[k])));
     function renderPanelGallery() {
       const el = document.getElementById("pn-grid"); if (!el) return;
-      const lay = document.getElementById("pn-layout");
-      if (lay) lay.innerHTML = SERVER_LAYOUT.map(([g, chs]) => `<div><h5>${esc(g)}</h5>${chs.map(([n, re, what]) => { const c = chFind(re); return `<p><b class="${c ? "ok" : "no"}">${c ? "✓ #" + esc(c.name) : esc(n)}</b><span>${esc(what)}</span></p>`; }).join("")}</div>`).join("");
-      let group = "";
-      el.innerHTML = PANEL_GALLERY.map(([g, k, name, desc, target, re]) => {
-        const p = PRESETS[k]; if (!p) return "";
-        const head = g !== group ? `<h4 class="pn-group">${esc(g)}</h4>` : ""; group = g;
-        const inner = p.kind === "products" ? `<h2>Products</h2><div>Pick a category, then a product to see its tiers and prices.</div><div class="dpv-sel"><span>All categories</span><span>&#8964;</span></div><hr><h3>FiveM</h3><div>• <b>FiveM Ready Account</b></div><div>• <b>Susano Classic Lifetime</b></div><div class="dpv-btns"><span class="dpv-btn off">Previous</span><span class="dpv-btn">Next</span></div>` : cardInnerHTML(p.data);
-        const posted = DC.messages.filter(m => m.name === p.name && m.messageId);
-        const fit = chFind(re);
-        const where = posted.length ? `Posted in <b>${posted.map(m => "#" + esc(chName(m.channelId))).join(", ")}</b>` : `Goes in <b>${fit ? "#" + esc(fit.name) : esc(target)}</b>${fit ? "" : ` <span class="miss">(make this channel first)</span>`}`;
-        return head + `<div class="pn-card"><div class="pn-prev dpv">${dpvWrap(inner, p.data && p.data.color)}</div>
-          <div class="pn-meta"><b>${esc(name)}</b>${posted.length ? `<span class="tagx live">POSTED</span>` : ""}<p>${esc(desc)}</p><div class="pn-where">${where}</div>
-          <button type="button" class="btn btn-sm btn-primary" onclick="panelUse('${k}')">${posted.length ? "Edit or re-post" : "Use this panel"}</button></div></div>`;
-      }).join("");
+      let have = 0, all = 0;
+      document.getElementById("pn-layout").innerHTML = SERVER_LAYOUT.map(([g, who, chs]) => `<div><h5>${esc(g)}<small>${esc(who)}</small></h5>${chs.map(([n, re, what]) => { const c = chFind(re); all++; if (c) have++; return `<p><b class="${c ? "ok" : "no"}">${c ? "✓ #" + esc(c.name) : esc(n)}</b><span>${esc(what)}</span></p>`; }).join("")}</div>`).join("");
+      document.getElementById("pn-lay-n").textContent = `You have ${have} of ${all} channels`;
+      const keys = Object.keys(PRESETS), n = g => keys.filter(k => PRESETS[k].g === g).length;
+      document.getElementById("pn-tabs").innerHTML = ["All", ...PRESET_GROUPS].map(g => `<button type="button" class="${g === pnGroup ? "on" : ""}" onclick="pnPick('${esc(g)}')">${esc(g)}${g === "Blank" ? "" : `<i>${g === "All" ? keys.length : n(g)}</i>`}</button>`).join("");
+      el.innerHTML = PRESET_GROUPS.filter(g => pnGroup === "All" || g === pnGroup).map(g => (pnGroup === "All" ? `<h4 class="pn-group">${esc(g)}</h4>` : "") + keys.filter(k => PRESETS[k].g === g).map(k => {
+        const p = PRESETS[k], m = presetPost(k), d = m.data;
+        const inner = p.kind === "products" ? `<h1>Products</h1><div>Pick a category, then a product to see its tiers and prices.</div><div class="dpv-sel"><span>All categories</span><span>&#8964;</span></div><hr><div class="dpv-sel ph"><span>Choose a product</span><span>&#8964;</span></div>`
+          : k === "blank" ? `<div class="ph">Write your own title, text and buttons.</div>`
+          : cardInnerHTML({ ...d, body: d.body || "Its details, features and prices go here.", inside: false });
+        const posted = postedAs(k), fit = chPublic(p.re);
+        const where = posted.length ? `Posted in <b>${posted.map(x => "#" + esc(chName(x.channelId))).join(", ")}</b>` : p.ch ? `For <b>${fit ? "#" + esc(fit.name) : esc(p.ch)}</b>${fit ? "" : ` <span class="miss">not in your server yet</span>`}` : "Any channel";
+        return `<div class="pn-card" onclick="panelUse('${k}')"><div class="pn-prev dpv" aria-hidden="true"><div class="pn-zoom"><div class="dpv-box${d.color ? "" : " clear"}" style="margin:0;${d.color ? `border-left-color:${esc(d.color)}` : ""}">${inner}</div>${p.kind === "products" || k === "blank" ? "" : pvButtons(d.buttons)}</div></div>
+          <div class="pn-meta"><div class="pn-t"><b>${esc(p.label)}</b>${posted.length ? `<span class="tagx live">POSTED</span>` : ""}</div><p>${esc(p.desc)}</p>
+          <div class="pn-foot"><span class="pn-where">${where}</span>${posted.length && p.kind !== "products" ? `<button type="button" class="btn btn-sm" title="Put this template's text and buttons into your posted message" onclick="event.stopPropagation();panelUse('${k}', true)">Use new text</button>` : ""}<button type="button" class="btn btn-sm" aria-label="${posted.length ? "Edit" : "Use"} ${esc(p.label)}">${posted.length ? "Edit" : "Use"}</button></div></div></div>`;
+      }).join("")).join("");
     }
-    async function panelUse(k) {
+    async function panelUse(k, renew) {
       const p = PRESETS[k]; if (!p) return;
       if (p.kind === "products") return dcGo("products");
-      await dcGo("posts");
+      await dcGo("posts", true);
       // Already posted: open that post so Save edits it. Otherwise start a new one in the right channel.
-      const posted = DC.messages.find(m => m.name === p.name && m.messageId);
-      if (posted) { fillForm(posted); document.getElementById("dc-form-wrap").scrollIntoView({ behavior: "smooth", block: "start" }); toast("This panel is already posted. Change it and press Save & post to update it."); return; }
-      const g = PANEL_GALLERY.find(x => x[1] === k), fit = g && chFind(g[5]);
-      fillForm(Object.assign(JSON.parse(JSON.stringify(p)), fit ? { channelId: fit.id } : {}));
+      const posted = postedAs(k)[0];
+      if (posted) {
+        if (renew) { const m = presetPost(k); fillForm({ ...posted, data: m.data }); toast("New text added. Check it, then press Save & update in Discord."); }
+        else fillForm(posted);
+      } else await usePreset(k);
       document.getElementById("dc-form-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
-      toast(fit ? `Set to #${fit.name}. Edit it on the left, then Save & post.` : `Make a ${g ? g[4] : "channel"} channel in Discord, pick it, then Save & post.`);
     }
     function renderPreview() {
       if (!cur) return;
@@ -5003,10 +5102,9 @@
     // ---------- Audit log ----------
     function vouchBadge(v) {
       if (!v) return "";
-      if (v === "pending") return `<div class="vstat pending" title="Customer has 12 hours to vouch">awaiting vouch</div>`;
-      if (v === "missing") return `<div class="vstat missing" title="No vouch in time: no warranty">no vouch</div>`;
+      if (v === "missing") return `<div class="vstat missing" title="No vouch yet">no vouch</div>`;
       const [kind, n] = v.split(":");
-      return `<div class="vstat ${kind}" title="${kind === "late" ? "Vouched after 12 hours" : "Vouched"}">${starStr(Number(n))}${kind === "late" ? " late" : ""}</div>`;
+      return `<div class="vstat ${kind}" title="${kind === "late" ? "Vouched after the time limit" : "Vouched"}">${starStr(Number(n))}${kind === "late" ? " late" : ""}</div>`;
     }
     let logType = "", logPage = 1;
     const logShown = new Set();
@@ -5694,7 +5792,7 @@
     function weFaqMove(i, d) { const list = weFaq(); const [x] = list.splice(i, 1); list.splice(i + d, 0, x); weFaqSave(list, true); }
     async function weFaqDel(i) { const list = weFaq(); if (!await ask(`Delete the question "${list[i].q}"?`)) return; list.splice(i, 1); weFaqSave(list, true); }
     // Ready-made questions for accounts, warranty, points, invites, the wheel and reseller packages.
-    const FAQ_SUGGEST = [["Account", "Do I need to make an account?", "No sign-up needed. Tap the round account button next to the cart and **log in with Discord**. We only see your Discord username and picture, never your email or password."], ["Account", "What's in My account?", "Your orders, every purchase with its **Transaction ID** and warranty, your tickets, reward codes, points and your invite link, all in one place."], ["Delivery", "How long does delivery take?", "Usually a few minutes after your payment is confirmed. Outside staff hours it can take longer; you're pinged in your private ticket as soon as it's delivered."], ["Ordering", "What is a Transaction ID?", "The 12-character code on your receipt, like `K7QM-4X2P-9HTA`. Use it to check your order, leave a vouch and claim warranty. You'll also find it in **My account → Purchases**."], ["Ordering", "The product I want is out of stock. What now?", "Stock updates live on the site. Turn on notifications for our **#restock** channel in Discord and you'll be pinged the moment it's back."], ["Ordering", "Staff haven't replied to my ticket yet.", "Tickets are answered in order, so please don't open another one. You'll be pinged in your ticket as soon as someone replies."], ["Payment", "Can I get a refund?", "Digital products can't be returned once they're delivered. If something doesn't work, your **warranty** covers a replacement. Report it from **My account → Purchases**."], ["Payment", "Is my information safe?", "We only see your Discord username and picture. Payment details are shared privately in your ticket. Staff will **never** ask for your Discord password."], ["Warranty", "How do I claim warranty?", "Go to **My account → Purchases → Report a problem**, or press **Warranty claim** in our Discord. Enter your Transaction ID; the bot checks your warranty and opens a private ticket. Vouch within 12 hours of delivery to keep your warranty."], ["Vouches & rewards", "How do points work?", "You earn points for every ₱100 you spend and for every vouch. Swap them for a discount code in **My account → Points**."], ["Vouches & rewards", "How does Invite friends work?", "Share your link from **My account → Invite friends**. When your friend's first order is delivered, you both get a discount code."], ["Vouches & rewards", "What is the discount wheel?", "During some promos you can spin the wheel once for a one-time discount code that only works on your account."], ["Resellers", "How do reseller packages work?", "Go to **Reseller packages**, pick products (at least 5 of each) and enter the price per piece you're asking for. A private ticket opens where you agree the deal with our staff, then pay and get your stock there."]];
+    const FAQ_SUGGEST = [["Account", "Do I need to make an account?", "No sign-up needed. Tap the round account button next to the cart and **log in with Discord**. We only see your Discord username and picture, never your email or password."], ["Account", "What's in My account?", "Your orders, every purchase with its **Transaction ID** and warranty, your tickets, reward codes, points and your invite link, all in one place."], ["Delivery", "How long does delivery take?", "Usually a few minutes after your payment is confirmed. Outside staff hours it can take longer; you're pinged in your private ticket as soon as it's delivered."], ["Ordering", "What is a Transaction ID?", "The 12-character code on your receipt, like `K7QM-4X2P-9HTA`. Use it to check your order, leave a vouch and claim warranty. You'll also find it in **My account → Purchases**."], ["Ordering", "The product I want is out of stock. What now?", "Stock updates live on the site. Turn on notifications for our **#restock** channel in Discord and you'll be pinged the moment it's back."], ["Ordering", "Staff haven't replied to my ticket yet.", "Tickets are answered in order, so please don't open another one. You'll be pinged in your ticket as soon as someone replies."], ["Payment", "Can I get a refund?", "Digital products can't be returned once they're delivered. If something doesn't work, your **warranty** covers a replacement. Report it from **My account → Purchases**."], ["Payment", "Is my information safe?", "We only see your Discord username and picture. Payment details are shared privately in your ticket. Staff will **never** ask for your Discord password."], ["Warranty", "How do I claim warranty?", "Go to **My account → Purchases → Report a problem**, or press **Warranty claim** in our Discord. Enter your Transaction ID; the bot checks your warranty and opens a private ticket. Your warranty starts from delivery."], ["Vouches & rewards", "How do points work?", "You earn points for every ₱100 you spend and for every vouch. Swap them for a discount code in **My account → Points**."], ["Vouches & rewards", "How does Invite friends work?", "Share your link from **My account → Invite friends**. When your friend's first order is delivered, you both get a discount code."], ["Vouches & rewards", "What is the discount wheel?", "During some promos you can spin the wheel once for a one-time discount code that only works on your account."], ["Resellers", "How do reseller packages work?", "Go to **Reseller packages**, pick products (at least 5 of each) and enter the price per piece you're asking for. A private ticket opens where you agree the deal with our staff, then pay and get your stock there."]];
     function weFaqSuggest() {
       const list = weFaq(), have = new Set(list.map(f => f.q.trim().toLowerCase()));
       const add = FAQ_SUGGEST.filter(x => !have.has(x[1].toLowerCase())).map(([cat, q, a]) => ({ cat, q, a }));
@@ -5790,7 +5888,7 @@
           b.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>${on ? "Hide preview" : "Show preview"}`;
           b.setAttribute("aria-expanded", on);
         };
-        set(!!open[el.dataset.pv]);
+        set(el.dataset.pv in open ? !!open[el.dataset.pv] : el.dataset.pv === "posts");
         b.onclick = () => {
           const on = el.classList.contains("pv-off"); set(on);
           try { const o = JSON.parse(sessionStorage.getItem("seer_pv_open") || "{}"); o[el.dataset.pv] = on; sessionStorage.setItem("seer_pv_open", JSON.stringify(o)); } catch {}
@@ -6281,6 +6379,7 @@
     // ---------- Bot replies: the wording of every message the bot sends on its own ----------
     const BT = { list: null, texts: {}, grp: "All" };
     async function btLoad() {
+      if (!(DC.channels || []).length) try { const ch = await api("/api/discord/channels"); DC.channels = ch.channels; DC.roles = ch.roles || []; DC.guildId = ch.guildId; } catch (e) {}
       try { const r = await api("/api/bot-texts"); BT.list = r.list; BT.texts = r.texts || {}; } catch (x) { return; }
       btRender();
     }
@@ -6294,13 +6393,14 @@
       document.getElementById("bt-list").innerHTML = rows.map(x => {
         const own = BT.texts[x.key], head = x.group !== last && BT.grp === "All" ? `<h4 class="st-sub">${esc(x.group)}</h4>` : ""; last = x.group;
         return head + `<div class="bt-row${own ? " own" : ""}" data-k="${x.key}"><div class="bt-h"><b>${esc(x.where)}</b>${x.vars ? `<span class="bt-vars">${x.vars.split(" ").map(v => `<code>${esc(v)}</code>`).join(" ")}</span>` : ""}<button type="button" class="link-btn bt-reset"${own ? "" : " hidden"} onclick="btReset('${x.key}')">Use the default</button></div>
-          <textarea rows="${Math.min(4, Math.ceil(x.def.length / 90) + 1)}" maxlength="1500" data-fmt oninput="btEdit('${x.key}', this)">${esc(own || x.def)}</textarea></div>`;
+          <textarea rows="${Math.min(4, Math.ceil(x.def.length / 90) + 1)}" maxlength="1500" data-fmt oninput="btEdit('${x.key}', this)">${esc(own || x.def)}</textarea><div class="bt-pv" aria-label="Preview">${mdBlock(own || x.def)}</div></div>`;
       }).join("") || `<p class="sub">No messages match.</p>`;
+      initFmt();
     }
     function btEdit(k, el) {
       const d = BT.list.find(x => x.key === k).def, v = el.value;
       if (v.trim() && v.trim() !== d) BT.texts[k] = v; else delete BT.texts[k];
-      const row = el.closest(".bt-row"); row.classList.toggle("own", !!BT.texts[k]); row.querySelector(".bt-reset").hidden = !BT.texts[k];
+      const row = el.closest(".bt-row"); row.classList.toggle("own", !!BT.texts[k]); row.querySelector(".bt-reset").hidden = !BT.texts[k]; row.querySelector(".bt-pv").innerHTML = mdBlock(v || d);
     }
     function btReset(k) { delete BT.texts[k]; btRender(); }
     async function btSave() { const r = await api("/api/bot-texts", { texts: BT.texts }); BT.texts = r.texts || {}; btRender(); }
@@ -6432,8 +6532,6 @@
       const st = WA.settings;
       document.getElementById("wa-ch").innerHTML = channelOptions(WA.channelId || "", "Not set (uses another ticket channel)", "warranty");
       document.getElementById("wa-days").value = st.days;
-      document.getElementById("wa-vouch").checked = st.needVouch !== false;
-      document.getElementById("wa-vh").value = st.vouchHours || 8;
       document.getElementById("wa-note").value = st.note == null ? "" : st.note;
       document.getElementById("wa-show").checked = st.showOnSite !== false;
       document.getElementById("wa-co").checked = st.atCheckout !== false;
@@ -6442,7 +6540,7 @@
       WA.cats = JSON.parse(JSON.stringify(st.cats || {})); WA.prods = JSON.parse(JSON.stringify(st.prods || {}));
       document.getElementById("wa-days").oninput = () => document.querySelectorAll("#wa-rules [data-chip]").forEach(ch => { const [c, p] = ch.dataset.chip.split("\n"); ch.innerHTML = waChip(waEff(c, p)); });
       waRender(); waPreviewInit();
-      ["wa-days", "wa-text", "wa-vouch", "wa-co"].forEach(id => document.getElementById(id).addEventListener(id === "wa-vouch" || id === "wa-co" ? "change" : "input", () => waPreview()));
+      ["wa-days", "wa-text", "wa-co"].forEach(id => document.getElementById(id).addEventListener(id === "wa-co" ? "change" : "input", () => waPreview()));
     }
     // What applies to a category or product once the rules above it are taken into account.
     function waEff(cat, prod, tier) {
@@ -6487,7 +6585,7 @@
     function waPreview() {
       const sel = document.getElementById("wa-pv-prod"), box = document.getElementById("wa-pv"); if (!sel || !box || !sel.value) return;
       const [cat, prod] = sel.value.split("\n"), p = WA.products.find(x => x.category === cat && x.product === prod) || { tiers: [] };
-      const vouch = document.getElementById("wa-vouch").checked, on = document.getElementById("wa-co").checked;
+      const on = document.getElementById("wa-co").checked;
       const tiers = (p.tiers && p.tiers.length ? p.tiers : [""]);
       const note = document.getElementById("wa-note").value.trim();
       box.innerHTML = `<div class="wa-pop"><div class="wa-pop-h"><b>Warranty</b><span>✕</span></div>${note ? `<div class="wa-pop-note">${mdInline(note)}</div>` : ""}${tiers.map(t => {
@@ -6555,12 +6653,37 @@
     async function waSave() {
       const btn = document.getElementById("wa-save"); setBusy(btn, true);
       try {
-        await api("/api/warranty", { channelId: document.getElementById("wa-ch").value, days: document.getElementById("wa-days").value, needVouch: document.getElementById("wa-vouch").checked, vouchHours: Number(document.getElementById("wa-vh").value) || 8, note: document.getElementById("wa-note").value.trim(), showOnSite: document.getElementById("wa-show").checked, atCheckout: document.getElementById("wa-co").checked, text: document.getElementById("wa-text").value, welcome: document.getElementById("wa-wel").value, cats: WA.cats, prods: WA.prods });
+        await api("/api/warranty", { channelId: document.getElementById("wa-ch").value, days: document.getElementById("wa-days").value, note: document.getElementById("wa-note").value.trim(), showOnSite: document.getElementById("wa-show").checked, atCheckout: document.getElementById("wa-co").checked, text: document.getElementById("wa-text").value, welcome: document.getElementById("wa-wel").value, cats: WA.cats, prods: WA.prods });
         toast("Warranty settings saved"); await waLoad();
       } catch (x) { toast(x.message); }
       setBusy(btn, false);
     }
 
+    // ---------- Sales saved without the discount (owner): check, review, fix ----------
+    let PFX = [];
+    async function pfCheck() {
+      const btn = document.getElementById("btn-pf"); setBusy(btn, true);
+      try { const d = await api("/api/sales/fix-prices"); PFX = d.list || []; pfDraw(d.total); } catch (x) { toast(x.message); }
+      setBusy(btn, false);
+    }
+    function pfDraw(total) {
+      const el = document.getElementById("pf-list"), sum = document.getElementById("pf-sum");
+      if (!PFX.length) { el.innerHTML = ""; sum.textContent = "Everything matches what customers paid. Nothing to fix."; return; }
+      sum.textContent = `${PFX.length} sale${PFX.length > 1 ? "s" : ""} to fix · sales are overstated by ${peso(total)}`;
+      el.innerHTML = `<div class="pf-tab"><div class="pf-r pf-hd"><span><input type="checkbox" checked onchange="document.querySelectorAll('.pf-c').forEach(c => c.checked = this.checked)" /></span><span>Sale</span><span>Customer</span><span>Saved</span><span>Paid</span></div>${PFX.map(x => `<label class="pf-r"><span><input type="checkbox" class="pf-c" value="${x.id}" checked /></span>
+        <span><b>${esc(x.item.split(" / ").slice(1).join(" · "))}${x.qty > 1 ? " ×" + x.qty : ""}</b><small class="sub"><span class="mono">${esc(x.ref)}</span> · order <span class="mono">${esc(x.order)}</span>${x.code ? ` · code ${esc(x.code)}` : ""} · ${esc(x.at)}</small><small class="sub">${esc(x.why)}</small></span>
+        <span>${esc(x.customer)}</span><span class="mono" style="text-decoration:line-through;opacity:.7">${peso(x.saved)}</span><span class="mono"><b>${peso(x.paid)}</b></span></label>`).join("")}</div>
+        <div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-primary btn-sm" id="btn-pf-fix" onclick="pfFix()">Fix ticked sales</button></div>`;
+    }
+    async function pfFix() {
+      const ids = [...document.querySelectorAll(".pf-c:checked")].map(c => Number(c.value));
+      if (!ids.length) return toast("Tick at least one sale.");
+      const diff = PFX.filter(x => ids.includes(x.id)).reduce((a, x) => a + x.saved - x.paid, 0);
+      if (!await ask(`Change ${ids.length} sale${ids.length > 1 ? "s" : ""} to the price the customer actually paid? Sales go down by ${peso(diff)} in total. The change is noted in the activity log.`)) return;
+      const btn = document.getElementById("btn-pf-fix"); setBusy(btn, true);
+      try { const r = await api("/api/sales/fix-prices", { ids }); toast(`Fixed ${r.fixed} sale${r.fixed === 1 ? "" : "s"}`); await refresh(); if (typeof loadFinance === "function") loadFinance(); await pfCheck(); }
+      catch (x) { toast(x.message); setBusy(btn, false); }
+    }
     // Owner: show the keys of each purchase (hidden until asked, like on the stocked keys page).
     let CUK = null;
     async function cuKeys(uid) {
@@ -6625,7 +6748,7 @@
         <div class="cu-stats">${[["Spent", peso(s.spent)], ["Purchases", s.purchases], ["Vouched", `${s.vouches} of ${s.purchases}`], ["Website orders", s.orders], ["Tickets", s.tickets], ["Codes ready", s.codesReady], ...(c.points ? [["Points", `${c.points.balance} <small style="display:inline;font-size:11px">(${c.points.earned} earned)</small>`]] : []), ...(c.referrals && c.referrals.n ? [["Friends invited", `${c.referrals.n} <small style="display:inline;font-size:11px">(${c.referrals.done} rewarded)</small>`]] : [])].map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join("")}</div>
         ${sec("Website orders", c.orders.length, c.orders.map(o => `<div class="cu-line click" onclick="cuOrder('${esc(o.ref)}')"><span><b>${esc(o.ref)}</b> · ${o.items.map(l => esc(l.product + " · " + l.tier) + (l.qty > 1 ? " ×" + l.qty : "")).join(", ")}<small>${esc(o.placed)}${o.code ? " · code " + esc(o.code) : ""}${o.note ? " · note: " + esc(o.note) : ""}</small></span><span class="cu-tags">${tag(...(STO[o.status] || [o.status]))}<b class="mono">${peso(o.total)}</b></span></div>`).join(""), "No website orders.")}
         ${isOwner() && c.deliveries.length ? `<div class="btn-row" style="margin:0 0 -4px;justify-content:flex-end"><button type="button" class="btn btn-sm" id="cu-keys-btn" onclick="cuKeys('${esc(c.id)}')">Show keys</button></div>` : ""}
-        ${sec("Purchases (delivered)", c.deliveries.length, c.deliveries.map(d => `<div class="cu-line cu-buy" data-log="${d.id || ""}"><span><b>${esc(d.item)}${d.qty > 1 ? " ×" + d.qty : ""}</b><small><span class="mono">${esc(d.ref)}</span> · ${esc(d.at)}${d.by ? " · by " + esc(d.by) : ""}</small><span class="cu-keys hidden"></span></span><span class="cu-tags">${d.vouched ? tag("Vouched" + (d.stars ? " " + "★".repeat(d.stars) : ""), "good") : d.vouchOpen ? tag("Vouch due", "warn") : tag("No vouch")}${d.price != null ? `<b class="mono">${peso(d.price)}</b>` : ""}</span></div>`).join(""), "Nothing delivered yet.")}
+        ${sec("Purchases (delivered)", c.deliveries.length, c.deliveries.map(d => `<div class="cu-line cu-buy" data-log="${d.id || ""}"><span><b>${esc(d.item)}${d.qty > 1 ? " ×" + d.qty : ""}</b><small><span class="mono">${esc(d.ref)}</span> · ${esc(d.at)}${d.by ? " · by " + esc(d.by) : ""}</small><span class="cu-keys hidden"></span></span><span class="cu-tags">${d.noVouch && !d.vouched ? "" : d.vouched ? tag("Vouched" + (d.stars ? " " + "★".repeat(d.stars) : ""), "good") : tag("No vouch")}${d.price != null ? `<b class="mono">${peso(d.price)}</b>` : ""}</span></div>`).join(""), "Nothing delivered yet.")}
         ${sec("Tickets", c.tickets.length, c.tickets.map(t => `<div class="cu-line ${canTab("tickets") ? "click" : ""}" ${canTab("tickets") ? `onclick="showTab('tickets').then(() => openTicket(${t.id}))"` : ""}><span><b>${esc(t.kindName)} · ${esc(t.subject || (t.orderRef ? "Order " + t.orderRef : "Ticket"))}</b><small>Opened ${esc(t.opened)}${t.closed ? " · closed " + esc(t.closed) : ""}</small></span>${t.status === "open" ? tag("Open", "warn") : tag("Closed")}</div>`).join(""), "No tickets.")}
         ${sec("Personal codes", c.codes.length, c.codes.map(k => `<div class="cu-line"><span><b class="mono">${esc(k.code)}</b><small>${esc(k.label)}${k.source ? " · from " + esc(k.source) : ""}${k.expires ? " · until " + esc(k.expires) : ""}</small></span>${tag({ ready: "Ready", used: "Used", expired: "Expired", off: "Off" }[k.status] || k.status, k.status === "ready" ? "good" : "")}</div>`).join(""), "No personal codes.")}`;
       if (isOwner()) cuWipeUi(c);
@@ -7093,20 +7216,41 @@
 
     // ---------- Text formatting bar (Discord markdown, shown the same on the website) ----------
     const FMT = [["—", "\n---\n", "", "Divider"], ["B", "**", "**", "Bold"], ["I", "*", "*", "Italic"], ["U", "__", "__", "Underline"], ["S", "~~", "~~", "Strikethrough"], ["H1", "# ", "", "Big header"], ["H2", "## ", "", "Header"], ["H3", "### ", "", "Small header"], ["•", "- ", "", "List item"], ["-#", "-# ", "", "Small grey text"], ["</>", "`", "`", "Code"], ["Link", "[", "](https://)", "Link"], ["# Channel", "\u0001ch", "", "Insert a channel link"], ["@ Role", "\u0001role", "", "Insert a role mention"]];
-    // Drop-down to pick a channel or role; inserts <#id> / <@&id>, which Discord shows as a clickable #channel or @role.
-    function fmtPick(bar, ta, kind, at) {
-      bar.querySelector(".fmt-pick")?.remove();
-      const list = kind === "ch" ? (DC.channels || []).filter(c => c.type !== 4) : ((typeof ST !== "undefined" && ST && ST.roles) || DC.roles || []);
-      if (!list.length) return toast(kind === "ch" ? "No channels found. Check the bot is in your server." : "No roles found.");
-      const sel = document.createElement("select"); sel.className = "fmt-pick";
-      sel.innerHTML = `<option value="">${kind === "ch" ? "Choose a channel…" : "Choose a role…"}</option>` + list.map(x => `<option value="${esc(x.id)}">${kind === "ch" ? "#" : "@"}${esc(x.name)}</option>`).join("");
-      bar.appendChild(sel); sel.focus();
-      sel.addEventListener("change", () => {
-        if (sel.value) { const tag = kind === "ch" ? `<#${sel.value}>` : `<@&${sel.value}>`; ta.value = ta.value.slice(0, at) + tag + ta.value.slice(at); ta.focus(); ta.selectionStart = ta.selectionEnd = at + tag.length; ta.dispatchEvent(new Event("input", { bubbles: true })); }
-        sel.remove();
+    // A small searchable list to pick a channel or role. Inserts <#id> / <@&id>, which Discord shows as a clickable #channel or @role.
+    let INS = null;
+    function insClose(back) { if (!INS) return; const x = INS; INS = null; x.box.remove(); if (back) x.ta.focus(); }
+    async function fmtPick(btn, ta, kind) {
+      const same = INS && INS.btn === btn; insClose(); if (same) return ta.focus();
+      const from = ta.selectionStart ?? ta.value.length, to = ta.selectionEnd ?? from;
+      const get = () => kind === "ch" ? (DC.channels || []).filter(c => c.type !== 4) : (DC.roles && DC.roles.length ? DC.roles : (typeof ST !== "undefined" && ST && ST.roles) || []).filter(r => r.name !== "@everyone");
+      const box = document.createElement("div"); box.className = "ins"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", kind === "ch" ? "Insert a channel" : "Insert a role");
+      box.innerHTML = `<input type="text" placeholder="${kind === "ch" ? "Search channels" : "Search roles"}" aria-label="Search" autocomplete="off" /><div class="ins-l"></div>`;
+      document.body.appendChild(box); INS = { box, btn, ta };
+      const r = btn.getBoundingClientRect(), up = innerHeight - r.bottom < 300 && r.top > 300;
+      box.style.left = Math.max(12, Math.min(r.left, innerWidth - 292)) + scrollX + "px";
+      box.style.top = (up ? r.top - 296 : r.bottom + 6) + scrollY + "px";
+      const q = box.querySelector("input"), l = box.querySelector(".ins-l"); let at = 0;
+      const draw = () => {
+        const w = q.value.trim().toLowerCase().replace(/^[#@]/, ""), hit = get().filter(x => String(x.name).toLowerCase().includes(w)); let g = null;
+        at = Math.min(at, Math.max(0, hit.length - 1));
+        l.innerHTML = hit.map((x, i) => { const head = kind === "ch" && (x.category || "") !== g ? `<h6>${esc(x.category || "No category")}</h6>` : ""; g = x.category || ""; return head + `<button type="button" data-id="${esc(x.id)}" class="${i === at ? "on" : ""}">${kind === "ch" ? "#" : "@"} ${esc(x.name)}</button>`; }).join("") || `<p>${get().length ? "Nothing matches." : kind === "ch" ? "No channels found. Check that the bot is in your server." : "No roles found."}</p>`;
+      };
+      const put = id => {
+        const tag = kind === "ch" ? `<#${id}>` : `<@&${id}>`; ta.value = ta.value.slice(0, from) + tag + ta.value.slice(to);
+        insClose(true); ta.selectionStart = ta.selectionEnd = from + tag.length; ta.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      l.addEventListener("click", e => { const b = e.target.closest("[data-id]"); if (b) put(b.dataset.id); });
+      q.addEventListener("input", () => { at = 0; draw(); });
+      q.addEventListener("keydown", e => {
+        const b = [...l.querySelectorAll("[data-id]")];
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); at = Math.max(0, Math.min(b.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))); draw(); l.querySelector(".on")?.scrollIntoView({ block: "nearest" }); }
+        else if (e.key === "Enter") { e.preventDefault(); if (b[at]) put(b[at].dataset.id); }
+        else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); insClose(true); }
       });
-      sel.addEventListener("blur", () => setTimeout(() => sel.remove(), 150));
+      if (!get().length) { l.innerHTML = "<p>Loading…</p>"; try { const ch = await api("/api/discord/channels"); DC.channels = ch.channels; DC.roles = ch.roles || []; DC.guildId = ch.guildId; } catch (e) { toast(e.message); } if (!INS || INS.box !== box) return; }
+      draw(); q.focus({ preventScroll: true });
     }
+    document.addEventListener("mousedown", e => { if (INS && !e.target.closest(".ins") && !INS.btn.contains(e.target)) insClose(); });
     function initFmt() {
       document.querySelectorAll("textarea[data-fmt]:not([data-fmt-on])").forEach(ta => {
         ta.setAttribute("data-fmt-on", "1");
@@ -7118,7 +7262,7 @@
           const b = e.target.closest("button"); if (!b) return;
           const [, pre, post] = FMT[Number(b.dataset.i)];
           const a = ta.selectionStart, z = ta.selectionEnd, sel = ta.value.slice(a, z);
-          if (pre === "\u0001ch" || pre === "\u0001role") return fmtPick(bar, ta, pre === "\u0001ch" ? "ch" : "role", z);
+          if (pre === "\u0001ch" || pre === "\u0001role") return fmtPick(b, ta, pre === "\u0001ch" ? "ch" : "role");
           let out, caret;
           if (pre === "\n---\n") { ta.value = ta.value.slice(0, z) + pre + ta.value.slice(z); caret = z + pre.length; }
           else if (!post) { // line prefix; a header replaces any header size already on the line

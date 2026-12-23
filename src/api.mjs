@@ -390,7 +390,8 @@ var VOUCH_CHANNEL_ID = "1575026166061072445";
 var DISCORD_API = "https://discord.com/api/v10";
 var BRAND_COLOR = 7328767;
 // How long after delivery a customer has to vouch (Warranty page). Refreshed each time the warranty settings load.
-var VOUCH_HOURS = 8;
+// The warranty used to need a vouch. Any saved sentence that still says so is left out wherever warranty text is shown.
+var noVouchRule = (t) => String(t || "").split("\n").map((l) => /vouch/i.test(l) ? l.split(/(?<=[.!?])\s+/).filter((x) => !/vouch/i.test(x)).join(" ") : l).filter((l, i, a) => l.trim() || !/vouch/i.test(String(t).split("\n")[i] || "")).join("\n").trim();
 function botToken() {
   return (Netlify.env.get("DISCORD_BOT_TOKEN") || "").trim();
 }
@@ -555,7 +556,7 @@ async function discordSend(method, path, body, classic = false) {
   }
 }
 var stars = (n) => "\u2605".repeat(n) + "\u2606".repeat(5 - n);
-function vouchPanelMessage() {
+async function vouchPanelMessage() {
   return {
     embeds: [
       {
@@ -570,8 +571,8 @@ function vouchPanelMessage() {
         ].join("\n"),
         fields: [
           {
-            name: "Warranty",
-            value: `Warranty only works if you vouch within ${VOUCH_HOURS} hours after delivery. Orders without a vouch are not covered for replacement or support.`
+            name: "Why vouch?",
+            value: await tx("vouch_note")
           }
         ],
         footer: { text: "Your Transaction ID only verifies your purchase. It is never shown in the vouch." }
@@ -595,6 +596,9 @@ import { asc, eq, sql } from "./d1orm.mjs";
 
 // server/optimization.ts
 var OPTI_CATEGORY = "PC Optimization";
+// PC Optimization work is tracked in Orders only: its records (kept for vouches and support) never count as sales or show in the log.
+var optiLog = () => sql3`(${auditLogs.type} = 'DISPENSE' and ${auditLogs.item} like ${OPTI_CATEGORY + " / %"})`;
+var salesOnly = () => and4(eq8(auditLogs.type, "DISPENSE"), sql3`${auditLogs.item} not like ${OPTI_CATEGORY + " / %"}`);
 var OPTI_PACKAGES = [
   {
     "product": "Basic Optimization",
@@ -877,7 +881,7 @@ async function loadProducts() {
         category: it.category,
         product: it.product,
         summary: info?.summary || "",
-        warranty: info?.warranty || "",
+        warranty: noVouchRule(info?.warranty),
         // Saved in the Vault (even if left empty on purpose), so the website mustn't fill in its built-in text.
         own: !!info,
         features: groups.flatMap((g) => g.items),
@@ -908,6 +912,14 @@ async function loadProducts() {
     }
   }
   return { products: groupByCategory([...products.values()], (p) => p.category), hidden };
+}
+var OWN_ORDER = "PC Optimization has to be a separate order. Remove it or the other items first.";
+// PC Optimization customers write their own review, so these orders never ask for a vouch.
+var isOpti = (item) => String(item || "").startsWith(OPTI_CATEGORY + " /");
+// Days promised on the package itself ("2-day warranty"), used unless the Vault's Warranty page has its own rule for it.
+function optiDays(prod) {
+  const w = OPTI_PACKAGES.find((o) => o.product === prod)?.groups.find((g) => g.name === "Warranty");
+  return Number((/(\d+)-day/.exec((w?.items || []).join(" ")) || [])[1]) || 0;
 }
 function optimizationProducts() {
   return OPTI_PACKAGES.map((o, i) => ({
@@ -1329,13 +1341,9 @@ function buildProductView(p, orderChannelId, panel, guildId, checkoutOn, nav) {
   inner.push(divider(true));
   const channel = orderChannelId ? `<#${orderChannelId}>` : "our server";
   add(`-# ${more ? `…and ${more} more feature${more === 1 ? "" : "s"} on the website. ` : ""}${panel.orderText.replaceAll("{channel}", channel)}`);
-  if (checkoutOn) {
-    const buy = p.tiers.filter((t) => (t.webBuy ?? t.inStock) && t.price != null).slice(0, 10)
-      .map((t) => ({ type: 2, style: 5, label: cut(`Buy ${t.tier} \xB7 ${pesoShort(t.price)}`, 80), url: buyUrl(p.category, p.product, t.tier) }));
-    for (let i = 0; i < buy.length; i += 5) inner.push({ type: 1, components: buy.slice(i, i + 5) });
-  }
   const row = [];
-  if (nav) row.push({ type: 2, style: 2, label: "← Back to products", custom_id: navId("shop:n", nav.pid, nav.page, nav.cat) });
+  if (checkoutOn && p.tiers.some((t) => (t.webBuy ?? t.inStock) && t.price != null)) row.push({ type: 2, style: 3, label: "Order here", custom_id: `cart:p:${p.id}` });
+  if (nav) row.push({ type: 2, style: 2, label: "Back to products", custom_id: navId("shop:n", nav.pid, nav.page, nav.cat) });
   if (orderChannelId && guildId) row.push({ type: 2, style: 5, label: "Open a ticket", url: `https://discord.com/channels/${guildId}/${orderChannelId}` });
   if (panel.shopButton) row.push({ type: 2, style: 5, label: panel.shopLabel, url: p.id < 0 ? `${siteUrl()}/optimization` : `${siteUrl()}/shop?q=${encodeURIComponent(p.product)}` });
   if (row.length) inner.push({ type: 1, components: row });
@@ -1541,7 +1549,7 @@ async function handleShopInteraction(i) {
     if (p) {
       // Warranty shown as set in the Vault (hidden for this product or category = left out).
       const wcfg = await warrantySettings().catch(() => null);
-      if (wcfg) { const w = warrantyFor(wcfg, p.category, p.product); p = { ...p, warranty: w.hide ? "" : p.warranty, warrantyLine: w.hide ? null : warrantyLine(w, wcfg.needVouch), tierWarranty: w.hide ? {} : tierWarranties(wcfg, p) }; }
+      if (wcfg) { const w = warrantyFor(wcfg, p.category, p.product); p = { ...p, warranty: w.hide ? "" : p.warranty, warrantyLine: w.hide ? null : warrantyLine(w), tierWarranty: w.hide ? {} : tierWarranties(wcfg, p) }; }
       // In the private copy: replace what's there. From the public panel: one private message to browse in.
       return show(buildProductView(p, await getOrderChannelId(), panel, i.guild_id || null, await checkoutOpen(), { pid, page, cat }));
     }
@@ -1638,6 +1646,7 @@ async function priceCart(raw) {
     merged.set(k, { category, product, tier, qty: q, unit: t.price, line: round2(t.price * q), discount: 0 });
   }
   const lines = [...merged.values()];
+  if (lines.some((l) => l.category === OPTI_CATEGORY) && lines.some((l) => l.category !== OPTI_CATEGORY)) throw new HttpError(409, OWN_ORDER);
   checkStock(lines, products);
   volumePrice(lines, products);
   return lines;
@@ -1963,7 +1972,7 @@ async function handleAsk(req, context) {
   }
   const th = await openThreadTicket("inquiry", { id: String(member.id), username: String(member.username) }, subject, null);
   if (!th) throw new HttpError(503, "Questions aren't set up in Discord yet. Please ask in our Discord.");
-  await discordSend("POST", `/channels/${th.threadId}/messages`, ticketOpenMessage(th.ticket, th.cfg, question));
+  await discordSend("POST", `/channels/${th.threadId}/messages`, ticketOpenMessage(th.ticket, th.cfg, null, [{ name: "About", value: cut(subject, 200), inline: true }, { name: "Question", value: cut(question, 1024), inline: false }]));
   list.push(now); askHits.set(key, list);
   if (askHits.size > 5e3) askHits.clear();
   return json({ ok: true, url: `https://discord.com/channels/${guild}/${th.threadId}` });
@@ -2039,6 +2048,7 @@ Qty ${l.qty} \xD7 ${peso(l.unit)} = ${peso(l.line)}${l.discount ? ` (\u2212${pes
     { name: "Customer", value: `<@${o.customerId}> \xB7 \`${o.customerId}\``, inline: true },
     { name: "Order", value: `\`${o.ref}\``, inline: true }
   ];
+  if (o.payment) fields.push({ name: "Pays with", value: o.payment, inline: true });
   if (o.note) fields.push({ name: "Note", value: o.note.slice(0, 1e3) });
   // One line of mentions: the customer, then every staff member (or the staff role when the list isn't available).
   const staff = (o.staffIds || []).slice(0, 40), role = o.settings.staffRoleId;
@@ -2051,7 +2061,7 @@ Qty ${l.qty} \xD7 ${peso(l.unit)} = ${peso(l.line)}${l.discount ? ` (\u2212${pes
       color: BRAND_COLOR,
       description: [o.settings.welcome || "", "---", items.join("\n\n")].filter(Boolean).join("\n").slice(0, 3900),
       fields,
-      footer: { text: "Placed on the website" },
+      footer: { text: o.source === "discord" ? "Placed in Discord" : "Placed on the website" },
       timestamp: (/* @__PURE__ */ new Date()).toISOString()
     }],
     components: [{ type: 1, components: [{ type: 2, style: 5, label: "Order status", url: `${siteUrl()}/track?id=${encodeURIComponent(o.ref)}` }, ...o.ticketId ? [{ type: 2, style: 3, label: "Mark complete", custom_id: `tk:done:${o.ticketId}` }] : [], { type: 2, style: 4, label: "Close ticket", custom_id: o.ticketId ? `tk:close:${o.ticketId}` : `ticket:close:${o.ref}` }] }]
@@ -2082,7 +2092,14 @@ async function handlePlaceOrder(req, context) {
   const guildId = await shopGuildId();
   const member = await formCustomer(req, b.discord, guildId);
   await assertNotBlocked(member);
-  const q = await buildQuote(b.items, cleanCodeText(b.code), member);
+  const r = await placeOrder({ items: b.items, codeText: cleanCodeText(b.code), note, member, guildId, ipHash, settings: settings2 });
+  if (b.ref) await referralNote(String(b.ref), member, r.id).catch((e) => console.error("referral note", e));
+  return json({ ok: true, ref: r.ref, total: r.total, ticketUrl: r.ticketUrl });
+}
+// Creates an order and its private ticket. The website checkout and the Discord order panel both use this,
+// so codes, stock, Orders and Sales work the same wherever the order was placed.
+async function placeOrder({ items, codeText, note, payment, member, guildId, ipHash, settings: settings2, source, hereId }) {
+  const q = await buildQuote(items, codeText, member);
   if (q.codeError) throw new HttpError(409, q.codeError);
   if (q.code?.userId && q.code.userId !== member.id) throw new HttpError(409, `The code ${q.code.code} is a personal reward and only works for the Discord account it was given to.`);
   if (q.code) {
@@ -2095,7 +2112,7 @@ async function handlePlaceOrder(req, context) {
     ref,
     discordName: "@" + member.username,
     discordUserId: member.id,
-    note,
+    note: [payment ? `Pays with ${payment}` : "", note].filter(Boolean).join(" \xB7 "),
     items: q.lines,
     subtotal: q.subtotal.toFixed(2),
     discount: q.discount.toFixed(2),
@@ -2111,7 +2128,7 @@ async function handlePlaceOrder(req, context) {
   let channelId = null, ticketId = null;
   try {
     var staffIds = [];
-    const th = await openThreadTicket("checkout", member, `Website order ${ref}`, ref);
+    const th = await openThreadTicket("checkout", member, `${source === "discord" ? "Discord" : "Website"} order ${ref}`, ref, hereId);
     if (th) { channelId = th.threadId; ticketId = th.ticket.id; staffIds = th.cfg.staffIds || []; }
   } catch (e) {
     await undoCode();
@@ -2133,6 +2150,8 @@ async function handlePlaceOrder(req, context) {
     total: q.total,
     code: q.code?.code || null,
     note,
+    payment,
+    source,
     settings: settings2,
     ticketId
   }));
@@ -2144,8 +2163,7 @@ async function handlePlaceOrder(req, context) {
   }
   await db.update(shopOrders).set({ channelId, ticketId }).where(eq4(shopOrders.id, saved.id));
   if (ticketId) await syncOrderTicket(saved.id, null).catch(() => {});
-  if (b.ref) await referralNote(String(b.ref), member, saved.id).catch((e) => console.error("referral note", e));
-  return json({ ok: true, ref, total: q.total, ticketUrl: `https://discord.com/channels/${guildId}/${channelId}` });
+  return { id: saved.id, ref, total: q.total, channelId, ticketUrl: `https://discord.com/channels/${guildId}/${channelId}` };
 }
 async function handleTicketInteraction(i, context) {
   const id = i.data?.custom_id || "";
@@ -2345,7 +2363,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v72";
+var SITE_VERSION = "v75";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -2447,7 +2465,7 @@ async function publicShop() {
     {
       warrantyCheckout: wcfg.atCheckout !== false,
       warrantyNote: wcfg.note || "",
-      products: all.map(({ id, ...p }) => { const wf = warrantyFor(wcfg, p.category, p.product), tw = wf.hide && wcfg.atCheckout === false ? {} : tierWarranties(wcfg, p); return { ...p, warranty: wf.hide ? "" : p.warranty, warrantyLine: wf.hide ? null : warrantyLine(wf, wcfg.needVouch), warrantyHidden: wf.hide || undefined, warrantyBase: wcfg.atCheckout === false ? undefined : { line: warrantyLine(wf, wcfg.needVouch), text: warrantyText(wcfg, p), none: wf.none || !wf.days }, tierWarranty: Object.keys(tw).length ? tw : undefined, tiers: p.tiers.map(({ id: _id, showStock: _s, discordShow: _d, discordStatus: _ds, webStatus, webBuy, ...t }) => ({ ...t, inStock: webBuy ?? t.inStock, status: webStatus })) }; }),
+      products: all.map(({ id, ...p }) => { const wf = warrantyFor(wcfg, p.category, p.product), tw = wf.hide && wcfg.atCheckout === false ? {} : tierWarranties(wcfg, p); return { ...p, warranty: wf.hide ? "" : p.warranty, warrantyLine: wf.hide ? null : warrantyLine(wf), warrantyHidden: wf.hide || undefined, warrantyBase: wcfg.atCheckout === false ? undefined : { line: warrantyLine(wf), text: warrantyText(wcfg, p), none: wf.none || !wf.days }, tierWarranty: Object.keys(tw).length ? tw : undefined, tiers: p.tiers.map(({ id: _id, showStock: _s, discordShow: _d, discordStatus: _ds, webStatus, webBuy, ...t }) => ({ ...t, inStock: webBuy ?? t.inStock, status: webStatus })) }; }),
       hidden,
       checkout: await checkoutOpen(),
       discord: await getDiscordInvite(),
@@ -2534,6 +2552,7 @@ async function checkOrder(key, userId) {
     return { error: `There's no order with Transaction ID \`${shown}\`. Check the receipt in your ticket, or ask staff to look it up.` };
   const buyer = recipientId(o.recipient);
   if (buyer !== userId) return { error: "Only the customer who received this order can vouch for it." };
+  if (isOpti(o.item)) return { error: await tx("opti_review") };
   if (o.vouchId != null) return { error: `You've already vouched for order \`${orderRef(o)}\`. Thank you!` };
   return { order: o };
 }
@@ -2555,7 +2574,6 @@ async function editOriginal(appId, token, content, components = []) {
   }
 }
 async function submitVouch(i, n, fromButton) {
-  await warrantySettings().catch(() => null);
   const user = i.member?.user || i.user;
   const values = modalValues(i.data?.components);
   const key = fromButton || parseOrderRef(values.receipt || "");
@@ -2569,7 +2587,6 @@ async function submitVouch(i, n, fromButton) {
   const order = check.order;
   const name = String(user.global_name || user.username);
   const avatar = avatarUrl(user);
-  const late = Date.now() > order.createdAt.getTime() + VOUCH_HOURS * 36e5;
   let row;
   try {
     [row] = await db.insert(vouches).values({ orderLogId: order.id, discordUserId: String(user.id), customerName: name, avatarUrl: avatar, stars: n, review, item: order.item }).returning();
@@ -2600,10 +2617,10 @@ async function submitVouch(i, n, fromButton) {
     return done("Sorry, the vouch couldn't be posted right now. Please try again in a minute or tell staff in your ticket.");
   }
   await db.update(vouches).set({ messageId: String(msg.data?.id || "") || null, channelId: vouchChannel }).where(eq5(vouches.id, row.id));
-  await db.insert(auditLogs).values({ type: "CATALOG", item: order.item, admin: "Discord bot", recipient: `${name} (${user.id})`, note: `${n}-star vouch for ${orderRef(order)}${late ? " (late)" : ""}` }).catch((e) => console.error("vouch log", e));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: order.item, admin: "Discord bot", recipient: `${name} (${user.id})`, note: `${n}-star vouch for ${orderRef(order)}` }).catch((e) => console.error("vouch log", e));
   await restickChannel(vouchChannel).catch((e) => console.error("sticky after vouch", e));
   const url = `https://discord.com/channels/${i.guild_id || "@me"}/${vouchChannel}/${msg.data?.id || ""}`;
-  await giveVouchRole(i.guild_id, String(user.id), order.item).catch((e) => console.error("vouch role", e));
+  const gotRole = await giveVouchRole(i.guild_id, String(user.id), order.item).catch((e) => { console.error("vouch role", e); return false; });
   // Thank-you code: one per order (a website order with several deliveries counts once).
   let gift = "";
   try {
@@ -2617,15 +2634,11 @@ async function submitVouch(i, n, fromButton) {
   } catch (e) {
     console.error("vouch reward", e);
   }
-  let active = "-# Your warranty is now active.";
-  try {
-    const [cat, prod, tier] = String(order.item || "").split(" / ");
-    const w = warrantyFor(await warrantySettings(), cat, prod, tier);
-    if (!w.none && w.days) active = `-# Your **${w.days}-day warranty** is now active, until <t:${Math.floor((new Date(order.createdAt).getTime() + w.days * 864e5) / 1e3)}:D>.`;
-  } catch {}
+  const { customer } = await vouchRoles().catch(() => ({}));
+  const role = customer && gotRole ? `-# You now have the <@&${customer}> role, so you can join our exclusive giveaways.` : "";
   return done(
     `**Thanks for your ${n}-star vouch!** It's posted in <#${vouchChannel}>.
-` + (late ? `-# It came after the ${VOUCH_HOURS}-hour window, so staff will review your warranty case by case.` : active) + gift,
+` + role + gift,
     msg.data?.id ? [{ type: 1, components: [{ type: 2, style: 5, label: "View your vouch", url }] }] : []
   );
 }
@@ -2754,6 +2767,8 @@ async function routeInteraction(i, context) {
   if (i.type === 2) return await handleCommand(i, context);
   const user = i.member?.user || i.user;
   const id = i.data?.custom_id || "";
+  const cart = await handleCartInteraction(i, context);
+  if (cart) return cart;
   const support = await handleSupportInteraction(i, context);
   if (support) return support;
   const gw = await handleGiveawayInteraction(i, context);
@@ -3105,7 +3120,7 @@ async function postToDiscord(opts) {
 ${keysText}
 \`\`\``,
         fields: receiptFields({ product: opts.product, tier: opts.tier, qty: opts.qty, subtotal: opts.subtotal ?? opts.total, discount: opts.discount || 0, code: opts.code, total: opts.total, ref: opts.orderId, order: opts.order }),
-        footer: { text: "Keep your Transaction ID: you need it for your vouch and warranty" },
+        footer: { text: "Keep your Transaction ID: you need it to vouch and for your warranty" },
         timestamp: (/* @__PURE__ */ new Date()).toISOString()
       }
     ],
@@ -3237,7 +3252,7 @@ async function handleState(staff) {
         total: 0,
         summary: info?.summary || "",
         features: info?.features || "",
-        warranty: info?.warranty || "",
+        warranty: noVouchRule(info?.warranty),
         hidden: !!info?.hidden,
         tierList: []
       });
@@ -3273,8 +3288,8 @@ async function handleState(staff) {
   }
   const can = (p) => staff.role === "owner" || perms.includes(p);
   const [logs, [sales], recentVouches, vouchChannelId, discordInvite] = await Promise.all([
-    can("logs") ? db.select({ log: auditLogs, stars: vouches.stars, vouchedAt: vouches.createdAt }).from(auditLogs).leftJoin(vouches, eq8(vouches.orderLogId, auditLogs.id)).orderBy(desc3(auditLogs.id)).limit(LOG_LIMIT) : [],
-    can("logs") ? db.select({ total: sql3`coalesce(sum(${auditLogs.price}), 0)` }).from(auditLogs).where(eq8(auditLogs.type, "DISPENSE")) : [{ total: 0 }],
+    can("logs") ? db.select({ log: auditLogs, stars: vouches.stars, vouchedAt: vouches.createdAt }).from(auditLogs).leftJoin(vouches, eq8(vouches.orderLogId, auditLogs.id)).where(sql3`not ${optiLog()}`).orderBy(desc3(auditLogs.id)).limit(LOG_LIMIT) : [],
+    can("logs") ? db.select({ total: sql3`coalesce(sum(${auditLogs.price}), 0)` }).from(auditLogs).where(salesOnly()) : [{ total: 0 }],
     can("vouches") ? db.select({ v: vouches, code: auditLogs.code, recipient: auditLogs.recipient }).from(vouches).leftJoin(auditLogs, eq8(auditLogs.id, vouches.orderLogId)).orderBy(desc3(vouches.id)).limit(200) : [],
     getVouchChannelId(),
     getDiscordInvite()
@@ -3298,9 +3313,7 @@ async function handleState(staff) {
     logs: (can("logs") ? logs : []).map(({ log: l, stars: stars2, vouchedAt }) => {
       let vouch = null;
       if (l.type === "DISPENSE") {
-        const deadline = l.createdAt.getTime() + VOUCH_HOURS * 36e5;
-        if (stars2 != null) vouch = vouchedAt && vouchedAt.getTime() > deadline ? `late:${stars2}` : `ok:${stars2}`;
-        else vouch = now > deadline ? "missing" : "pending";
+        vouch = stars2 != null ? `ok:${stars2}` : "missing";
       }
       return {
         id: l.id,
@@ -3571,6 +3584,43 @@ async function handleKeysList(req) {
   });
 }
 // ---------- Owner: every unused key in stock, across all products ----------
+// ---------- Past sales saved at the full price although the website order had a discount (owner) ----------
+// A delivery belongs to a website order by its link (webOrderId) or by the "Website order REF" note the Vault writes.
+async function priceFixList() {
+  const logs = await db.select({ id: auditLogs.id, code: auditLogs.code, item: auditLogs.item, qty: auditLogs.qty, price: auditLogs.price, recipient: auditLogs.recipient, note: auditLogs.note, webOrderId: auditLogs.webOrderId, createdAt: auditLogs.createdAt })
+    .from(auditLogs).where(and4(eq8(auditLogs.type, "DISPENSE"), sql3`(${auditLogs.webOrderId} is not null or ${auditLogs.note} like '%Website order %')`)).orderBy(desc3(auditLogs.id)).limit(2e3);
+  if (!logs.length) return [];
+  const refs = [...new Set(logs.map((l) => (/Website order ([A-Z0-9-]{6,})/.exec(l.note || "") || [])[1]).filter(Boolean))];
+  const ids = [...new Set(logs.map((l) => l.webOrderId).filter(Boolean))];
+  const orders = [];
+  for (const part of chunks(ids, 90)) orders.push(...await db.select().from(shopOrders).where(inArray(shopOrders.id, part)));
+  for (const part of chunks(refs, 90)) orders.push(...await db.select().from(shopOrders).where(inArray(shopOrders.ref, part)));
+  const byId = new Map(orders.map((o) => [o.id, o])), byRef = new Map(orders.map((o) => [o.ref, o]));
+  const out = [];
+  for (const l of logs) {
+    const o = (l.webOrderId && byId.get(l.webOrderId)) || byRef.get((/Website order ([A-Z0-9-]{6,})/.exec(l.note || "") || [])[1]);
+    if (!o || !Array.isArray(o.items)) continue;
+    const [cat, prod, tier] = String(l.item || "").split(" / ");
+    const line = o.items.find((x) => x.category === cat && x.product === prod && x.tier === tier);
+    if (!line || !(Number(line.qty) > 0)) continue;
+    const paidUnit = Math.round((Number(line.line) - Number(line.discount || 0)) / Number(line.qty) * 100) / 100;
+    const paid = Math.round(paidUnit * Number(l.qty) * 100) / 100, saved = Number(l.price);
+    if (!Number.isFinite(saved) || Math.abs(saved - paid) < 0.01) continue;
+    out.push({ id: l.id, ref: l.code || orderRef(l), order: o.ref, item: l.item, qty: l.qty, customer: String(l.recipient || "").replace(/\s*\(\d{17,20}\)$/, ""), at: manilaTime(l.createdAt),
+      saved, paid, paidUnit, code: o.discountCode || "", why: Number(line.discount) > 0 && Math.abs(saved - Number(line.line) * Number(l.qty) / Number(line.qty)) < 0.01 ? "Discount not taken off" : "Saved price differs from the order" });
+  }
+  return out;
+}
+async function handlePriceFix(req, me) {
+  if (req.method === "GET") { const list = await priceFixList(); return json({ list, total: Math.round(list.reduce((a, x) => a + x.saved - x.paid, 0) * 100) / 100 }); }
+  const b = await req.json().catch(() => ({}));
+  const want = new Set((Array.isArray(b.ids) ? b.ids : []).map(Number));
+  const list = (await priceFixList()).filter((x) => want.has(x.id));
+  for (const x of list) await db.update(auditLogs).set({ price: x.paid.toFixed(2), unit: x.paidUnit.toFixed(2) }).where(eq8(auditLogs.id, x.id));
+  if (list.length) await db.insert(auditLogs).values({ type: "CATALOG", item: "Sales history", admin: me,
+    note: `Corrected ${list.length} sale(s) to the price paid after discount codes (${list.map((x) => `${x.ref} ${x.saved.toFixed(2)}\u2192${x.paid.toFixed(2)}`).join(", ").slice(0, 900)})` });
+  return json({ ok: true, fixed: list.length });
+}
 // ---------- Given-out keys (owner): every released key with its delivery, newest first ----------
 async function handleKeysGiven(req, me) {
   const u = new URL(req.url), q = String(u.searchParams.get("q") || "").trim().slice(0, 100), cat = String(u.searchParams.get("cat") || "").slice(0, 100);
@@ -3720,7 +3770,7 @@ async function handleVouchChannel(req, me) {
 }
 async function handleVouchPanel(me) {
   const vouchChannel = await getVouchChannelId();
-  const r = await discordSend("POST", `/channels/${vouchChannel}/messages`, vouchPanelMessage());
+  const r = await discordSend("POST", `/channels/${vouchChannel}/messages`, await vouchPanelMessage());
   if (!r.ok) {
     const msg = r.status === 403 ? "The bot can't send messages in the vouch channel." : r.status === 404 ? "The bot can't see the vouch channel." : r.data && r.data.message || "Couldn't post to Discord.";
     throw new HttpError(502, msg);
@@ -3808,13 +3858,22 @@ async function handleDispense(req, me) {
   const ticket = await resolveTicket(channelId);
   const member = await resolveCustomer(customerInput, ticket.guildId);
   const customer = "@" + member.username;
-  const total = Math.round(unit * qty * 100) / 100;
-  const unitR = Math.round(unit * 100) / 100;
+  let total = Math.round(unit * qty * 100) / 100;
+  let unitR = Math.round(unit * 100) / 100;
   const code = await freshOrderCode();
   // Delivering in a website order's ticket marks that order's matching item delivered, even from the Dispense page.
   let web = b.webOrder && typeof b.webOrder === "object" && Number.isInteger(b.webOrder.id) && Number.isInteger(b.webOrder.line) ? b.webOrder : null;
   if (!web) web = await autoWebLine(channelId, cat, prod, tier).catch(() => null);
   const webIn = web ? web.id : null;
+  // A website order's item is saved at what the customer actually paid (after any discount code), whatever price was typed.
+  if (web) {
+    const [wo0] = await db.select({ items: shopOrders.items }).from(shopOrders).where(eq8(shopOrders.id, web.id)).limit(1).catch(() => []);
+    const wl0 = wo0 && Array.isArray(wo0.items) ? wo0.items[web.line] : null;
+    if (wl0 && wl0.category === cat && wl0.product === prod && wl0.tier === tier && Number(wl0.qty) > 0 && Number(wl0.line) >= 0) {
+      unitR = Math.round((Number(wl0.line) - Number(wl0.discount || 0)) / Number(wl0.qty) * 100) / 100;
+      total = Math.round(unitR * qty * 100) / 100;
+    }
+  }
   const result = await db.transaction(async (tx) => {
     const [log] = await tx.insert(auditLogs).values({
       type: "DISPENSE",
@@ -4165,14 +4224,11 @@ var STATUS_DOT = { pending: "\u{1F7E1}", delivered: "\u{1F7E2}", cancelled: "\u2
 async function warrantyNotice(items) {
   const cfg = await warrantySettings();
   const ws = items.map((l) => warrantyFor(cfg, l.category, l.product, l.tier)).filter((w) => !w.none && w.days);
-  if (!ws.length) return { line: "", footer: "" };
-  const days = Math.min(...ws.map((w) => w.days));
-  const line = cfg.needVouch ? await tx("warranty_vouch", { hours: cfg.vouchHours, days }) : `Your **${days}-day warranty** starts from delivery.`;
-  return { line, footer: cfg.needVouch ? await tx("warranty_footer", { hours: cfg.vouchHours }) : "" };
+  return ws.length ? await tx("warranty_line", { days: Math.min(...ws.map((w) => w.days)) }) : "";
 }
-// The last message in an order ticket: everything is delivered, with the warranty rule and the vouch button.
 async function orderCompleteMessage({ userId, items, total, subtotal, discount, code, ref, orderRef: oref }) {
   const w = await warrantyNotice(items);
+  const opti = items.some((l) => l.category === OPTI_CATEGORY), others = items.some((l) => l.category !== OPTI_CATEGORY);
   const list = items.slice(0, 15).map((l) => `- ${l.product}${l.tier ? ` \xB7 ${l.tier}` : ""}${l.qty > 1 ? ` \xD7 ${l.qty}` : ""}`).join("\n");
   const fields = [{ name: "Items", value: cut(list || "-", 1024), inline: false }];
   if (Number(discount) > 0) fields.push({ name: "Subtotal", value: peso(subtotal), inline: true }, { name: "Discount", value: `\u2212${peso(discount)}`, inline: true });
@@ -4183,10 +4239,10 @@ async function orderCompleteMessage({ userId, items, total, subtotal, discount, 
     allowed_mentions: { users: [userId] },
     embeds: [{
       title: await tx("done_title"), color: 3066993,
-      description: [await tx("st_delivered"), ...w.line ? ["---", "### Warranty", w.line] : []].join("\n"),
-      fields, ...w.footer ? { footer: { text: w.footer } } : {}
+      description: [await tx("st_delivered"), ...w ? ["---", "### Warranty", w] : [], "---", ...others ? [await tx("vouch_note")] : [], ...opti ? [await tx("opti_review")] : []].join("\n"),
+      fields
     }],
-    components: [{ type: 1, components: [{ type: 2, style: 1, label: "Leave a vouch", custom_id: `vouch:open:${code}` }] }]
+    components: others ? [{ type: 1, components: [{ type: 2, style: 1, label: "Leave a vouch", custom_id: `vouch:open:${code}` }] }] : []
   };
 }
 async function syncOrderTicket(orderId, before, code) {
@@ -4199,15 +4255,23 @@ async function syncOrderTicket(orderId, before, code) {
   if (before ? before !== st : st !== "pending") await discordSend("PATCH", `/channels/${t.threadId}`, { name: threadName(t.kind, t.userName, st) }).catch(() => {});
   if (before && before !== st && st === "delivered") {
     const items = Array.isArray(o.items) ? o.items : [];
-    await discordSend("POST", `/channels/${t.threadId}/messages`, await orderCompleteMessage({ userId: o.discordUserId || t.userId, items, total: Number(o.total), subtotal: Number(o.subtotal ?? o.total), discount: Number(o.discount || 0), code: code || o.ref, ref: code || o.ref, orderRef: o.ref }));
+    // In a mixed order the vouch button must open a product's delivery, not the PC Optimization one.
+    let vcode = code || o.ref;
+    if (items.some((l) => l.category === OPTI_CATEGORY)) {
+      const [d] = await db.select({ code: auditLogs.code }).from(auditLogs).where(and4(eq8(auditLogs.webOrderId, o.id), salesOnly())).orderBy(desc3(auditLogs.id)).limit(1);
+      if (d?.code) vcode = d.code;
+    }
+    await discordSend("POST", `/channels/${t.threadId}/messages`, await orderCompleteMessage({ userId: o.discordUserId || t.userId, items, total: Number(o.total), subtotal: Number(o.subtotal ?? o.total), discount: Number(o.discount || 0), code: vcode, ref: code || o.ref, orderRef: o.ref }));
     return;
   }
   if (before && before !== st && st !== "pending") await discordSend("POST", `/channels/${t.threadId}/messages`, { embeds: [{ title: orderStatusLabel(o), description: await tx(st === "delivered" ? "st_delivered" : st === "refunded" ? "st_refunded" : "st_cancelled"), color: st === "delivered" ? 3066993 : st === "refunded" ? 3447003 : 9807270, fields: [{ name: "Order", value: `\`${o.ref}\``, inline: true }] }], allowed_mentions: { parse: [] } }).catch(() => {});
 }
 // One embed per ticket: Subject, Details (when given) and Customer.
-function ticketEmbed(t, details, title) {
+function ticketEmbed(t, details, title, form) {
   const fields = [];
-  if (t.subject) fields.push({ name: t.kind === "giveaway" ? "Giveaway" : t.kind === "warranty" ? "Problem" : "Subject", value: cut(t.subject, 1024), inline: false });
+  // A filled-in form shows each answer under its own label; other tickets show their subject.
+  if (form) fields.push(...form);
+  else if (t.subject) fields.push({ name: t.kind === "giveaway" ? "Giveaway" : t.kind === "warranty" ? "Problem" : "Subject", value: cut(t.subject, 1024), inline: false });
   if (details) fields.push({ name: "Details", value: cut(details, 1024), inline: false });
   fields.push({ name: "Customer", value: `<@${t.userId}>`, inline: false });
   return {
@@ -4218,12 +4282,14 @@ function ticketEmbed(t, details, title) {
     timestamp: (/* @__PURE__ */ new Date()).toISOString()
   };
 }
-function ticketOpenMessage(t, cfg, details) {
+function ticketOpenMessage(t, cfg, details, form) {
   const role = cfg.staffRoleId, staff = (cfg.staffIds || []).slice(0, 40);
   // One line of mentions: the customer, then every staff member (or the staff role when the list isn't available).
   const pings = [`<@${t.userId}>`, ...staff.length ? staff.map((id) => `<@${id}>`) : role ? [`<@&${role}>`] : []].join(" ");
-  const e = ticketEmbed(t, details);
-  const welcome = cfg.welcome[t.kind] || "";
+  const e = ticketEmbed(t, details, form ? t.kind === "concern" ? "New concern" : "New question" : void 0, form);
+  let welcome = cfg.welcome[t.kind] || "";
+  // They already explained it in the form, so the standard first line doesn't ask again.
+  if (form && welcome === TICKET_WELCOME[t.kind]) welcome = t.kind === "concern" ? "Sorry you're having trouble. Staff will help you here. You can add screenshots below." : "Thanks for asking! A staff member will reply here.";
   return {
     content: pings,
     allowed_mentions: { users: [t.userId, ...staff], roles: !staff.length && role ? [role] : [] },
@@ -4349,6 +4415,13 @@ async function issueReward(kind, userId, sourceKey) {
   return { code: row };
 }
 async function dmUser(userId, payload) {
+  let raw = JSON.stringify(payload);
+  if (raw.includes("<@&")) {
+    const r = await shopGuildId().then((g) => discordGet(`/guilds/${g}/roles`)).catch(() => null);
+    const names = new Map((Array.isArray(r?.data) ? r.data : []).map((x) => [String(x.id), x.name]));
+    raw = raw.replace(/<@&(\d+)>/g, (m, id) => `**${JSON.stringify(names.get(id) || "member").slice(1, -1)}**`);
+    payload = JSON.parse(raw);
+  }
   const ch = await discordSend("POST", "/users/@me/channels", { recipient_id: userId });
   if (!ch.ok || !ch.data?.id) return false;
   const r = await discordSend("POST", `/channels/${ch.data.id}/messages`, { allowed_mentions: { parse: [] }, ...payload });
@@ -4528,16 +4601,15 @@ var BOT_TEXTS = [
   ["Tickets", "dm_ticket_text", "DM when a ticket opens: text", "Staff will reply in your ticket. Tap **Go to my ticket** to open it.", ""],
   ["Orders", "done_title", "Last message in the ticket when the whole order is delivered: title", "Order completed", ""],
   ["Orders", "st_delivered", "Last message in the ticket when the whole order is delivered: text", "Everything in this order has been delivered. Thank you for buying from seershop!", ""],
-  ["Orders", "warranty_vouch", "Warranty line in the completed message and delivery DM", "Your **{days}-day warranty** only works if you vouch within **{hours} hours** after delivery. No vouch, no warranty.", "{hours} {days}"],
-  ["Orders", "warranty_footer", "Footer under the completed message, delivery DM and vouch reminder", "Warranty only works if you vouch within {hours} hours after delivery.", "{hours}"],
+  ["Orders", "warranty_line", "Warranty line in the completed message and delivery DM", "Your **{days}-day warranty** starts from delivery.", "{days}"],
+  ["Orders", "vouch_note", "Note about vouching: completed message, delivery DM and vouch panel", "Vouching gives you the {customer} role, which lets you join exclusive giveaways.", "{customer}"],
   ["Orders", "st_cancelled", "Posted in the ticket when an order is cancelled", "This order was cancelled.", ""],
   ["Orders", "dm_title", "Delivery DM: title", "Your order is complete", ""],
   ["Orders", "dm_account", "Delivery and ticket-closed DMs: where to find everything", "Your purchase history, keys, account details and codes are always on your **seershop account**.", ""],
-  ["Warranty", "vouch_nudge", "Reminder halfway through the vouch time", "Don't forget to vouch for your order. Vouch before {deadline} ({left}) to activate your warranty.", "{deadline} {left}"],
-  ["Warranty", "warranty_lapsed", "When the vouch time passes without a vouch", "No vouch was left within {hours} hours of delivery, so the warranty for this order is not active.", "{hours}"],
   ["Tickets", "dm_closed_title", "DM when a ticket is closed: title", "Your ticket is closed", ""],
   ["Tickets", "dm_closed_text", "DM when a ticket is closed: text", "Thanks for reaching out to seershop. Need anything else? Open a new ticket in our server anytime.", ""],
-  ["Orders", "dm_thanks", "Delivery DM: last line", "Press **Leave a vouch** in your ticket to activate your warranty. Thanks for buying from seershop!", ""],
+  ["Orders", "dm_thanks", "Delivery DM: last line", "Press **Leave a vouch** in your ticket. Thanks for buying from seershop!", ""],
+  ["Orders", "opti_review", "PC Optimization orders: asks for a review instead of a vouch", "Happy with your PC? Post your review in {reviews}. Thank you for trusting seershop!", "{reviews}"],
   ["Orders", "st_refunded", "Ticket message when an order is refunded", "Your payment for this order has been refunded.", ""],
   ["Orders", "order_bad", "/order with a Transaction ID in the wrong format", "That Transaction ID doesn't look right. It's the 12-character code on your receipt, like `K7QM-4X2P-9HTA`.", ""],
   ["Orders", "order_none", "/order finds nothing for them", "No order of yours has that Transaction ID. Check the receipt in your ticket.", ""],
@@ -4559,9 +4631,22 @@ async function botTexts() {
   if (v) botTextCache = { at: Date.now(), v };
   return v || botTextCache.v;
 }
+// {customer} = the role chosen for product vouches, {reviews} = the server's reviews channel. Both work in any bot text.
+var reviewsChannel = { at: 0, id: null };
+async function reviewsTag() {
+  if (Date.now() - reviewsChannel.at > 6e5) {
+    const r = await shopGuildId().then((g) => discordGet(`/guilds/${g}/channels`)).catch(() => null);
+    if (r?.status === 200 && Array.isArray(r.data)) reviewsChannel = { at: Date.now(), id: r.data.find((c) => [0, 5, 15].includes(c.type) && /review/i.test(c.name))?.id || null };
+  }
+  return reviewsChannel.id ? `<#${reviewsChannel.id}>` : "our reviews channel";
+}
 async function tx(key, vars = {}) {
   const own = (await botTexts())[key];
-  const t = typeof own === "string" && own.trim() ? own : BOT_TEXT_DEFAULT[key] || "";
+  // A saved wording that still ties the warranty to a vouch is skipped, so the new default is used.
+  const old = typeof own === "string" && /vouch/i.test(own) && /warrant/i.test(own);
+  const t = typeof own === "string" && own.trim() && !old ? own : BOT_TEXT_DEFAULT[key] || "";
+  if (t.includes("{customer}") && vars.customer == null) { const { customer } = await vouchRoles().catch(() => ({})); vars = { ...vars, customer: customer ? `<@&${customer}>` : "**Customer**" }; }
+  if (t.includes("{reviews}") && vars.reviews == null) vars = { ...vars, reviews: await reviewsTag() };
   return t.replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? String(vars[k]) : m);
 }
 async function handleBotTextsGet() {
@@ -4757,7 +4842,7 @@ async function handleTrack(req, context) {
   const guild = await shopGuildId().catch(() => null);
   const ticketUrl = (ch) => ch && guild ? `https://discord.com/channels/${guild}/${ch}` : null;
   const deliveries = async (where) => (await db.select({ id: auditLogs.id, code: auditLogs.code, item: auditLogs.item, qty: auditLogs.qty, createdAt: auditLogs.createdAt, vouchId: vouches.id }).from(auditLogs).leftJoin(vouches, eq8(vouches.orderLogId, auditLogs.id)).where(where).orderBy(asc4(auditLogs.id)).limit(30))
-    .map((d) => ({ ref: orderRef(d), item: d.item, qty: d.qty, at: manilaTime(d.createdAt), vouched: d.vouchId != null, vouchOpen: d.vouchId == null && Date.now() < d.createdAt.getTime() + VOUCH_HOURS * 36e5 }));
+    .map((d) => ({ ref: orderRef(d), item: d.item, qty: d.qty, at: manilaTime(d.createdAt), noVouch: isOpti(d.item) || void 0, vouched: d.vouchId != null }));
   const [o] = await db.select().from(shopOrders).where(eq8(shopOrders.ref, raw)).limit(1);
   if (o) {
     const dl = await deliveries(and4(eq8(auditLogs.type, "DISPENSE"), eq8(auditLogs.webOrderId, o.id)));
@@ -4776,15 +4861,14 @@ async function handleTrack(req, context) {
 
 // ---------- Warranty: rules by category and product, and claims from the website or Discord ----------
 // A product's rule wins over its category's, which wins over the default. "none" means no warranty.
-var WARRANTY_DEFAULT = { days: 7, needVouch: true, vouchHours: 8, note: "Warranty only works if you vouch within 8 hours after delivery.", text: "We replace it if it stops working during the warranty.", cats: {}, prods: {} };
+var VOUCH_NOTE = "Vouching gives you the **Customer** role, which lets you join exclusive giveaways.";
+var WARRANTY_DEFAULT = { days: 7, note: VOUCH_NOTE, text: "We replace it if it stops working during the warranty.", cats: {}, prods: {} };
 async function warrantySettings() {
   const v = await getJsonSetting("warranty_cfg", null).catch(() => null);
   const cfg = { ...WARRANTY_DEFAULT, ...v && typeof v === "object" ? v : {}, cats: v?.cats || {}, prods: v?.prods || {} };
-  cfg.vouchHours = Math.max(1, Math.min(168, Number(cfg.vouchHours) || WARRANTY_DEFAULT.vouchHours));
-  if (typeof cfg.note !== "string") cfg.note = WARRANTY_DEFAULT.note;
-  // Older saved defaults said "Vouch within 12 hours" in every rule; the note at the top says it once now.
-  cfg.text = String(cfg.text || "").replace(/\s*Vouch within \d+ hours of delivery to keep it\.?/i, "").trim();
-  VOUCH_HOURS = cfg.vouchHours;
+  if (typeof cfg.note !== "string" || /vouch/i.test(cfg.note) && /warrant|hour/i.test(cfg.note)) cfg.note = WARRANTY_DEFAULT.note;
+  cfg.text = noVouchRule(cfg.text);
+  for (const k of ["cats", "prods"]) cfg[k] = Object.fromEntries(Object.entries(cfg[k]).map(([n, r]) => [n, r && r.text ? { ...r, text: noVouchRule(r.text) } : r]));
   return cfg;
 }
 // A tier's rule wins over its product's, which wins over its category's, which wins over the default.
@@ -4795,7 +4879,8 @@ function warrantyFor(cfg, cat, prod, tier) {
   const none = t && (t.none || has(t, "days")) ? !!t.none : p?.none ?? c?.none ?? false;
   // Hidden = left out of the product details (website and Discord). The warranty itself still applies to claims.
   const hide = typeof p?.hide === "boolean" ? p.hide : typeof c?.hide === "boolean" ? c.hide : cfg.showOnSite === false;
-  return { none: !!none, hide: !!hide, days: Number(pick("days")) || 0, text: String(pick("text") || "") };
+  const opti = cat === OPTI_CATEGORY, ruled = has(t, "days") || has(p, "days") || has(c, "days");
+  return { none: !!none, hide: !!hide, days: opti && !ruled && optiDays(prod) || Number(pick("days")) || 0, text: String(pick("text") || "") };
 }
 // What the warranty covers, most specific first: tier rule, product rule, the product's own Warranty text
 // (Inventory → Edit product), category rule, then the default from the Warranty page.
@@ -4807,7 +4892,7 @@ function warrantyText(cfg, p, tier) {
 function tierWarranties(cfg, p) {
   const base = warrantyFor(cfg, p.category, p.product), bt = warrantyText(cfg, p), key = (w, t) => `${w.none}|${w.days}|${t}`;
   const out = {};
-  for (const t of p.tiers || []) { const w = warrantyFor(cfg, p.category, p.product, t.tier), tt = warrantyText(cfg, p, t.tier); if (key(w, tt) !== key(base, bt)) out[t.tier] = { line: warrantyLine(w, cfg.needVouch), text: tt, none: w.none || !w.days }; }
+  for (const t of p.tiers || []) { const w = warrantyFor(cfg, p.category, p.product, t.tier), tt = warrantyText(cfg, p, t.tier); if (key(w, tt) !== key(base, bt)) out[t.tier] = { line: warrantyLine(w), text: tt, none: w.none || !w.days }; }
   return out;
 }
 var warrantyLine = (w) => w.none || !w.days ? null : `${w.days}-day warranty from delivery`;
@@ -4818,13 +4903,9 @@ async function warrantyStatus(log, cfg) {
   const w = warrantyFor(cfg, cat, prod, tier);
   const deliveredAt = new Date(log.createdAt).getTime();
   const ends = deliveredAt + w.days * 864e5;
-  const vouched = log.vouchId != null;
-  const vouchOpen = !vouched && Date.now() < deliveredAt + VOUCH_HOURS * 36e5;
   let state = "active", why = `Covered until ${manilaTime(new Date(ends))}.`;
   if (w.none || !w.days) { state = "none"; why = "This product has no warranty."; }
   else if (Date.now() > ends) { state = "ended"; why = `The ${w.days}-day warranty ended on ${manilaTime(new Date(ends))}.`; }
-  else if (cfg.needVouch && !vouched && !vouchOpen) { state = "void"; why = `No vouch was left within ${VOUCH_HOURS} hours of delivery, so the warranty doesn't apply.`; }
-  else if (cfg.needVouch && vouchOpen) why = `Covered until ${manilaTime(new Date(ends))}, but only if you vouch within ${VOUCH_HOURS} hours after delivery.`;
   return { state, why, days: w.days, endsAt: w.days ? manilaTime(new Date(ends)) : null, text: w.text };
 }
 async function findDeliveryFor(ref, userId) {
@@ -4840,7 +4921,7 @@ async function findDeliveryFor(ref, userId) {
 // Opens (or adds to) the customer's warranty ticket with the order details and whether it's covered.
 async function openWarrantyClaim(member, d, problem, hereId) {
   const ws = await warrantyStatus(d);
-  const label = { active: "✅ Covered", ended: "⏰ Warranty ended", void: "⚠️ Not covered (no vouch)", none: "✖ No warranty" }[ws.state];
+  const label = { active: "✅ Covered", ended: "⏰ Warranty ended", none: "✖ No warranty" }[ws.state];
   const embed = {
     title: "Warranty claim", color: ws.state === "active" ? 3066993 : 15105570,
     fields: [
@@ -4899,9 +4980,7 @@ async function handleWarrantySave(req, me) {
   const cats = {}, prods = {};
   for (const [k, r] of Object.entries(b.cats || {})) { const o = rule(r, k); if (o) cats[String(k).slice(0, 60)] = o; }
   for (const [k, r] of Object.entries(b.prods || {})) { const o = rule(r, k.split("\n").join(" / ")); if (o) prods[String(k).slice(0, 200)] = o; }
-  const vh = Number(b.vouchHours);
-  if (b.vouchHours !== undefined && !(Number.isInteger(vh) && vh >= 1 && vh <= 168)) throw new HttpError(400, "The vouch time limit is 1 to 168 hours.");
-  const cfg = { days: days(b.days, "Default") ?? 7, needVouch: b.needVouch !== false, vouchHours: b.vouchHours !== undefined ? vh : WARRANTY_DEFAULT.vouchHours, note: str(b.note ?? "", "Note", 300, false), showOnSite: b.showOnSite !== false, atCheckout: b.atCheckout !== false, text: str(b.text, "Default text", 600, false), cats, prods };
+  const cfg = { days: days(b.days, "Default") ?? 7, note: str(b.note ?? "", "Note", 300, false), showOnSite: b.showOnSite !== false, atCheckout: b.atCheckout !== false, text: str(b.text, "Default text", 600, false), cats, prods };
   await setSetting("warranty_cfg", JSON.stringify(cfg));
   if (b.channelId !== undefined) {
     const ch = String(b.channelId || "");
@@ -5200,60 +5279,17 @@ async function deliveryDm({ member, item, qty, ref, guildId, channelId, cat, pro
       description: [
         "Your order has been delivered. Here are your details.",
         ...keys && keys.length ? ["---", `### ${keys.length > 1 ? `Your ${keys.length} keys` : "Your key"}`, keys.join("\n").length <= 1500 ? `\`\`\`\n${keys.join("\n")}\n\`\`\`` : "Your keys are too long for a DM. Open your ticket to copy them."] : [],
-        ...w.line ? ["---", "### Warranty", w.line, await tx("dm_thanks")] : ["", await tx("dm_thanks")]
+        ...w ? ["---", "### Warranty", w] : [],
+        "---", ...cat === OPTI_CATEGORY ? [await tx("opti_review")] : [await tx("vouch_note"), await tx("dm_thanks")]
       ].join("\n"),
       fields: receiptFields({ product: prod, tier, qty, subtotal: subtotal ?? paid, discount: discount || 0, code, total: paid, ref, order }),
-      footer: { text: [w.footer, oauthReady() ? await tx("dm_account") : ""].filter(Boolean).join("\n") }
+      ...oauthReady() ? { footer: { text: await tx("dm_account") } } : {}
     }],
     components: [{ type: 1, components: [
       { type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${guildId}/${channelId}` },
       ...oauthReady() ? [{ type: 2, style: 5, label: "My account", url: `${siteUrl()}/account#purchases` }] : []
     ] }]
   });
-}
-// ---------- Vouch window: a reminder halfway, then a notice when the warranty lapses (cron, every 5 minutes) ----------
-async function vouchUpkeep() {
-  const cfg = await warrantySettings();
-  if (!cfg.needVouch) return 0;
-  const now = Date.now(), win = VOUCH_HOURS * 36e5;
-  const rows = await db.select({ id: auditLogs.id, code: auditLogs.code, item: auditLogs.item, recipient: auditLogs.recipient, channelId: auditLogs.channelId, createdAt: auditLogs.createdAt, nudged: auditLogs.vouchNudgedAt, lapsed: auditLogs.warrantyVoidAt, vouchId: vouches.id })
-    .from(auditLogs).leftJoin(vouches, eq8(vouches.orderLogId, auditLogs.id))
-    .where(and4(eq8(auditLogs.type, "DISPENSE"), isNull2(auditLogs.warrantyVoidAt), lt2(auditLogs.createdAt, new Date(now - win / 2)), gt2(auditLogs.createdAt, new Date(now - win - 3 * 864e5))))
-    .orderBy(asc4(auditLogs.id)).limit(15);
-  const guild = await shopGuildId().catch(() => null);
-  let n = 0;
-  for (const r of rows) {
-    const userId = (/\((\d{17,20})\)\s*$/.exec(String(r.recipient || "")) || [])[1];
-    const [cat, prod, tier] = String(r.item || "").split(" / ");
-    const w = warrantyFor(cfg, cat, prod, tier);
-    const deadline = new Date(r.createdAt).getTime() + win;
-    // Vouched, no warranty on this product, or no customer to tell: nothing to send.
-    if (r.vouchId || w.none || !w.days || !userId) { await db.update(auditLogs).set({ vouchNudgedAt: new Date(), warrantyVoidAt: new Date() }).where(eq8(auditLogs.id, r.id)); continue; }
-    const ref = r.code || orderRef(r);
-    const goTicket = guild && r.channelId ? [{ type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${guild}/${r.channelId}` }] : [];
-    if (now < deadline) {
-      if (r.nudged) continue;
-      const text = await tx("vouch_nudge", { deadline: `<t:${Math.floor(deadline / 1e3)}:t>`, left: `<t:${Math.floor(deadline / 1e3)}:R>` });
-      const wfoot = await tx("warranty_footer", { hours: VOUCH_HOURS });
-      const msg = (dm) => ({ ...dm ? {} : { content: `<@${userId}>`, allowed_mentions: { users: [userId] } },
-        embeds: [{ title: "Vouch reminder", color: 15844367, description: `${text}\n---\n**Order:** ${prod}${tier ? ` \xB7 ${tier}` : ""}\n**Transaction ID:** \`${ref}\``, footer: { text: wfoot } }],
-        components: [{ type: 1, components: dm ? goTicket : [{ type: 2, style: 1, label: "Leave a vouch", custom_id: `vouch:open:${ref}` }] }].filter((x) => x.components.length) });
-      if (r.channelId) await discordSend("POST", `/channels/${r.channelId}/messages`, msg(false)).catch(() => {});
-      await dmUser(userId, msg(true)).catch(() => {});
-      await db.update(auditLogs).set({ vouchNudgedAt: new Date() }).where(eq8(auditLogs.id, r.id));
-    } else {
-      const text = await tx("warranty_lapsed", { hours: VOUCH_HOURS });
-      const msg = (dm) => ({ ...dm ? {} : { content: `<@${userId}>`, allowed_mentions: { users: [userId] } },
-        embeds: [{ title: "Warranty not activated", color: 15548997, description: `${text}\n---\n**Order:** ${prod}${tier ? ` \xB7 ${tier}` : ""}\n**Transaction ID:** \`${ref}\``, footer: { text: "You can still leave a vouch; warranty help is then up to staff" } }],
-        ...dm && goTicket.length ? { components: [{ type: 1, components: goTicket }] } : {} });
-      if (r.channelId) await discordSend("POST", `/channels/${r.channelId}/messages`, msg(false)).catch(() => {});
-      await dmUser(userId, msg(true)).catch(() => {});
-      await db.update(auditLogs).set({ warrantyVoidAt: new Date(), vouchNudgedAt: r.nudged || new Date() }).where(eq8(auditLogs.id, r.id));
-      await db.insert(auditLogs).values({ type: "CATALOG", item: r.item, admin: "Discord bot", recipient: r.recipient, note: `Warranty not active: no vouch within ${VOUCH_HOURS} hours (${ref})` }).catch(() => {});
-    }
-    n++;
-  }
-  return n;
 }
 
 
@@ -5366,7 +5402,7 @@ async function customerHistory(userId, staff = false) {
     warranty: { state: wsAll[i].state, why: wsAll[i].why, until: wsAll[i].endsAt },
     category: String(d.item || "").split(" / ")[0], product: String(d.item || "").split(" / ")[1], tier: String(d.item || "").split(" / ").slice(2).join(" / "),
     ref: orderRef(d), item: d.item, qty: d.qty, price: d.price != null ? Number(d.price) : null, at: manilaTime(d.createdAt),
-    vouched: d.vouchId != null, stars: d.stars || null, vouchOpen: d.vouchId == null && now < d.createdAt.getTime() + VOUCH_HOURS * 36e5,
+    noVouch: isOpti(d.item) || void 0, vouched: d.vouchId != null, stars: d.stars || null,
     order: d.webOrderId ? refOf.get(d.webOrderId) || null : null,
     ...staff ? { id: d.id, by: d.admin, webOrderId: d.webOrderId } : { keys: keysOf.get(d.id) || [] }
   }));
@@ -5607,7 +5643,7 @@ async function dailyReport(force = false) {
   if (!force && (nowP.hour !== ops.reportHour || await getSetting("report_last") === nowP.day)) return false;
   const since = new Date(Date.now() - 864e5);
   const [[sales], openOrders, [tk], [vs], lowLimit] = await Promise.all([
-    db.select({ total: sql3`coalesce(sum(${auditLogs.price}), 0)`.mapWith(Number), n: sql3`count(*)`.mapWith(Number) }).from(auditLogs).where(and4(eq8(auditLogs.type, "DISPENSE"), gt2(auditLogs.createdAt, since))),
+    db.select({ total: sql3`coalesce(sum(${auditLogs.price}), 0)`.mapWith(Number), n: sql3`count(*)`.mapWith(Number) }).from(auditLogs).where(and4(salesOnly(), gt2(auditLogs.createdAt, since))),
     db.select({ ref: shopOrders.ref, total: shopOrders.total, createdAt: shopOrders.createdAt, channelId: shopOrders.channelId }).from(shopOrders).where(eq8(shopOrders.status, "open")).orderBy(asc4(shopOrders.createdAt)).limit(10),
     db.select({ n: sql3`count(*)`.mapWith(Number) }).from(tickets).where(eq8(tickets.status, "open")),
     db.select({ n: sql3`count(*)`.mapWith(Number), avg: sql3`coalesce(avg(${vouches.stars}), 0)`.mapWith(Number) }).from(vouches).where(gt2(vouches.createdAt, since)),
@@ -5870,7 +5906,7 @@ async function cmdOrder(uid, text) {
   const btns = o.code ? [{ type: 2, style: 2, label: "Copy keys", custom_id: `key:copy:${o.code}` }] : [];
   return { embeds: [{ title: `Order ${orderRef(o)}`, color: BRAND_COLOR, fields: [
     { name: "Item", value: cut(md(o.item || "-"), 1020), inline: true }, { name: "Quantity", value: String(o.qty || 1), inline: true },
-    { name: "Date", value: manilaTime(o.createdAt), inline: true }, { name: "Vouch", value: o.vouchId != null ? "Done, thank you!" : "Not yet", inline: true }
+    { name: "Date", value: manilaTime(o.createdAt), inline: true }, ...isOpti(o.item) ? [] : [{ name: "Vouch", value: o.vouchId != null ? "Done, thank you!" : "Not yet", inline: true }]
   ] }], components: btns.length ? [{ type: 1, components: btns }] : [] };
 }
 async function cmdOrders(guildId) {
@@ -5964,6 +6000,197 @@ async function handleCommand(i, context) {
   return eph({ content: "This command isn't available anymore." });
 }
 
+// ---------- Forms for the Question and Concern buttons ----------
+var SUPPORT_TOPICS = {
+  inquiry: ["A product", "Prices or promos", "Payment", "An order I placed", "PC Optimization", "Something else"],
+  concern: ["My key or account doesn't work", "I haven't received my order", "Wrong item", "Payment problem", "A staff member or another customer", "Something else"]
+};
+var askWhere = (title, text, url, here) => ({ flags: 64, allowed_mentions: { parse: [] }, embeds: [{ title, description: text, color: BRAND_COLOR }],
+  components: [{ type: 1, components: [{ type: 2, style: 5, label: "Open website", url }, here] }] });
+var pickOne = (label, id, options, placeholder) => ({ type: 18, label, component: { type: 3, custom_id: id, placeholder, required: true, options: options.map((o) => ({ label: o, value: o })) } });
+function supportForm(kind) {
+  if (kind === "concern") return { custom_id: "tk:new:concern", title: "Report a concern", components: [
+    pickOne("What is it about?", "topic", SUPPORT_TOPICS.concern, "Choose one"),
+    { type: 18, label: "Transaction ID (if it's about an order)", description: "On your receipt, like K7QM-4X2P-9HTA", component: { type: 4, custom_id: "ref", style: 1, max_length: 20, required: false } },
+    { type: 18, label: "What happened?", component: { type: 4, custom_id: "subject", style: 2, min_length: 5, max_length: 1000, required: true } }
+  ] };
+  return { custom_id: "tk:new:inquiry", title: "Ask a question", components: [
+    pickOne("What is it about?", "topic", SUPPORT_TOPICS.inquiry, "Choose one"),
+    { type: 18, label: "Your question", component: { type: 4, custom_id: "subject", style: 2, min_length: 5, max_length: 1000, required: true } }
+  ] };
+}
+async function supportFields(kind, vals, uid) {
+  const f = [{ name: "About", value: cut(vals.topic, 200), inline: true }];
+  const ref = String(vals.ref || "").trim();
+  if (ref) {
+    const d = await findDeliveryFor(ref, uid).catch(() => null);
+    f.push({ name: "Transaction ID", value: `\`${cut(ref.replace(/`/g, ""), 20)}\``, inline: true });
+    f.push({ name: "Order", value: d && !d.notYours ? `${cut(d.item, 200)}, ${manilaTime(d.createdAt)}` : "Not found for this customer", inline: false });
+  }
+  f.push({ name: kind === "concern" ? "What happened" : "Question", value: cut(vals.subject, 1024), inline: false });
+  return f;
+}
+
+// ---------- Ordering inside Discord: a private panel with a cart ----------
+// The cart is remembered per member for 2 hours (setting cart:<user id>). Every click redraws the same private message.
+var CART_MAX = 5, CART_MS = 2 * 36e5, PAY_WITH = ["GCash", "PayPal"];
+async function cartGet(uid) {
+  const c = await getJsonSetting(`cart:${uid}`, null);
+  return c && Date.now() - (c.at || 0) < CART_MS ? { items: [], code: "", cat: "", pid: 0, tier: "", ...c } : { items: [], code: "", cat: "", pid: 0, tier: "" };
+}
+var cartSave = (uid, c) => setSetting(`cart:${uid}`, JSON.stringify({ ...c, at: Date.now() }));
+var cartDrop = (uid) => db.delete(settings).where(eq8(settings.key, `cart:${uid}`));
+var canBuy = (t) => (t.webBuy ?? t.inStock) && t.price != null;
+async function cartProducts() {
+  return (await shopProducts()).map((p) => ({ ...p, tiers: p.tiers.filter(canBuy) })).filter((p) => p.tiers.length);
+}
+async function cartPanel(c, member, note = "") {
+  const all = await cartProducts();
+  const cats = [...new Set(all.map((p) => p.category))].slice(0, 25);
+  if (!cats.includes(c.cat)) { c.cat = cats.length === 1 ? cats[0] : ""; c.pid = 0; c.tier = ""; }
+  const list = all.filter((p) => p.category === c.cat).slice(0, 25);
+  const p = list.find((x) => x.id === c.pid) || null;
+  if (!p) { c.pid = 0; c.tier = ""; }
+  if (p && p.tiers.length === 1) c.tier = p.tiers[0].tier;
+  const t = p && p.tiers.find((x) => x.tier === c.tier) || null;
+  if (!t) c.tier = "";
+  const full = c.items.length >= CART_MAX;
+  const select = (id, placeholder, options, disabled) => ({ type: 1, components: [{ type: 3, custom_id: id, placeholder, disabled: disabled || !options.length, options: options.length ? options : [{ label: "Nothing here yet", value: "-" }] }] });
+  const inner = [text2(`## Place an order\nPick an item and add it to your order. You can add up to ${CART_MAX} different items. PC Optimization is a separate order.`)];
+  if (note) inner.push(text2(`**${note}**`));
+  inner.push(
+    select("cart:cat", "1. Choose a category", cats.map((x) => ({ label: cut(x, 100), value: cut(x, 100), default: x === c.cat }))),
+    select("cart:prod", c.cat ? "2. Choose a product" : "2. Choose a category first", list.map((x) => {
+      const low = Math.min(...x.tiers.map((y) => y.price));
+      return { label: cut(x.product, 100), value: String(x.id), description: x.tiers.length > 1 ? `${x.tiers.length} options from ${pesoShort(low)}` : `${x.tiers[0].tier} \xB7 ${pesoShort(low)}`, default: x.id === c.pid };
+    })),
+    select("cart:tier", p ? "3. Choose an option" : "3. Choose a product first", (p ? p.tiers : []).slice(0, 25).map((x) => ({ label: cut(x.tier, 100), value: cut(x.tier, 100), description: `${pesoShort(x.price)}${x.stock != null && x.showStock !== false ? ` \xB7 ${x.stock} left` : ""}`, default: x.tier === c.tier })))
+  );
+  if (p && p.summary) inner.push(text2(`-# ${cut(p.summary, 200)}`));
+  inner.push({ type: 1, components: [{ type: 2, style: 1, label: full ? "Your order is full" : t ? cut(`Add ${t.tier} to order`, 80) : "Add to order", custom_id: "cart:add", disabled: !t || full }] });
+  inner.push(divider());
+  let q = null, problem = "";
+  if (c.items.length) {
+    try { q = await buildQuote(c.items, cleanCodeText(c.code), member); } catch (e) { problem = e instanceof HttpError ? e.message : "Couldn't work out the total. Please try again."; }
+    if (q && q.code?.userId && q.code.userId !== member.id) { problem = `The code ${q.code.code} belongs to another account.`; c.code = ""; q = await buildQuote(c.items, null, member); }
+    else if (q && q.codeError) { problem = q.codeError; c.code = ""; }
+  }
+  if (!c.items.length) inner.push(text2("### Your order\nNothing added yet."));
+  else {
+    const lines = q ? q.lines : c.items;
+    inner.push(text2(`### Your order\n${lines.map((l) => `${l.qty} \xD7 **${md(l.product)}** \xB7 ${md(l.tier)}${l.line != null ? `, ${peso(l.line)}` : ""}`).join("\n")}`));
+    if (q) inner.push(text2([...q.discount ? [`Subtotal: ${peso(q.subtotal)}`, `Coupon \`${q.code.code}\`: \u2212${peso(q.discount)}`] : [], `**Total: ${peso(q.total)}**`].join("\n")));
+    if (problem) inner.push(text2(`**${problem}**`));
+    inner.push(select("cart:del", "Remove an item", c.items.map((l, k) => ({ label: cut(`${l.qty} \xD7 ${l.product} \xB7 ${l.tier}`, 100), value: String(k) }))));
+  }
+  inner.push({ type: 1, components: [
+    { type: 2, style: 2, label: q?.code ? "Change coupon" : "Add coupon", custom_id: "cart:code", disabled: !c.items.length },
+    { type: 2, style: 3, label: "Confirm order", custom_id: "cart:go", disabled: !q },
+    { type: 2, style: 4, label: "Cancel", custom_id: "cart:x" }
+  ] });
+  const tosCh = await getSetting("verify_channel_id");
+  inner.push(text2(`-# By confirming, you accept our Terms of Service${isId2(tosCh) ? ` in <#${tosCh}>` : ""}.`));
+  return { flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: [{ type: 17, keep: true, ...accent("#6fd3ff"), components: inner }] };
+}
+var cartNote = (title, text, buttons = []) => ({ flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: [{ type: 17, keep: true, ...accent("#6fd3ff"), components: [text2(`## ${title}\n${text}`), ...buttons.length ? [{ type: 1, components: buttons }] : []] }] });
+async function handleCartInteraction(i, context) {
+  const id = i.data?.custom_id || "";
+  if (!id.startsWith("cart:")) return null;
+  const user = i.member?.user, act = id.split(":")[1];
+  if (!user || !i.guild_id) return Response.json({ type: 4, data: { flags: 64, content: "Please use this inside the server." } });
+  const uid = String(user.id), member = { id: uid, username: String(user.username), roles: (i.member.roles || []).map(String) };
+  const pick = String(i.data?.values?.[0] || "");
+  // Forms have to open at once, so nothing is looked up first.
+  if (i.type === 3 && act === "add") return Response.json({ type: 9, data: { custom_id: "cart:addok", title: "Add to your order", components: [
+    { type: 18, label: "How many?", component: { type: 4, custom_id: "qty", style: 1, value: "1", min_length: 1, max_length: 2, required: true } }] } });
+  if (i.type === 3 && act === "code") return Response.json({ type: 9, data: { custom_id: "cart:codeok", title: "Add a coupon", components: [
+    { type: 18, label: "Discount code", description: "Leave it empty to remove the coupon", component: { type: 4, custom_id: "code", style: 1, max_length: 40, required: false } }] } });
+  if (i.type === 3 && act === "go") return Response.json({ type: 9, data: { custom_id: "cart:gook", title: "Confirm your order", components: [
+    pickOne("How will you pay?", "pay", PAY_WITH, "Choose one"),
+    { type: 18, label: "Note for staff (optional)", component: { type: 4, custom_id: "note", style: 2, max_length: 300, required: false } }] } });
+  const vals = modalValues(i.data?.components);
+  context.waitUntil((async () => {
+    try {
+      if (act === "x") { await cartDrop(uid); return await editOriginalData(i, cartNote("Order cancelled", "Nothing was ordered. Press Purchase to start again.")); }
+      const settings2 = await getCheckoutSettings();
+      if (!settings2.enabled) return await editOriginalData(i, cartNote("Orders are paused", "We're not taking orders right now. Please check back later."));
+      await assertNotBlocked(member);
+      const c = await cartGet(uid);
+      let note = "";
+      if (act === "cat") { c.cat = pick; c.pid = 0; c.tier = ""; }
+      else if (act === "prod") { c.pid = Number(pick) || 0; c.tier = ""; }
+      else if (act === "tier") c.tier = pick;
+      else if (act === "p") { const p = (await cartProducts()).find((x) => x.id === Number(id.split(":")[2])); if (p) { c.cat = p.category; c.pid = p.id; c.tier = ""; } else note = "That product just sold out."; }
+      else if (act === "del") c.items.splice(Number(pick) || 0, 1);
+      else if (act === "codeok") c.code = String(vals.code || "").trim().slice(0, 40);
+      else if (act === "addok") {
+        const n = Number(String(vals.qty || "").trim());
+        const p = (await cartProducts()).find((x) => x.id === c.pid), t = p?.tiers.find((x) => x.tier === c.tier);
+        if (!p || !t) note = "That option just sold out. Please choose another.";
+        else if (!Number.isInteger(n) || n < 1 || n > MAX_QTY) note = `Enter a quantity from 1 to ${MAX_QTY}.`;
+        else {
+          const next = c.items.map((x) => ({ ...x }));
+          const same = next.find((x) => x.category === p.category && x.product === p.product && x.tier === t.tier);
+          if (same) same.qty += n; else next.push({ category: p.category, product: p.product, tier: t.tier, qty: n });
+          if (next.length > CART_MAX) note = `Your order can have up to ${CART_MAX} different items.`;
+          else try { await priceCart(next); c.items = next; c.tier = ""; note = "Added to your order."; } catch (e) { note = e instanceof HttpError ? e.message : "Couldn't add that. Please try again."; }
+        }
+      } else if (act === "gook") {
+        if (!c.items.length) note = "Your order is empty.";
+        else {
+          // The cart is taken first, so a double click can't order twice. It comes back if something goes wrong.
+          await cartDrop(uid);
+          try {
+            const ipHash = createHash("sha256").update("checkout:discord:" + uid).digest("hex");
+            const [{ n }] = await db.select({ n: sql2`count(*)`.mapWith(Number) }).from(shopOrders).where(and2(eq4(shopOrders.ipHash, ipHash), gt(shopOrders.createdAt, new Date(Date.now() - 15 * 6e4))));
+            if (n >= ORDERS_PER_IP) throw new HttpError(429, "You've placed several orders in a few minutes. Please continue in your open ticket.");
+            const pay = PAY_WITH.includes(vals.pay) ? vals.pay : PAY_WITH[0];
+            const r = await placeOrder({ items: c.items, codeText: cleanCodeText(c.code), note: String(vals.note || "").trim().slice(0, 300), payment: pay, member, guildId: String(i.guild_id), ipHash, settings: settings2, source: "discord", hereId: i.channel_id ? String(i.channel_id) : null });
+            return await editOriginalData(i, cartNote("Order placed", `Your ticket is open: <#${r.channelId}>\nPay and get your order there.\n\n**Order:** \`${r.ref}\`\n**Total:** ${peso(r.total)}`, [
+              { type: 2, style: 5, label: "Go to my ticket", url: r.ticketUrl }, { type: 2, style: 5, label: "Order status", url: `${siteUrl()}/track?id=${encodeURIComponent(r.ref)}` }]));
+          } catch (e) { if (!(e instanceof HttpError)) console.error("discord order", e); note = e instanceof HttpError ? e.message : "Something went wrong. Please try again."; }
+        }
+      }
+      const panel = await cartPanel(c, member, note);
+      await cartSave(uid, c);
+      await editOriginalData(i, panel);
+    } catch (e) {
+      if (!(e instanceof HttpError)) console.error("cart", e);
+      await editOriginalData(i, cartNote("Couldn't continue", e instanceof HttpError ? e.message : "Something went wrong. Press Purchase to try again."));
+    }
+  })());
+  // From a private message the panel replaces it; from a public post it opens as a new private message.
+  return Response.json(i.message && !(i.message.flags & 64) ? { type: 5, data: { flags: 64 } } : { type: 6 });
+}
+
+// ---------- Vault: give the member role to everyone already in the server ----------
+// Works in small batches so it stays within Cloudflare's and Discord's limits; the Vault keeps calling until it's done.
+async function handleMemberRole(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const roleId = String(b.roleId || "");
+  if (!isId2(roleId)) throw new HttpError(400, "Choose the role to give.");
+  const guild = await shopGuildId();
+  const after = /^\d{1,20}$/.test(String(b.after || "")) ? String(b.after) : "0";
+  const r = await discordGet(`/guilds/${guild}/members?limit=1000&after=${after}`);
+  if (r.status !== 200 || !Array.isArray(r.data)) throw new HttpError(502, r.status === 403 ? "Discord won't show the member list. Turn on Server Members Intent in the Developer Portal → Bot, then try again." : "Couldn't read the member list. Please try again in a minute.");
+  const people = r.data.filter((m) => !m.user?.bot), need = people.filter((m) => !(m.roles || []).includes(roleId));
+  const last = r.data.length ? String(r.data[r.data.length - 1].user.id) : after;
+  const morePages = r.data.length === 1000;
+  if (b.check) return json({ ok: true, members: people.length, missing: need.length, next: morePages ? last : null });
+  let done = 0, wait = 0, cursor = after, failed = 0;
+  for (const m of need.slice(0, 20)) {
+    const x = await discordSend("PUT", `/guilds/${guild}/members/${m.user.id}/roles/${roleId}`);
+    if (x.status === 429) { wait = Math.min(30, Math.ceil(Number(x.data?.retry_after) || 5)); break; }
+    if (x.status === 403) throw new HttpError(400, "The bot can't give that role. In Server Settings → Roles, move the bot's role above it and give the bot Manage Roles.");
+    if (x.ok) done++; else failed++;
+    cursor = String(m.user.id);
+  }
+  const left = need.filter((m) => BigInt(m.user.id) > BigInt(cursor)).length;
+  const next = left ? cursor : morePages ? last : null;
+  if (done && !next) await db.insert(auditLogs).values({ type: "CATALOG", item: "Member role", admin: me, note: "Given to the members already in the server" });
+  return json({ ok: true, done, failed, wait, next });
+}
+
 // ---------- Discord buttons: tickets and boost rewards ----------
 async function handleSupportInteraction(i, context) {
   const id = i.data?.custom_id || "";
@@ -5975,6 +6202,7 @@ async function handleSupportInteraction(i, context) {
     return Response.json({ type: 5, data: { flags: 64 } });
   }
   if (!user) return eph("Please use this inside the server.");
+  if (i.type === 3 && id === "tk:form:inquiry") return Response.json({ type: 9, data: supportForm("inquiry") });
   if (i.type === 3 && id.startsWith("tk:open:")) {
     const kind = id.split(":")[2];
     const bl = await Promise.race([blockList(), new Promise((r) => setTimeout(() => r([]), 700))]).catch(() => []);
@@ -5984,6 +6212,14 @@ async function handleSupportInteraction(i, context) {
       db.select({ threadId: tickets.threadId }).from(tickets).where(and4(eq8(tickets.userId, String(user.id)), eq8(tickets.kind, kind), eq8(tickets.status, "open"))).limit(1).then((r) => r[0]),
       new Promise((r) => setTimeout(() => r(null), 900))
     ]).catch(() => null);
+    // Purchase and Question: the member chooses the website or a ticket here. The ticket always starts with a form.
+    if (kind === "checkout" && await checkoutOpen().catch(() => false)) return Response.json({ type: 4, data: askWhere("How would you like to order?",
+      "**On the website:** browse everything, with pictures and full details.\n**Here in Discord:** pick your items, add a coupon, and your ticket opens right away.",
+      `${siteUrl()}/shop`, { type: 2, style: 3, label: "Order here", custom_id: "cart:open" }) });
+    if (kind === "inquiry") return Response.json({ type: 4, data: askWhere("Where would you like to ask?",
+      "**On the website:** read the FAQ first, then send your question there.\n**Here in Discord:** fill out a short form and a private ticket opens.",
+      `${siteUrl()}/faq#ask`, { type: 2, style: 3, label: "Ask here", custom_id: "tk:form:inquiry" }) });
+    if (kind === "concern") return Response.json({ type: 9, data: supportForm("concern") });
     if (open?.threadId) return eph(await tx("tk_already", { kind: TICKET_KINDS[kind].toLowerCase(), ticket: `<#${open.threadId}>` }));
     // Giveaway: only winners get a ticket. The bot checks the winner list itself, so no form and no screenshot.
     if (kind === "giveaway") {
@@ -6033,6 +6269,21 @@ async function handleSupportInteraction(i, context) {
         } catch (e) { console.error("warranty claim", e); return done(e instanceof HttpError ? e.message : "Something went wrong. Please try again."); }
       }
       try {
+        const goTo = (threadId) => [{ type: 1, components: [{ type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${i.guild_id}/${threadId}` }] }];
+        if (vals.topic && SUPPORT_TOPICS[kind]) {
+          // Question or Concern form: every answer goes into the ticket as one neat post.
+          await assertNotBlocked({ id: String(user.id), username: String(user.username) });
+          const form = await supportFields(kind, vals, String(user.id));
+          const [open] = await db.select({ id: tickets.id, threadId: tickets.threadId }).from(tickets).where(and4(eq8(tickets.userId, String(user.id)), eq8(tickets.kind, kind), eq8(tickets.status, "open"))).limit(1);
+          if (open?.threadId) {
+            const add = await discordSend("POST", `/channels/${open.threadId}/messages`, { allowed_mentions: { parse: [] }, embeds: [ticketEmbed({ id: open.id, kind, userId: String(user.id) }, null, kind === "concern" ? "New concern" : "New question", form)] });
+            if (add.ok) return done(`Added to your open ticket: <#${open.threadId}>`, goTo(open.threadId));
+          }
+          const th = await openThreadTicket(kind, { id: String(user.id), username: String(user.username) }, `${vals.topic}: ${subject}`, null, i.channel_id ? String(i.channel_id) : null);
+          if (!th) return done(await tx("tk_off"));
+          await discordSend("POST", `/channels/${th.threadId}/messages`, ticketOpenMessage(th.ticket, th.cfg, null, form));
+          return done(await tx("tk_opened", { ticket: `<#${th.threadId}>` }), goTo(th.threadId));
+        }
         const th = await openThreadTicket(kind, { id: String(user.id), username: String(user.username) }, subject, null, i.channel_id ? String(i.channel_id) : null);
         if (!th) return done(await tx("tk_off"));
         const msg = ticketOpenMessage(th.ticket, th.cfg);
@@ -6366,7 +6617,7 @@ async function handleDeliverService(req, me) {
         title: "Delivered", color: BRAND_COLOR,
         description: `**${l.product}${l.tier ? ` \xB7 ${l.tier}` : ""}** has been delivered.`,
         fields: receiptFields({ product: l.product, tier: l.tier, qty: l.qty, subtotal: Number(l.line), discount: Number(l.discount || 0), code: o.discountCode, total: paid, ref: code, order: o.ref }),
-        footer: { text: "Keep your Transaction ID: you need it for your vouch and warranty" },
+        footer: { text: `Keep your Transaction ID: you need it for your ${l.category === OPTI_CATEGORY ? "warranty" : "warranty and vouch"}` },
         timestamp: (/* @__PURE__ */ new Date()).toISOString()
       }]
     });
@@ -6375,11 +6626,13 @@ async function handleDeliverService(req, me) {
   await markLineDelivered(o.id, line, code);
   await db.update(auditLogs).set({ discordOk: discord.ok }).where(eq8(auditLogs.id, log.id));
   const guildId = await shopGuildId().catch(() => null);
+  // They don't vouch, so the Optimized role comes with the delivery.
+  if (guildId && isOpti(log.item)) await giveVouchRole(guildId, String(o.discordUserId), log.item).catch((e) => console.error("optimized role", e));
   if (guildId && o.channelId) await deliveryDm({ member: { id: o.discordUserId }, item: `${l.product} \xB7 ${l.tier}`, qty: l.qty, ref: code, guildId, channelId: o.channelId, cat: l.category, prod: l.product, tier: l.tier, total: paid, subtotal: Number(l.line), discount: Number(l.discount || 0), code: o.discountCode, order: o.ref }).catch(() => false);
   return json({ ok: true, orderId: code, discord });
 }
 
-// ---------- Role after a vouch: @customer for products, @optimized for PC Optimization ----------
+// ---------- Roles: @customer after a product vouch, @optimized when a PC Optimization is delivered ----------
 async function vouchRoles() {
   const [c, o] = await Promise.all([getSetting("vouch_role_customer"), getSetting("vouch_role_optimized")]);
   return { customer: isId2(c) ? c : null, optimized: isId2(o) ? o : null };
@@ -6391,6 +6644,7 @@ async function giveVouchRole(guildId, userId, item) {
   if (!role) return;
   const r = await discordSend("PUT", `/guilds/${guildId}/members/${userId}/roles/${role}`);
   if (!r.ok) console.error("vouch role", r.status, r.data?.message);
+  return r.ok;
 }
 
 // ---------- Giveaways ----------
@@ -6655,10 +6909,11 @@ async function winnerNote(userId) {
 var snowflakeMs = (id) => Number(BigInt(id) >> 22n) + 14200704e5;
 async function handleCron(req) {
   if (!botToken() || req.headers.get("x-cron-key") !== secretFor("cron")) return new Response("Forbidden", { status: 403 });
-  const done = { giveaways: 0, closed: 0, lowStock: 0, boostReminders: 0, vouchNotices: 0 };
+  const done = { giveaways: 0, closed: 0, lowStock: 0, boostReminders: 0 };
   await syncCommands().catch((e) => console.error("commands sync", e));
   done.boostReminders = await boostUpkeep().catch((e) => { console.error("boost upkeep", e); return 0; });
-  done.vouchNotices = await vouchUpkeep().catch((e) => { console.error("vouch upkeep", e); return 0; });
+
+  await db.delete(settings).where(and4(sql3`${settings.key} like 'cart:%'`, lt2(settings.updatedAt, new Date(Date.now() - 864e5)))).catch((e) => console.error("old carts", e));
   done.report = await dailyReport().catch((e) => { console.error("daily report", e); return false; });
   done.unpaidReminders = await unpaidReminders().catch((e) => { console.error("unpaid reminders", e); return 0; });
   // 1. End giveaways whose time is up.
@@ -6718,7 +6973,7 @@ function rangeOf(req) {
 async function handleFinance(req) {
   const { from, to } = rangeOf(req);
   const inRange = (col) => and4(...[from ? gt2(col, from) : null, to ? lt2(col, to) : null].filter(Boolean));
-  const salesWhere = from || to ? and4(eq8(auditLogs.type, "DISPENSE"), inRange(auditLogs.createdAt)) : eq8(auditLogs.type, "DISPENSE");
+  const salesWhere = from || to ? and4(salesOnly(), inRange(auditLogs.createdAt)) : salesOnly();
   const [sales] = await db.select({ total: sql3`coalesce(sum(${auditLogs.price}), 0)`.mapWith(Number), n: sql3`count(*)`.mapWith(Number) }).from(auditLogs).where(salesWhere);
   const top = await db.select({ item: auditLogs.item, total: sql3`coalesce(sum(${auditLogs.price}), 0)`.mapWith(Number), qty: sql3`coalesce(sum(${auditLogs.qty}), 0)`.mapWith(Number) })
     .from(auditLogs).where(salesWhere).groupBy(auditLogs.item).orderBy(sql3`2 desc`).limit(8);
@@ -6996,6 +7251,7 @@ async function staffRoute(path, m, req, me) {
   if (path === "/api/order" && m === "POST") return await handleOrder(req, me);
   if (path === "/api/vouch-panel" && m === "POST") return await handleVouchPanel(me);
   if (path === "/api/verify" && m === "POST") return await saveVerify(req, me);
+  if (path === "/api/member-role" && m === "POST") return await handleMemberRole(req, me);
   if (path === "/api/vouch-channel" && m === "POST") return await handleVouchChannel(req, me);
   if (path === "/api/vouch" && m === "DELETE") return await handleVouchDelete(req, me);
   if (path === "/api/export" && m === "GET") return await handleExport();
@@ -7017,6 +7273,7 @@ async function staffRoute(path, m, req, me) {
   if (path === "/api/media" && m === "POST") return await handleMediaUpload(req, me);
   if (path === "/api/keys/all" && m === "GET") return await handleKeysAll(req, me);
   if (path === "/api/keys/given" && m === "POST") return await handleKeyGivenFix(req, me);
+  if (path === "/api/sales/fix-prices" && (m === "GET" || m === "POST")) return await handlePriceFix(req, me);
   if (path === "/api/bot-texts" && m === "GET") return await handleBotTextsGet();
   if (path === "/api/bot-texts" && m === "POST") return await handleBotTextsSave(req, me);
   if (path === "/api/music" && m === "GET") return json({ settings: await musicSettings() });
@@ -7076,6 +7333,7 @@ async function scheduledTick(minute) {
     await handleCron(new Request("https://worker.internal/api/cron", { method: "POST", headers: { "x-cron-key": secretFor("cron") } }));
     await fixShopName().catch((e) => console.error("shop name", e));
     await boostRewardV72().catch((e) => console.error("boost reward", e));
+    await syncBoostCodes().catch((e) => console.error("boost codes", e));
   }
 }
 // The shop is written "seershop": saved texts (also ones restored from an older backup) are kept in line.
@@ -7087,6 +7345,20 @@ async function boostRewardV72() {
     .where(and4(eq8(discountCodes.source, "boost"), eq8(discountCodes.uses, 0)));
   await setSetting("mig_boost_v72", "1");
   await db.insert(auditLogs).values({ type: "CATALOG", item: "Boost reward", admin: "Discord bot", note: "Set to 25% off, up to P300, not for PC Optimization (unused boost codes updated too)" });
+}
+// Unused boost codes always follow the current boost settings (also ones restored from an older backup).
+async function syncBoostCodes() {
+  const cfg = await rewardSettings("boost");
+  const kind = cfg.kind === "amount" ? "amount" : "percent", value = Number(cfg.value) || 0;
+  if (!(value > 0)) return 0;
+  const cap = kind === "percent" && Number(cfg.cap) > 0 ? Number(cfg.cap).toFixed(2) : null;
+  const products = JSON.stringify(cfg.noOpti ? [`!${OPTI_CATEGORY}\n*`] : []);
+  const changed = await db.update(discountCodes).set({ kind, value: value.toFixed(2), maxDiscount: cap, products: JSON.parse(products) })
+    .where(and4(eq8(discountCodes.source, "boost"), eq8(discountCodes.uses, 0),
+      sql3`(${discountCodes.kind} <> ${kind} or abs(${discountCodes.value} - ${value}) > 0.001 or abs(coalesce(${discountCodes.maxDiscount}, -1) - ${cap == null ? -1 : Number(cap)}) > 0.001 or coalesce(${discountCodes.products}, '[]') <> ${products})`))
+    .returning({ code: discountCodes.code });
+  if (changed.length) await db.insert(auditLogs).values({ type: "CATALOG", item: "Boost reward", admin: "Discord bot", note: `Updated ${changed.length} unused boost code(s) to the current boost settings (${codeLabel({ kind, value, maxDiscount: cap, products: JSON.parse(products) })})` });
+  return changed.length;
 }
 async function fixShopName() {
   await db.execute(sql3`update settings set value = replace(replace(value, 'Seer Shop', 'seershop'), 'SeerShop', 'seershop') where value like '%Seer Shop%' or value like '%SeerShop%'`);

@@ -1,4 +1,4 @@
-// Seer Shop on Cloudflare Workers.
+// seershop on Cloudflare Workers.
 // - Website pages, pictures and styles come from /public (free and unlimited on Cloudflare).
 // - /api/* runs the shop's server code: checkout, the Vault, accounts and the Discord bot.
 // - A cron trigger runs every minute: sticky messages, plus giveaways, reminders and alerts every 5 minutes.
