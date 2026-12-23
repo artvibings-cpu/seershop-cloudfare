@@ -83,6 +83,8 @@
   .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
   @media(max-width:860px){.steps{grid-template-columns:1fr 1fr}}
   @media(max-width:520px){.steps{grid-template-columns:1fr}}
+  .co-one{color:var(--sub);font-size:12.5px;margin-top:8px}
+  .ck-code.has .co-coderow{display:none}
   .ways{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media(max-width:760px){.ways{grid-template-columns:1fr}}
   .way{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:26px 24px;display:flex;flex-direction:column}

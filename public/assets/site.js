@@ -824,6 +824,8 @@ window.setHTML = function (el, html) {
         $('coSub').textContent = peso(q.subtotal); $('coTotal').textContent = peso(q.total);
         $('coDiscRow').hidden = !q.discount; $('coDisc').textContent = '−' + peso(q.discount);
         var cm = $('coCodeMsg');
+        // One coupon per order: once a code is applied, the box closes until it is removed.
+        document.querySelector('.ck-code').classList.toggle('has', !!q.code);
         // A code that doesn't work is taken off by itself, with the reason, so the order can go through without it.
         if (q.codeError && code) { dropCode(q.codeError); return; }
         if (codeNote && !q.code) { cm.textContent = codeNote; cm.className = 'co-msg err'; }

@@ -387,7 +387,8 @@
     .gw-wins { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; } .gw-wins > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
     .dpv-ping { color: #c9cdfb; background: rgba(88,101,242,.3); border-radius: 3px; padding: 0 2px; font-weight: 500; }
     .dpv-content { margin: 0 0 6px 40px; font-size: 14px; }
-    .dpv-auth { font-size: 12px; font-weight: 600; color: #dbdee1; margin-bottom: 4px; }
+    .dpv-auth { font-size: 14px; font-weight: 700; color: #dbdee1; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+    .dpv-auth::before { content: ""; width: 20px; height: 20px; background: url(/assets/logo-sm.png) center/contain no-repeat; }
     .dpv-t { font-weight: 800; font-size: 24px; line-height: 1.25; margin-bottom: 8px; }
     .dpv-d p { margin: 0 0 8px; } .dpv-sm { font-size: 12px; color: #949ba4; margin-top: 4px; }
     .dpv-thumb { float: right; width: 80px; height: 80px; object-fit: cover; border-radius: 6px; margin-left: 12px; }
@@ -924,6 +925,9 @@
     .up-row .btn { height: auto; align-self: stretch; margin-bottom: 14px; padding-top: 0; padding-bottom: 0; }
     .gw-when { grid-template-columns: 90px 1fr !important; } #gw-txt textarea { font-family: inherit; font-size: 13px; }
     .gw-txt { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 14px 0; } .gw-txt summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+    .logo-bottom .dpv-auth { display: none; }
+    .logo-bottom .dpv-box::after { content: "seershop"; display: block; margin-top: 12px; padding: 10px 0 0 21px; border-top: 1px solid #4e5058; font-size: 12px; font-weight: 700; color: #949ba4; background: url(/assets/logo-sm.png) 0 calc(100% - 1px) / 16px no-repeat; }
+    .lp-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 0 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
     .bt-pv { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: #2b2d31; color: #dbdee1; font-size: 13.5px; line-height: 1.45; }
     .pn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
     .pn-tabs button { border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 999px; padding: 7px 13px; font: 500 13px/1.3 inherit; font-family: inherit; cursor: pointer; }
@@ -1652,7 +1656,7 @@
                   <label class="check-row"><input id="dc-pcount" type="checkbox" /> Show the product count next to the title</label>
                   <label class="check-row"><input id="dc-prange" type="checkbox" /> Show the "All categories · Showing 1–12 of 33" line</label>
                   <label class="check-row"><input id="dc-pmark" type="checkbox" /> Mark sold-out products in the list</label>
-                  <label class="check-row"><input id="dc-pmp" type="checkbox" /> Show "from ₱…" in the product menu</label>
+                  <label class="check-row"><input id="dc-pmp" type="checkbox" /> Show prices in the list and the menu</label>
                 </div>
 
                 <div class="dc-sec" data-sec="view">
@@ -1675,7 +1679,8 @@
                     <div><label for="dc-pbk">Back button</label><input id="dc-pbk" type="text" maxlength="80" /></div>
                     <div><label for="dc-psl">Shop button</label><input id="dc-psl" type="text" maxlength="80" /></div>
                   </div>
-                  <label class="check-row"><input id="dc-pshop" type="checkbox" /> Show the shop button</label>
+                  <label class="check-row"><input id="dc-pord" type="checkbox" /> Show the Order here button</label>
+                  <label class="check-row"><input id="dc-pshop" type="checkbox" /> Show the website buttons</label>
                 </div>
               </div>
 
@@ -1719,6 +1724,8 @@
       <div data-dsec="panels" class="hidden">
         <div class="panel">
           <div class="panel-title"><span>Templates</span><small>Pick one to edit it before posting</small></div>
+          <div class="lp-row"><div><b>Logo line on every bot message</b><div class="sub">Changing this also moves it on recent posts, within about 30 minutes.</div></div>
+            <div class="seg" role="group" aria-label="Logo line position"><button type="button" data-lp="top" onclick="logoPlace('top')">Top</button><button type="button" data-lp="bottom" onclick="logoPlace('bottom')">Bottom</button></div></div>
           <div class="pn-tabs" id="pn-tabs" role="group" aria-label="Template groups"></div>
           <div class="pn-grid" id="pn-grid"></div>
         </div>
@@ -2603,11 +2610,11 @@
       const head = `<div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>`;
       const rl = vfRoles();
       el.innerHTML = `${head}
-        <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-t">${esc(title)}</div><div class="dpv-d">${mdBlock(text)}</div><div class="sm">View the roles first, then press "${esc(btn)}" to unlock the server</div></div>
+        <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-auth">seershop</div><div class="dpv-t">${esc(title)}</div><div class="dpv-d">${mdBlock(text)}</div><div class="sm">View the roles first, then press "${esc(btn)}" to unlock the server</div></div>
         <div class="dpv-btns dpv-out"><span class="dpv-btn success">${esc(btn)}</span><span class="dpv-btn">Roles</span></div>
         <div class="sub" style="margin:14px 0 6px">After pressing <b>Roles</b> (only they can see this):</div>
         ${head}
-        <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-t">Server roles</div><div class="sm" style="margin-bottom:8px">How you get each role</div>
+        <div class="dpv-box" style="border-left-color:#6fd3ff"><div class="dpv-auth">seershop</div><div class="dpv-t">Server roles</div><div class="sm" style="margin-bottom:8px">How you get each role</div>
           ${rl.length ? rl.map(r => `<div style="margin-bottom:8px"><b>${esc(rname(r.roleId))}</b><div>${esc(r.text)}</div></div>`).join("") : `<div class="sub">Add roles above.</div>`}
           <div class="sm">Now press "${esc(btn)}" on the terms to unlock the server</div></div>
         <div class="sub" style="margin-top:8px">"${esc(btn)}" only works after a member has viewed the roles; before that it privately asks them to press Roles first. Once it works, they get <b>${esc(role)}</b>.</div>`;
@@ -3938,17 +3945,16 @@
         const price = t.price != null ? `<b>${pesoS(t.price)}</b>` : v.showNoPrice ? esc(v.noPrice) : "—";
         const stock = v.showStock && t.showStock !== false ? esc(t.discordShow && t.discordShow !== "stock" && t.discordStatus ? t.discordStatus : t.inStock ? v.inStockLabel : v.soldOut) : "";
         const bun = t.bundleQty > 1 ? `<div class="sm">${t.bundleQty} × ${esc(t.bundleOf)}${t.price != null ? " · " + pesoS(Math.round(t.price / t.bundleQty * 100) / 100) + " each" : ""}</div>` : "";
-        return `<div><b>${esc(t.tier)}</b> — ${price}${stock ? " · " + stock : ""}${bun}</div>`;
+        return `<div><b>${esc(t.tier)}</b> · ${price}${stock ? " · " + stock : ""}${bun}</div>`;
       }).join("");
       const groups = (p.groups || []).map(g => ({ name: g.name, items: g.items.filter(x => x.trim()) })).filter(g => g.items.length);
       const feats = groups.map(g => `<hr><h3>${esc(g.name || v.featuresHeading)}</h3>${g.items.map(x => `<div>• ${esc(cutS(x, 220))}</div>`).join("")}`).join("");
       const war = p.warranty ? `<hr><h3>Warranty</h3>${p.warranty.split("\n").filter(x => x.trim()).slice(0, 4).map(x => `<div>• ${esc(cutS(x.trim(), 160))}</div>`).join("")}` : "";
-      const buys = (p.tiers || []).filter(t => t.inStock && t.price != null).slice(0, 10).map(t => `<span class="dpv-btn">Buy ${esc(t.tier)} · ${pesoS(t.price)} &#8599;</span>`).join("");
-      return `<h2>${esc(p.product)}</h2><div class="sm">${esc(p.category)}</div>${p.summary ? `<div>${esc(cutS(p.summary, 500))}</div>` : ""}<hr>
-        <h3>Prices</h3>${tiers}${feats}${war}<hr>
-        <div class="sm">${esc(v.orderText.replace("{channel}", "#how-to-order"))}</div>
-        ${buys ? `<div class="dpv-btns">${buys}</div>` : ""}
-        <div class="dpv-btns"><span class="dpv-btn off">← Back to products</span><span class="dpv-btn off">Open a ticket &#8599;</span>${v.shopButton ? `<span class="dpv-btn off">${esc(v.shopLabel)} &#8599;</span>` : ""}</div>`;
+      const can = (p.tiers || []).some(t => t.inStock && t.price != null);
+      return `<div class="dpv-auth">seershop</div><h1>${esc(p.product)}</h1><div class="sm">${esc(p.category)}</div>${p.summary ? `<div>${esc(cutS(p.summary, 500))}</div>` : ""}<hr>
+        <h3>${esc(v.pricesHeading)}</h3>${tiers}${feats}${war}<hr>
+        <div class="sm">${mdInline(v.orderText.replace("{channel}", "#tickets"))}</div>
+        <div class="dpv-btns">${can ? `<span class="dpv-btn success">Order here</span>` : ""}<span class="dpv-btn">Back to products</span><span class="dpv-btn">Open a ticket &#8599;</span>${v.shopButton ? `<span class="dpv-btn">${esc(v.shopLabel)} &#8599;</span>` : ""}</div>`;
     }
     function dpvWrap(inner, color) {
       return `<div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>
@@ -4320,12 +4326,13 @@
       pricesHeading: "dc-pph", featuresHeading: "dc-pfh", backLabel: "dc-pbk", shopLabel: "dc-psl", orderText: "dc-pot",
       inStockLabel: "dc-pin", noPrice: "dc-pnpt" };
     const PB = { showCount: "dc-pcount", showRange: "dc-prange", markSoldOut: "dc-pmark", menuPrices: "dc-pmp", shopButton: "dc-pshop",
-      showStock: "dc-pstock", showNoPrice: "dc-pnp" };
-    const PDEF = { title: "Products", intro: "Filter by category, then choose a product to view its prices and details privately.", footer: "",
-      perPage: 12, soldOut: "Out of stock", catPlaceholder: "Filter by category", allLabel: "All products",
-      prodPlaceholder: "Choose a product · prices & details", empty: "No products are listed right now. Check back soon.",
-      prevLabel: "Previous", nextLabel: "Next", pricesHeading: "Tiers & prices", featuresHeading: "Features",
-      backLabel: "Back to Products", shopLabel: "View in shop", orderText: "To order, open a ticket in {channel}.",
+      showStock: "dc-pstock", showNoPrice: "dc-pnp", orderButton: "dc-pord" };
+    const POLD = ["Filter by category, then choose a product to view its prices and details privately.", "Filter by category", "Choose a product · prices & details", "Tiers & prices", "To order, open a ticket in {channel}."];
+    const PDEF = { title: "Products", intro: "Choose a product to see its details, or press **Order here** to buy. Only you can see what you open.", footer: "",
+      perPage: 12, soldOut: "Out of stock", catPlaceholder: "Choose a category", allLabel: "All products",
+      prodPlaceholder: "Choose a product to see its details", empty: "No products are listed right now. Check back soon.",
+      prevLabel: "Previous", nextLabel: "Next", pricesHeading: "Prices", featuresHeading: "Features",
+      backLabel: "Back to Products", shopLabel: "View in shop", orderText: "Press **Order here** to buy, or open a ticket in {channel}.", orderButton: true,
       inStockLabel: "In stock", noPrice: "Ask staff",
       showCount: true, showRange: true, markSoldOut: true, menuPrices: true, shopButton: true, showStock: true, showNoPrice: true, optiPlace: "top" };
     // Sections of the message editor.
@@ -4564,7 +4571,7 @@
       restock: card("Shop", "Restock", "Pick a product: its options and prices are filled in for you.", "#restock", /restock|stock/, "Back in stock", GREEN,
         "**Product name** is available again.\n---\n### Prices\n- Option: **price**\n---\n-# Stock is limited.", [BROWSE_BTN("success"), SHOP_BTN()], { tpl: "restock" }),
       order: card("Shop", "How to order", "Both ways to order, step by step.", "#how-to-order", /how-to|order|guide/, "How to order", ICE,
-        "### Order here in Discord\n1. Press **Purchase** in {#tickets}, then **Order here**\n2. Choose a category, product and option, then press **Add** (up to 5 different items)\n3. Press **Add coupon** if you have a code\n4. Press **Confirm order** and choose GCash or PayPal\n---\n### Order on the website\n1. Open the shop and add products to your cart\n2. At checkout, log in with Discord and add your coupon\n3. Place your order\n---\n### After you order\nA private ticket opens here. Pay in your ticket and get your order there.\n-# PC Optimization is always a separate order.", [SHOP_BTN(), LINK_BTN("FAQ", "/faq")]),
+        "### Order here in Discord\n1. Press **Purchase** in {#tickets}, then **Order here**\n2. Choose a category, product and option, then press **Add** (up to 5 different items)\n3. Press **Add coupon** if you have a code (one per order)\n4. Press **Confirm order** and choose GCash or PayPal\n---\n### Order on the website\n1. Open the shop and add products to your cart\n2. At checkout, log in with Discord and add your coupon\n3. Place your order\n---\n### After you order\nA private ticket opens here. Pay in your ticket and get your order there.\n-# PC Optimization is always a separate order.", [SHOP_BTN(), LINK_BTN("FAQ", "/faq")]),
       payment: card("Shop", "Payment methods", "GCash and PayPal, and how to stay safe.", "#payment", /pay/, "Payment methods", ICE,
         "### We accept\n- **GCash**\n- **PayPal**\n---\n### How to pay\n1. Place your order. A private ticket opens\n2. Staff send the payment details in your ticket\n3. Send the payment and post your receipt there\n---\n-# Only pay with details sent inside your ticket. Staff never ask for payment in DMs."),
       products: { g: "Shop", label: "Products panel", desc: "Members browse every product and price, then press Order here.", ch: "#products", re: /product|shop|store|price/, kind: "products", name: "Products panel", data: { title: "Products" } },
@@ -4586,8 +4593,8 @@
       twbios: card("seertweaks", "BIOS setup by staff", "Explains the BIOS service.", "#seertweaks-guide", /guide|bios|tweak/, "BIOS setup by our staff", ICE,
         "BIOS settings are locked in the app because a wrong value can stop a PC from starting. Our staff set them for you.\n---\n### How it works\n1. Open a ticket and send your PC specs\n2. Staff agree on a time with you\n3. We connect with AnyDesk and guide you through the BIOS steps\n---\n-# Only allow AnyDesk for staff inside your ticket.", [TK_BTN("inquiry", "Ask for BIOS setup", "primary")]),
       tickets: card("Tickets", "Ticket buttons", "Your main help panel. Purchase and Question let members choose the website or a ticket right here.", "#tickets", /ticket|support|help/, "How can we help?", ICE,
-        "**Purchase:** order here or on the website\n**Question:** ask about products, prices or payment\n**Concern:** report a problem\n**Warranty claim:** something you bought stopped working\n**Claim a giveaway:** you won a prize\n---\n-# Fill out the short form and a private ticket opens. Only you and our staff can see it.",
-        [TK_BTN("checkout", "Purchase", "success"), TK_BTN("inquiry", "Question", "primary"), TK_BTN("concern", "Concern"), TK_BTN("warranty", "Warranty claim"), TK_BTN("giveaway", "Claim a giveaway")]),
+        "**Purchase:** order here or on the website\n**Question:** ask about products, prices or payment\n**Concern:** report a problem\n**Warranty claim:** something you bought stopped working\n---\n-# Fill out the short form and a private ticket opens. Only you and our staff can see it.",
+        [TK_BTN("checkout", "Purchase", "success"), TK_BTN("inquiry", "Question", "primary"), TK_BTN("concern", "Concern"), TK_BTN("warranty", "Warranty claim")]),
       warranty: card("Tickets", "Warranty claims", "The bot checks the warranty, then opens a ticket.", "#warranty", /warrant|replace/, "Something stopped working?", ICE,
         "1. Press **Warranty claim**\n2. Enter your **Transaction ID** and what happened\n3. The bot checks your warranty and opens a private ticket\n---\n-# Your warranty starts from delivery.", [TK_BTN("warranty", "Warranty claim", "primary")]),
       support: card("Tickets", "Report a concern", "One button for problems.", "#support", /support|help|concern/, "Having a problem?", ICE,
@@ -4812,7 +4819,7 @@
     // Panel settings with defaults filled in, for the preview.
     function panelView(d) {
       const v = { ...PDEF };
-      for (const k of Object.keys(PF)) if (d[k] !== "" && d[k] != null) v[k] = d[k];
+      for (const k of Object.keys(PF)) if (d[k] !== "" && d[k] != null && !POLD.includes(d[k])) v[k] = d[k];
       for (const k of Object.keys(PB)) v[k] = d[k];
       v.optiPlace = d.optiPlace;
       v.perPage = Math.min(25, Math.max(3, Math.floor(Number(d.perPage)) || 12));
@@ -4860,8 +4867,10 @@
       ed = ed || {};
       const at = k => ed[k] ? ` data-ed="${ed[k]}" title="Click to edit"` : "";
       const top = (d.title || ed.title ? `<h1${at("title")}>${d.title ? mdInline(d.title) : `<span class="ph">Add a title</span>`}</h1>` : "") + (ed.body ? `<div${at("body")}>${mdBlock(d.body || "") || `<span class="ph">Add some text</span>`}</div>` : mdBlock(d.body || ""));
+      const auth = `<div class="dpv-auth">seershop</div>`;
       let inner = d.thumbnail ? `<div class="dpv-sec"><div>${top}</div><img class="dpv-thumb" src="${esc(d.thumbnail)}" alt=""></div>` : top;
       if (d.image) inner = d.imageTop ? `<img class="dpv-img" style="margin:0 0 12px" src="${esc(d.image)}" alt="">` + inner : inner + `<img class="dpv-img" src="${esc(d.image)}" alt="">`;
+      inner = auth + inner;
       if (d.inside !== false) inner += pvButtons(d.buttons);
       if (d.footer) inner += `<hr><div class="sm"${at("footer")}>${mdInline(d.footer)}</div>`;
       else if (ed.footer) inner += `<div class="sm ph-foot"${at("footer")}>+ Add a footer</div>`;
@@ -4923,6 +4932,10 @@
       ["Staff", "Staff only", [["#ticket-alerts", /alert/, "New ticket alerts"], ["#staff-chat", /staff/, "Staff talk"]]]
     ];
     const chFind = re => re ? (DC.channels || []).find(c => c.type !== 4 && re.test(String(c.name || "").toLowerCase())) : null;
+    let LP = "";
+    function logoShow(p) { LP = p; document.body.classList.toggle("logo-bottom", p === "bottom"); document.querySelectorAll("[data-lp]").forEach(b => b.classList.toggle("on", b.dataset.lp === p)); }
+    async function logoLoad() { if (LP) return; LP = "bottom"; try { logoShow((await api("/api/bot-texts")).place || "bottom"); } catch (e) { logoShow("bottom"); } }
+    async function logoPlace(p) { if (p === LP) return; const was = LP; logoShow(p); try { await api("/api/bot-texts", { place: p }); toast("Saved. New messages use it now."); } catch (e) { logoShow(was); toast(e.message); } }
     let pnGroup = "All";
     function pnPick(g) { pnGroup = g; renderPanelGallery(); }
     // News posts are new every time. Panels (tickets, rules, vouches…) are posted once, so a posted one is edited in place.
@@ -4930,6 +4943,7 @@
     const PN_OLD = { boost: "Boost reward", support: "Support" };
     const postedAs = k => PN_NEWS.has(k) ? [] : DC.messages.filter(m => m.messageId && (PRESETS[k].kind === "products" ? m.kind === "products" : m.name === PRESETS[k].name || (PN_OLD[k] && m.name === PN_OLD[k])));
     function renderPanelGallery() {
+      logoLoad();
       const el = document.getElementById("pn-grid"); if (!el) return;
       let have = 0, all = 0;
       document.getElementById("pn-layout").innerHTML = SERVER_LAYOUT.map(([g, who, chs]) => `<div><h5>${esc(g)}<small>${esc(who)}</small></h5>${chs.map(([n, re, what]) => { const c = chFind(re); all++; if (c) have++; return `<p><b class="${c ? "ok" : "no"}">${c ? "✓ #" + esc(c.name) : esc(n)}</b><span>${esc(what)}</span></p>`; }).join("")}</div>`).join("");
@@ -4938,7 +4952,7 @@
       document.getElementById("pn-tabs").innerHTML = ["All", ...PRESET_GROUPS].map(g => `<button type="button" class="${g === pnGroup ? "on" : ""}" onclick="pnPick('${esc(g)}')">${esc(g)}${g === "Blank" ? "" : `<i>${g === "All" ? keys.length : n(g)}</i>`}</button>`).join("");
       el.innerHTML = PRESET_GROUPS.filter(g => pnGroup === "All" || g === pnGroup).map(g => (pnGroup === "All" ? `<h4 class="pn-group">${esc(g)}</h4>` : "") + keys.filter(k => PRESETS[k].g === g).map(k => {
         const p = PRESETS[k], m = presetPost(k), d = m.data;
-        const inner = p.kind === "products" ? `<h1>Products</h1><div>Pick a category, then a product to see its tiers and prices.</div><div class="dpv-sel"><span>All categories</span><span>&#8964;</span></div><hr><div class="dpv-sel ph"><span>Choose a product</span><span>&#8964;</span></div>`
+        const inner = p.kind === "products" ? `<div class="dpv-auth">seershop</div><h1>Products</h1><div>Choose a product to see its details, or press <b>Order here</b> to buy.</div><div class="dpv-sel"><span>All products</span><span>&#8964;</span></div><hr>${(DC.opti || []).slice(0, 3).map((o, k) => (k ? "" : `<h3>${esc(o.category)}</h3>`) + `<div><b>${esc(o.product)}</b> · ${short(o.tiers[0].price)}</div>`).join("")}<hr><div class="dpv-sel ph"><span>Choose a product</span><span>&#8964;</span></div><div class="dpv-btns"><span class="dpv-btn success">Order here</span></div>`
           : k === "blank" ? `<div class="ph">Write your own title, text and buttons.</div>`
           : cardInnerHTML({ ...d, body: d.body || "Its details, features and prices go here.", inside: false });
         const posted = postedAs(k), fit = chPublic(p.re);
@@ -4962,6 +4976,7 @@
     }
     function renderPreview() {
       if (!cur) return;
+      logoLoad();
       const f = formData(), d = f.data;
       const border = d.color ? `border-left-color:${esc(d.color)}` : "";
       let inner = "";
@@ -4977,26 +4992,26 @@
           inner = productViewHTML(prods[Number(pick.value) || 0], v);
         } else {
           const shown = prods.slice(0, v.perPage);
+          const ps = p => { const n = p.tiers.map(t => t.price).filter(x => x != null); if (!n.length) return v.showNoPrice ? v.noPrice : ""; const lo = Math.min(...n), hi = Math.max(...n); return lo === hi ? short(lo) : `${short(lo)} to ${short(hi)}`; };
           let groups = "", last = null;
           for (const p of shown) {
-            if (p.category !== last) { groups += `<h3>${esc(p.category)}</h3>`; last = p.category; }
-            groups += `<div>• <b>${esc(p.product)}</b>${v.markSoldOut && soldOut(p) ? " · " + esc(v.soldOut) : ""}</div>`;
+            if (p.category !== last) { groups += `${last === null ? "" : "<hr>"}<h3>${esc(p.category)}</h3>`; last = p.category; }
+            const note = v.markSoldOut && soldOut(p) ? v.soldOut : v.menuPrices ? ps(p) : "";
+            groups += `<div><b>${esc(p.product)}</b>${note ? " · " + esc(note) : ""}</div>`;
           }
-          const pages = Math.max(1, Math.ceil(prods.length / v.perPage));
-          const ncats = new Set(prods.map(p => p.category)).size;
-          inner = `<h2>${esc(v.title)}${v.showCount ? ` (${prods.length})` : ""}</h2>
-            ${v.showRange ? `<div>All categories · Showing ${prods.length ? 1 : 0}–${shown.length} of ${prods.length}</div>` : ""}
-            <div>${esc(v.intro)}</div>
-            ${ncats ? `<div class="dpv-sel"><span>${esc(v.allLabel)} (${prods.length})</span><span>&#8964;</span></div>` : ""}<hr>
+          const pages = Math.max(1, Math.ceil(prods.length / v.perPage)), ncats = new Set(prods.map(p => p.category)).size;
+          const foot = [pages > 1 ? `Page 1 of ${pages}${v.showRange ? ` · Showing 1–${shown.length} of ${prods.length}` : ""}` : "", v.footer].filter(Boolean).join(" · ");
+          const btns = (v.orderButton ? `<span class="dpv-btn success">Order here</span>` : "") + (v.shopButton ? `<span class="dpv-btn">Open website &#8599;</span>` : "") + (pages > 1 ? `<span class="dpv-btn off">${esc(v.prevLabel)}</span><span class="dpv-btn">${esc(v.nextLabel)}</span>` : "");
+          inner = `<div class="dpv-auth">seershop</div><h1>${esc(v.title)}${v.showCount && prods.length ? ` (${prods.length})` : ""}</h1>${mdBlock(v.intro)}
+            ${ncats > 1 ? `<div class="dpv-sel"><span>${esc(v.allLabel)} (${prods.length})</span><span>&#8964;</span></div>` : ""}<hr>
             ${shown.length ? groups + `<hr><div class="dpv-sel ph"><span>${esc(v.prodPlaceholder)}</span><span>&#8964;</span></div>` : `<div>${esc(v.empty)}</div>`}
-            <div class="dpv-btns"><span class="dpv-btn off">${esc(v.prevLabel)}</span><span class="dpv-btn${pages > 1 ? "" : " off"}">${esc(v.nextLabel)}</span></div><hr>
-            <div class="sm">Page 1/${pages}${v.footer ? " · " + esc(v.footer) : ""}</div>`;
+            ${btns ? `<div class="dpv-btns">${btns}</div>` : ""}${foot ? `<div class="sm">${esc(foot)}</div>` : ""}`;
         }
       } else inner = cardInnerHTML({ ...d, inside: d.inside }, { title: "dc-t", body: "dc-b", footer: "dc-f" });
       const under = f.kind !== "products" && !d.inside ? pvButtons(d.buttons).replace('class="dpv-btns"', 'class="dpv-btns dpv-out"') : "";
       document.getElementById("dc-preview").innerHTML = `
         <div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>
-        <div class="dpv-box${d.color ? "" : " clear"}" style="${border}">${inner}</div>${under}`;
+        <div class="dpv-box${d.color || f.kind === "products" ? "" : " clear"}" style="${f.kind === "products" && !d.color ? "border-left-color:#6fd3ff" : border}">${inner}</div>${under}`;
     }
 
     async function saveMsg(publish) {
@@ -5537,6 +5552,7 @@
       document.getElementById("gw-end").value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
     }
     async function loadGiveaways() {
+      logoLoad();
       if (!DC.loaded) { try { const c = await api("/api/discord/channels"); DC.channels = c.channels; DC.roles = c.roles || []; DC.guildId = c.guildId; DC.loaded = true; } catch (e) {} }
       gwRolesRender(); gwBanner();
       const ch = document.getElementById("gw-ch");

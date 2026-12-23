@@ -325,7 +325,11 @@ import SEED_SQL from "./seed.mjs";
 var db = new D1Orm(() => globalThis.__SEER_ENV && globalThis.__SEER_ENV.DB);
 var ALL_TABLES = [catalogItems, auditLogs, stockKeys, sessions, loginAttempts, productInfo, vouches, settings, botMessages, staffUsers, discountCodes, tickets, rewards, giveaways, giveawayEntries, expenses, ticketFiles, shopOrders];
 var schemaReady = null;
-function ensureDbSchema() {
+async function ensureDbSchema() {
+  await prepareDb();
+  await loadLogo();
+}
+function prepareDb() {
   if (!schemaReady) schemaReady = ensureSchemaD1(globalThis.__SEER_ENV.DB, ALL_TABLES, SEED_SQL).catch((e) => { schemaReady = null; throw e; });
   return schemaReady;
 }
@@ -413,6 +417,55 @@ async function discordGet(path) {
 // v57: every message the bot posts is an embed with the shop header and footer, and buttons sit under it.
 var SHOP_NAME = "seershop";
 var shopIcon = () => siteUrl() + "/assets/logo-sm.png";
+// The small logo in the line above every title is an emoji that belongs to the bot itself, so it uses no server emoji slot.
+// The scheduled job uploads it once; until then the line is just the shop's name.
+var LOGO_PNG = "data:image/png;base64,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";
+var logoTag = "", logoAt = 0, logoPlace = "bottom";
+async function loadLogo() {
+  if (Date.now() - logoAt < 6e4) return;
+  logoAt = Date.now();
+  const [id, place] = await Promise.all([getSetting("logo_emoji"), getSetting("logo_place")]).catch(() => [null, null]);
+  if (/^\d{17,20}$/.test(String(id || ""))) logoTag = `<:seershop:${id}>`;
+  logoPlace = place === "top" ? "top" : "bottom";
+}
+// Every box from the bot carries one small "logo seershop" line: above the title, or in the small print at the bottom.
+var BRAND_TOP = /^(?:<:seershop:\d+> )?\*\*seershop\*\*(?:\n|$)/, BRAND_FOOT = /^-# (?:<:seershop:\d+> )?\*\*seershop\*\*(?: \u00B7 |$)/gm;
+function brandBoxes(components) {
+  if (!Array.isArray(components) || !components.some((c) => c && c.type === 17)) return components;
+  const line = `${logoTag ? logoTag + " " : ""}**${SHOP_NAME}**`, boxes = components.filter((c) => c && c.type === 17);
+  const count = (l) => (l || []).reduce((n, c) => n + 1 + count(c.components) + (c.accessory ? 1 : 0), 0);
+  return components.map((b) => {
+    if (!b || b.type !== 17) return b;
+    let inner = (b.components || []).map((c, k) => {
+      const clean = (t) => ({ ...t, content: (k === 0 || c.type === 9 ? t.content.replace(BRAND_TOP, "") : t.content).replace(BRAND_FOOT, "-# ") });
+      return c.type === 10 ? clean(c) : c.type === 9 ? { ...c, components: c.components.map((t) => t.type === 10 ? clean(t) : t) } : c;
+    }).filter((c) => c.type !== 10 || c.content.trim() && c.content.trim() !== "-#");
+    while (inner.length && inner[inner.length - 1].type === 14) inner.pop();
+    while (inner.length && inner[0].type === 14) inner.shift();
+    const room = count(components) <= 37;
+    if (logoPlace === "top" && b === boxes[0]) {
+      const f = inner[0], add = (t) => ({ ...t, content: `${line}\n${t.content}`.slice(0, 4e3) });
+      if (f?.type === 10) inner[0] = add(f);
+      else if (f?.type === 9 && f.components[0]?.type === 10) inner[0] = { ...f, components: [add(f.components[0]), ...f.components.slice(1)] };
+      else if (room) inner.unshift({ type: 10, content: line });
+    } else if (logoPlace === "bottom" && b === boxes[boxes.length - 1]) {
+      const k = inner.length - 1, l = inner[k];
+      if (l?.type === 10 && /(^|\n)-# <t:\d+:D> at <t:\d+:t>$/.test(l.content)) inner[k] = { ...l, content: l.content.replace(/-# (<t:\d+:D> at <t:\d+:t>)$/, `-# ${line} \u00B7 $1`) };
+      else if (room) inner.push({ type: 14, divider: true, spacing: 1 }, { type: 10, content: `-# ${line}` });
+    }
+    return { ...b, components: inner.length ? inner : [{ type: 10, content: line }] };
+  });
+}
+async function uploadLogo() {
+  if (logoTag || !botToken()) return;
+  const app = Buffer.from(botToken().split(".")[0], "base64").toString();
+  if (!/^\d{17,20}$/.test(app)) return;
+  const have = await discordGet(`/applications/${app}/emojis`);
+  if (have.status !== 200) return;
+  let id = (have.data?.items || []).find((e) => e.name === "seershop")?.id;
+  if (!id) { const r = await discordSend("POST", `/applications/${app}/emojis`, { name: "seershop", image: LOGO_PNG }); if (r.ok) id = r.data?.id; else console.error("logo emoji", r.status, r.data?.message); }
+  if (id) { await setSetting("logo_emoji", String(id)); logoTag = `<:seershop:${id}>`; }
+}
 function brandEmbed(e) {
   if (!e || typeof e !== "object") return e;
   const out = { color: BRAND_COLOR, ...e };
@@ -438,6 +491,10 @@ function liftRows(d) {
   return { ...d, components: top };
 }
 function styleMsg(d, opt = {}) {
+  const out = styleBase(d, opt);
+  return out && typeof out === "object" && !Array.isArray(out) && (out.flags & COMPONENTS_V2) && !d.keepText ? { ...out, components: brandBoxes(out.components) } : out;
+}
+function styleBase(d, opt = {}) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return d;
   if (d.keepText) { const { keepText, ...rest } = d; return rest; }
   if ((d.flags & COMPONENTS_V2) || (Array.isArray(d.components) && d.components.some((c) => c && [9, 10, 12, 14, 17].includes(c.type)))) return liftRows(d);
@@ -466,7 +523,7 @@ function styleMsg(d, opt = {}) {
 function v2Fits(d) {
   const text = (d.content || "").length + d.embeds.reduce((n, e) => n + (e.description || "").length + (e.fields || []).reduce((m, f) => m + f.name.length + f.value.length + 6, 0) + (e.footer?.text || "").length + 10, 0);
   const parts = d.embeds.reduce((n, e) => n + 2 + ((e.description || "").match(DIVIDER_LINES) || []).length * 2 + (e.image ? 1 : 0) + (e.footer ? 2 : 0), 0) + (d.components || []).reduce((n, r) => n + 1 + (r.components || []).length, 0);
-  return text <= 3800 && parts <= 38;
+  return text <= 3750 && parts <= 38;
 }
 // "---" is a divider, and so is any typed line of dashes, underscores or line characters.
 var DIVIDER_RE = /^[ \t]*(?:-{3,}|_{3,}|={3,}|[\u2500-\u2503\u2013\u2014\u2015\u2550\uFF3F]{3,})[ \t]*$/m, DIVIDER_LINES = new RegExp(DIVIDER_RE.source, "gm");
@@ -489,23 +546,19 @@ function toLayoutV2(d) {
     const body = [head, e.description || ""].filter(Boolean).join("\n");
     const parts = [body, ...blocks.length ? ["---", blocks.join("\n\n")] : []].join("\n").split(DIVIDER_LINES).map((x) => x.trim()).filter(Boolean);
     const inner = [];
-    // The logo sits beside the title (posts and DMs; private replies stay compact).
-    const logo = e.thumbnail?.url || (!priv ? shopIcon() : "");
+    // Posts and DMs start with a small "logo seershop" line, so the text keeps the full width. Private replies stay compact.
+    const pic = e.thumbnail?.url && !e.thumbnail.url.endsWith("/assets/logo-sm.png") ? e.thumbnail.url : "";
     parts.forEach((part, k) => {
       if (k) inner.push({ type: 14, divider: true, spacing: 1 });
-      if (k === 0 && logo) {
-        // The logo sits beside the title only. Anything from the first code block on goes below it,
-        // so the logo never covers Discord's copy icon on keys.
-        const cb = part.indexOf("```"), top = (cb >= 0 ? part.slice(0, cb) : part).trim(), rest = cb >= 0 ? part.slice(cb).trim() : "";
-        if (top) inner.push({ type: 9, components: [{ type: 10, content: top.slice(0, 4e3) }], accessory: { type: 11, media: { url: logo } } });
-        if (rest) inner.push({ type: 10, content: rest.slice(0, 4e3) });
-      } else inner.push({ type: 10, content: part.slice(0, 4e3) });
+      const text = part;
+      if (k === 0 && pic) inner.push({ type: 9, components: [{ type: 10, content: text.slice(0, 4e3) }], accessory: { type: 11, media: { url: pic } } });
+      else inner.push({ type: 10, content: text.slice(0, 4e3) });
     });
     if (e.image?.url) inner.push({ type: 12, items: [{ media: { url: e.image.url } }] });
-    // Footer: the note (when there is one) above a small "seershop · date" line.
+    // Footer: the note (when there is one) above the date.
     const ts = e.timestamp ? Math.floor(Date.parse(e.timestamp) / 1e3) : 0;
     const note = e.footer?.text && e.footer.text !== SHOP_NAME ? e.footer.text : "";
-    const foot = [note ? note.split("\n").filter(Boolean).map((x) => `-# ${x}`).join("\n") : "", !priv ? `-# **${SHOP_NAME}** \u00B7 ${ts ? `<t:${ts}:D> at <t:${ts}:t>` : ""}`.replace(/ \u00B7 $/, "") : ""].filter(Boolean).join("\n");
+    const foot = [note ? note.split("\n").filter(Boolean).map((x) => `-# ${x}`).join("\n") : "", !priv && ts ? `-# <t:${ts}:D> at <t:${ts}:t>` : ""].filter(Boolean).join("\n");
     if (foot) inner.push({ type: 14, divider: true, spacing: 1 }, { type: 10, content: foot });
     top.push({ type: 17, ...e.color != null ? { accent_color: e.color } : {}, components: inner.length ? inner : [{ type: 10, content: "\u200b" }] });
   }
@@ -987,34 +1040,39 @@ var EPHEMERAL = 64;
 var BUTTON_STYLES = { primary: 1, secondary: 2, success: 3, danger: 4 };
 var DEFAULT_PANEL = {
   title: "Products",
-  intro: "Filter by category, then choose a product to view its prices and details privately.",
+  intro: "Choose a product to see its details, or press **Order here** to buy. Only you can see what you open.",
   footer: "",
   color: "",
   perPage: 12,
   showCount: true,
   showRange: true,
-  catPlaceholder: "Filter by category",
+  catPlaceholder: "Choose a category",
   allLabel: "All products",
-  prodPlaceholder: "Choose a product \xB7 prices & details",
+  prodPlaceholder: "Choose a product to see its details",
   menuPrices: true,
   markSoldOut: true,
   soldOut: "Out of stock",
   empty: "No products are listed right now. Check back soon.",
   prevLabel: "Previous",
   nextLabel: "Next",
-  pricesHeading: "Tiers & prices",
+  pricesHeading: "Prices",
   showStock: true,
   inStockLabel: "In stock",
   showNoPrice: true,
   noPrice: "Ask staff",
   featuresHeading: "Features",
-  orderText: "To order, open a ticket in {channel}.",
+  orderText: "Press **Order here** to buy, or open a ticket in {channel}.",
+  orderButton: true,
+  orderLabel: "Order here",
+  siteLabel: "Open website",
   backLabel: "Back to Products",
   shopButton: true,
   shopLabel: "View in shop",
   optiPlace: "top",
   exclude: []
 };
+// Wording the panel used to come with. A saved panel that still has it gets the new wording.
+var OLD_PANEL = { intro: "Filter by category, then choose a product to view its prices and details privately.", catPlaceholder: "Filter by category", prodPlaceholder: "Choose a product \xB7 prices & details", pricesHeading: "Tiers & prices", orderText: "To order, open a ticket in {channel}." };
 var productKey = (category, product) => `${category}
 ${product}`;
 var s = (v, max) => (typeof v === "string" ? v.trim() : "").slice(0, max);
@@ -1077,7 +1135,7 @@ function cleanCard(d) {
 function cleanPanel(d) {
   d = d && typeof d === "object" ? d : {};
   const D = DEFAULT_PANEL;
-  const t = (k, max) => s(d[k], max) || D[k];
+  const t = (k, max) => { const v = s(d[k], max); return v && v !== OLD_PANEL[k] ? v : D[k]; };
   const on = (k) => typeof d[k] === "boolean" ? d[k] : D[k];
   const per = Math.floor(Number(d.perPage));
   const exclude = Array.isArray(d.exclude) ? [...new Set(d.exclude.filter((x) => typeof x === "string" && x.includes("\n")).map((x) => x.slice(0, 200)))].slice(0, 1e3) : [];
@@ -1105,6 +1163,9 @@ function cleanPanel(d) {
     noPrice: t("noPrice", 60),
     featuresHeading: t("featuresHeading", 80),
     orderText: t("orderText", 300),
+    orderButton: on("orderButton"),
+    orderLabel: t("orderLabel", 80),
+    siteLabel: t("siteLabel", 80),
     backLabel: t("backLabel", 80),
     shopButton: on("shopButton"),
     shopLabel: t("shopLabel", 80),
@@ -1178,69 +1239,60 @@ function buildPanel(all, panel, cat = "*", page = 1, pid = 0) {
   const slice = list.slice((page - 1) * per, page * per);
   const from = list.length ? (page - 1) * per + 1 : 0;
   const to = (page - 1) * per + slice.length;
-  const head = [`## ${panel.title}${panel.showCount ? ` (${list.length})` : ""}`];
-  if (panel.showRange) head.push(`${cat === "*" ? "All categories" : md(cat)} \xB7 Showing ${from}\u2013${to} of ${list.length}`);
+  const head = [`# ${panel.title}${panel.showCount && list.length ? ` (${list.length})` : ""}`];
   if (panel.intro) head.push(panel.intro);
   const inner = [text2(head.join("\n"))];
-  if (cats.length) {
+  if (cats.length > 1) {
     const options = [{ label: cut(`${panel.allLabel} (${products.length})`, 100), value: "*", default: cat === "*" }].concat(
-      cats.slice(0, 24).map((c) => ({
-        label: cut(`${c} (${products.filter((p) => p.category === c).length})`, 100),
-        value: c,
-        default: c === cat
-      }))
+      cats.slice(0, 24).map((c) => ({ label: cut(`${c} (${products.filter((p) => p.category === c).length})`, 100), value: c, default: c === cat }))
     );
     inner.push({ type: 1, components: [{ type: 3, custom_id: `shop:c:${pid}`, placeholder: panel.catPlaceholder, options }] });
   }
   inner.push(divider());
+  const priceOf = (p) => {
+    const n = p.tiers.map((t) => t.price).filter((x) => x != null);
+    if (!n.length) return panel.showNoPrice ? panel.noPrice : "";
+    const lo = Math.min(...n), hi = Math.max(...n);
+    return lo === hi ? pesoShort(lo) : `${pesoShort(lo)} to ${pesoShort(hi)}`;
+  };
+  const isOut = (p) => { const shown = p.tiers.filter((t) => t.showStock !== false); return panel.markSoldOut && shown.length > 0 && shown.every((t) => !t.inStock); };
   if (!slice.length) inner.push(text2(panel.empty));
   else {
+    // One section per category: the name on the left, then its price range, or that it's sold out.
     const groups = [];
-    let current = "";
-    let lines = [];
-    const flush = () => {
-      if (current) groups.push(`### ${md(current)}
-${lines.join("\n")}`);
-    };
     for (const p of slice) {
-      if (p.category !== current) {
-        flush();
-        current = p.category;
-        lines = [];
-      }
-      const shown = p.tiers.filter((t) => t.showStock !== false);
-      const soldOut = panel.markSoldOut && shown.length > 0 && shown.every((t) => !t.inStock);
-      lines.push(`\u2022 **${md(p.product)}**${soldOut ? " \xB7 " + panel.soldOut : ""}`);
+      if (!groups.length || groups[groups.length - 1].cat !== p.category) groups.push({ cat: p.category, lines: [] });
+      const note = isOut(p) ? panel.soldOut : panel.menuPrices ? priceOf(p) : "";
+      groups[groups.length - 1].lines.push(`**${md(p.product)}**${note ? ` \xB7 ${note}` : ""}`);
     }
-    flush();
-    inner.push(text2(groups.join("\n")));
-    inner.push(divider());
-    inner.push({
+    const blocks = groups.map((g) => `### ${md(g.cat)}\n${g.lines.join("\n")}`);
+    if (blocks.length <= 9) blocks.forEach((b, k) => { if (k) inner.push(divider()); inner.push(text2(b)); });
+    else inner.push(text2(blocks.join("\n")));
+    inner.push(divider(), {
       type: 1,
       components: [{
         type: 3,
         custom_id: navId("shop:p", pid, page, cat),
         placeholder: panel.prodPlaceholder,
-        options: slice.map((p) => {
-          const prices = p.tiers.map((t) => t.price).filter((n) => n != null);
-          const desc4 = [p.category, panel.menuPrices && prices.length ? `from ${pesoShort(Math.min(...prices))}` : ""].filter(Boolean).join(" \xB7 ");
-          return { label: cut(p.product, 100), value: String(p.id), description: cut(desc4, 100) };
-        })
+        options: slice.map((p) => ({ label: cut(p.product, 100), value: String(p.id), description: cut([p.category, isOut(p) ? panel.soldOut : panel.menuPrices ? priceOf(p) : ""].filter(Boolean).join(" \xB7 "), 100) }))
       }]
     });
   }
-  inner.push({
-    type: 1,
-    components: [
-      { type: 2, style: 2, label: panel.prevLabel, custom_id: navId("shop:n", pid, page - 1, cat), disabled: page <= 1 },
-      { type: 2, style: 2, label: panel.nextLabel, custom_id: navId("shop:n", pid, page + 1, cat), disabled: page >= pages }
-    ]
-  });
-  inner.push(divider(), text2(`-# Page ${page}/${pages}${panel.footer ? " \xB7 " + panel.footer : ""}`));
+  const row = [];
+  if (panel.orderButton && products.length) row.push({ type: 2, style: 3, label: panel.orderLabel, custom_id: "cart:open" });
+  if (panel.shopButton) row.push({ type: 2, style: 5, label: panel.siteLabel, url: `${siteUrl()}/shop` });
+  // Page buttons only when there is more than one page.
+  if (pages > 1) row.push(
+    { type: 2, style: 2, label: panel.prevLabel, custom_id: navId("shop:n", pid, page - 1, cat), disabled: page <= 1 },
+    { type: 2, style: 2, label: panel.nextLabel, custom_id: navId("shop:n", pid, page + 1, cat), disabled: page >= pages }
+  );
+  if (row.length) inner.push({ type: 1, components: row });
+  const foot = [pages > 1 ? `Page ${page} of ${pages}${panel.showRange ? ` \xB7 Showing ${from}\u2013${to} of ${list.length}` : ""}` : "", panel.footer].filter(Boolean).join(" \xB7 ");
+  if (foot) inner.push(text2(`-# ${foot}`));
   return {
     flags: COMPONENTS_V2,
     allowed_mentions: { parse: [] },
-    components: [{ type: 17, keep: true, ...accent(panel.color), components: inner }]
+    components: [{ type: 17, keep: true, ...accent(panel.color || "#6fd3ff"), components: inner }]
   };
 }
 function siteUrl() {
@@ -1313,15 +1365,15 @@ function buildProductView(p, orderChannelId, panel, guildId, checkoutOn, nav) {
   const inner = [], TEXT_MAX = 3400;
   let used = 0;
   const add = (t) => { used += t.length; inner.push(text2(t)); };
-  add(`## ${md(p.product)}\n-# ${md(p.category)}${p.summary ? `\n${cut(p.summary, 500)}` : ""}`);
+  add(`# ${md(p.product)}\n-# ${md(p.category)}${p.summary ? `\n${cut(p.summary, 500)}` : ""}`);
   inner.push(divider());
   const tiers = p.tiers.slice(0, 15).map((t) => {
     const price = t.price != null ? `**${pesoShort(t.price)}**` : panel.showNoPrice ? panel.noPrice : "—";
     const stock = tierStock(t, panel);
     const bun = t.bundleQty > 1 ? `\n-# ${t.bundleQty} \xD7 ${md(t.bundleOf)}${t.price != null ? ` \xB7 ${pesoShort(Math.round(t.price / t.bundleQty * 100) / 100)} each` : ""}` : "";
-    return `**${md(t.tier)}** — ${price}${stock ? ` \xB7 ${stock}` : ""}${bun}`;
+    return `**${md(t.tier)}** \xB7 ${price}${stock ? ` \xB7 ${stock}` : ""}${bun}`;
   });
-  add(`### Prices\n${tiers.join("\n")}`);
+  add(`### ${panel.pricesHeading}\n${tiers.join("\n")}`);
   const groups = p.groups.filter((g) => g.items.length);
   let more = 0;
   for (const g of groups) {
@@ -1350,7 +1402,7 @@ function buildProductView(p, orderChannelId, panel, guildId, checkoutOn, nav) {
   if (orderChannelId && guildId) row.push({ type: 2, style: 5, label: "Open a ticket", url: `https://discord.com/channels/${guildId}/${orderChannelId}` });
   if (panel.shopButton) row.push({ type: 2, style: 5, label: panel.shopLabel, url: p.id < 0 ? `${siteUrl()}/optimization` : `${siteUrl()}/shop?q=${encodeURIComponent(p.product)}` });
   if (row.length) inner.push({ type: 1, components: row });
-  return { components: [{ type: 17, keep: true, ...accent(panel.color), components: inner }], allowed_mentions: { parse: [] } };
+  return { components: [{ type: 17, keep: true, ...accent(panel.color || "#6fd3ff"), components: inner }], allowed_mentions: { parse: [] } };
 }
 function buildProductEmbed(p, orderChannelId, panel, guildId = null, checkoutOn = false) {
   const fields = [];
@@ -1799,8 +1851,11 @@ async function buildQuote(items, codeText, member = null) {
   const subtotal = round2(lines.reduce((a, l) => a + l.line, 0));
   let discount = 0, code = null, codeError = null;
   if (codeText) {
-    code = await findCode(codeText);
-    if (!code) codeError = "That code doesn't exist.";
+    // One coupon per order: a list of codes is refused instead of guessing which one to use.
+    const several = /[,;+&|/]/.test(codeText);
+    code = several ? null : await findCode(codeText);
+    if (several) codeError = "Only one coupon can be used per order. Enter one code.";
+    else if (!code) codeError = "That code doesn't exist.";
     else {
       const problem = codeProblem(code);
       if (problem) codeError = problem;
@@ -2366,7 +2421,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v79";
+var SITE_VERSION = "v83";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -4678,10 +4733,16 @@ async function tx(key, vars = {}) {
   return t.replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? String(vars[k]) : m);
 }
 async function handleBotTextsGet() {
-  return json({ texts: await getSetting("bot_texts").then((r) => { try { return JSON.parse(r || "{}") || {}; } catch { return {}; } }), list: BOT_TEXTS.map(([group, key, where, def, vars]) => ({ group, key, where, def, vars })) });
+  return json({ place: await getSetting("logo_place") === "top" ? "top" : "bottom", texts: await getSetting("bot_texts").then((r) => { try { return JSON.parse(r || "{}") || {}; } catch { return {}; } }), list: BOT_TEXTS.map(([group, key, where, def, vars]) => ({ group, key, where, def, vars })) });
 }
 async function handleBotTextsSave(req, me) {
   const b = await req.json().catch(() => ({}));
+  if (b.place) {
+    logoPlace = b.place === "top" ? "top" : "bottom";
+    await setSetting("logo_place", logoPlace);
+    await db.insert(auditLogs).values({ type: "CATALOG", item: "Logo line in bot posts", admin: me, note: logoPlace === "top" ? "At the top" : "At the bottom" });
+    return json({ ok: true, place: logoPlace });
+  }
   const out = {};
   for (const [, key] of BOT_TEXTS) { const v = typeof b.texts?.[key] === "string" ? b.texts[key].trim().slice(0, 1500) : ""; if (v && v !== BOT_TEXT_DEFAULT[key]) out[key] = v; }
   await setSetting("bot_texts", JSON.stringify(out));
@@ -6132,7 +6193,7 @@ async function handleCartInteraction(i, context) {
   if (i.type === 3 && act === "add") return Response.json({ type: 9, data: { custom_id: "cart:addok", title: "Add to your order", components: [
     { type: 18, label: "How many?", component: { type: 4, custom_id: "qty", style: 1, value: "1", min_length: 1, max_length: 2, required: true } }] } });
   if (i.type === 3 && act === "code") return Response.json({ type: 9, data: { custom_id: "cart:codeok", title: "Add a coupon", components: [
-    { type: 18, label: "Discount code", description: "Leave it empty to remove the coupon", component: { type: 4, custom_id: "code", style: 1, max_length: 40, required: false } }] } });
+    { type: 18, label: "Discount code", description: "One coupon per order. Leave it empty to remove it.", component: { type: 4, custom_id: "code", style: 1, max_length: 40, required: false } }] } });
   if (i.type === 3 && act === "go") return Response.json({ type: 9, data: { custom_id: "cart:gook", title: "Confirm your order", components: [
     pickOne("How will you pay?", "pay", PAY_WITH, "Choose one"),
     { type: 18, label: "Note for staff (optional)", component: { type: 4, custom_id: "note", style: 2, max_length: 300, required: false } }] } });
@@ -7484,33 +7545,52 @@ async function staffRoute(path, m, req, me) {
 // Called by the Worker's cron trigger: sticky messages every minute, the rest every 5 minutes.
 // Posts the bot sent before the newer layout still show their dividers as dashes. This goes through each post channel once
 // and switches the bot's own recent posts over, with the same text and buttons. Nobody is pinged.
+// What Discord returns for a message, reduced to what it accepts back.
+var cleanParts = (c) => Array.isArray(c) ? c.map(cleanParts) : c && typeof c === "object" ? c.proxy_url !== void 0 && c.url ? { url: c.url } : Object.fromEntries(Object.entries(c).filter(([k, v]) => k !== "id" && v !== null).map(([k, v]) => [k, cleanParts(v)])) : c;
+var logoPart = (c) => c.type === 9 && /\/assets\/logo-sm\.png/.test(c.accessory?.media?.url || "");
+// The same post with the logo line where it belongs now; null when it is already right.
+function rebrand(m) {
+  if (!((m.flags || 0) & COMPONENTS_V2)) return null;
+  const now = cleanParts(m.components || []);
+  if (!now.some((b) => b.type === 17)) return null;
+  const next = brandBoxes(now.map((b) => b.type !== 17 ? b : { ...b, components: b.components.flatMap((c) => logoPart(c) ? c.components : [c]) })).map((b) => b.type === 17 ? { ...b, keep: true } : b);
+  const text = (l) => JSON.stringify(l, (k, v) => k === "keep" ? void 0 : v);
+  return text(now) === text(next) ? null : { flags: COMPONENTS_V2, components: next, allowed_mentions: { parse: [] } };
+}
 async function upgradeOldPosts() {
-  const st = await getJsonSetting("layout_upgrade", {}).catch(() => ({})), token = botToken();
-  if (st.done || !token) return 0;
+  let st = await getJsonSetting("layout_upgrade3", {}).catch(() => ({})); const token = botToken();
+  if (st.place !== logoPlace) st = { place: logoPlace };
+  if (st.done || !token || !logoTag) return 0;
   const me = Buffer.from(token.split(".")[0], "base64").toString();
   const rows = await db.select({ c: botMessages.channelId }).from(botMessages).where(isNotNull(botMessages.messageId));
   const gws = await db.select({ c: giveaways.channelId }).from(giveaways).orderBy(desc3(giveaways.id)).limit(20);
   const chans = [...new Set([await getSetting("verify_channel_id"), ...rows.map((r) => r.c), ...gws.map((r) => r.c), await getVouchChannelId()].filter(isId2))];
   const seen = new Set(st.seen || []), ch = chans.find((c) => !seen.has(c));
-  if (!ch) { await setSetting("layout_upgrade", JSON.stringify({ done: 1 })); return 0; }
+  if (!ch) { await setSetting("layout_upgrade3", JSON.stringify({ done: 1, place: logoPlace })); return 0; }
   const bad = new Set(st.bad || []);
   const r = await discordGet(`/channels/${ch}/messages?limit=100`).catch(() => null);
-  const old = (Array.isArray(r?.data) ? r.data : []).filter((m) => String(m.author?.id) === me && !((m.flags || 0) & COMPONENTS_V2) && m.embeds?.length && m.embeds.every((e) => !e.type || e.type === "rich") && !m.attachments?.length && !bad.has(m.id));
+  const old = (Array.isArray(r?.data) ? r.data : []).filter((m) => String(m.author?.id) === me && !bad.has(m.id) && (rebrand(m) || !((m.flags || 0) & COMPONENTS_V2) && m.embeds?.length && m.embeds.every((e) => !e.type || e.type === "rich") && !m.attachments?.length));
   let n = 0;
-  for (const m of old.slice(0, 8)) {
+  for (const found of old.slice(0, 8)) {
+    // Older posts still say "Seer Shop"; the name is one word now.
+    const m = JSON.parse(JSON.stringify(found).replace(/Seer ?Shop/g, SHOP_NAME));
     const pick = (e) => ({ title: e.title, url: e.url, description: e.description, color: e.color, fields: e.fields, timestamp: e.timestamp, image: e.image?.url ? { url: e.image.url } : void 0, thumbnail: e.thumbnail?.url ? { url: e.thumbnail.url } : void 0, author: e.author?.name ? { name: e.author.name } : void 0, footer: e.footer?.text ? { text: e.footer.text } : void 0 });
-    const strip = (c) => Array.isArray(c) ? c.map(strip) : c && typeof c === "object" ? Object.fromEntries(Object.entries(c).filter(([k]) => k !== "id").map(([k, v]) => [k, strip(v)])) : c;
-    const body = styleMsg({ content: m.content || "", embeds: m.embeds.map(pick), components: strip(m.components || []), allowed_mentions: { parse: [] } });
+    const strip = cleanParts;
+    const body = rebrand(m) || styleMsg({ content: m.content || "", embeds: m.embeds.map(pick), components: strip(m.components || []), allowed_mentions: { parse: [] } });
     const x = (body.flags & COMPONENTS_V2) ? await discordSend("PATCH", `/channels/${ch}/messages/${m.id}`, body) : { ok: false };
-    if (x.ok) n++; else if (x.status !== 429) bad.add(m.id);
+    if (x.ok) n++;
+    // Each post is handled once, whether or not Discord took the change.
+    if (x.status !== 429) bad.add(m.id);
   }
   if (old.length <= 8) seen.add(ch);
-  await setSetting("layout_upgrade", JSON.stringify({ seen: [...seen], bad: [...bad].slice(-200) }));
+  await setSetting("layout_upgrade3", JSON.stringify({ place: logoPlace, seen: [...seen], bad: [...bad].slice(-200) }));
   return n;
 }
 async function scheduledTick(minute) {
   await ensureDbSchema();
   await restickAll().catch((e) => console.error("sticky messages", e));
+  await uploadLogo().catch((e) => console.error("logo emoji", e));
+  if (await getSetting("panel_look") !== `82${logoPlace}${logoTag ? 1 : 0}`) { await refreshProductsPanels(); await setSetting("panel_look", `82${logoPlace}${logoTag ? 1 : 0}`); }
   if (minute % 5 !== 0) await upgradeOldPosts().catch((e) => console.error("old posts", e));
   if (minute % 5 === 0) {
     await handleCron(new Request("https://worker.internal/api/cron", { method: "POST", headers: { "x-cron-key": secretFor("cron") } }));
