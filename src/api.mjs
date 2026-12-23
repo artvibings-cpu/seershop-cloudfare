@@ -444,7 +444,7 @@ function styleMsg(d, opt = {}) {
   const out = { ...d };
   let embeds = Array.isArray(out.embeds) ? out.embeds.slice() : null;
   if (typeof out.content === "string" && out.content.trim()) {
-    const m = out.content.match(/^((?:\s*<@[!&]?\d+>)+)\s*/);
+    const m = out.content.match(/^((?:\s*(?:<@[!&]?\d+>|@everyone))+)\s*/);
     const pings = m ? m[1].trim().replace(/\s+/g, " ") : "";
     const rest = out.content.slice(m ? m[0].length : 0).trim();
     if (rest) {
@@ -2366,7 +2366,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v78";
+var SITE_VERSION = "v79";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -6825,6 +6825,7 @@ async function editGiveaway(b, me) {
   if (posts.length) meta.wins = posts;
   await gwMetaSave(g.id, meta);
   const r = await gwRefresh(row);
+  await gwAnnounceEdit(row, meta);
   let wins = 0;
   for (const w of posts) {
     // A post whose winners were all replaced keeps what it said.
@@ -6835,6 +6836,24 @@ async function editGiveaway(b, me) {
   await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${row.prize}`, admin: me, note: "Edited" });
   if (r && !r.ok) throw new HttpError(502, r.status === 404 ? "Saved, but the giveaway post was deleted in Discord." : "Saved, but Discord didn't accept the change to the post. Try again in a minute.");
   return json({ ok: true, giveaway: gwView(row, await gwCount(g.id)), wins });
+}
+// The short post in another channel (like #chat) that points members to a giveaway. Only the first send pings.
+async function gwAnnounceMessage(g, meta, ping) {
+  const guild = await shopGuildId(), a = meta.announce, on = g.status === "running", allow = meta.allow || [];
+  const lines = [`**${g.prize}**`];
+  if (on) lines.push(`Ends <t:${unix(g.endsAt)}:R> \u00B7 ${g.winners} winner${g.winners === 1 ? "" : "s"}`, `Who can join: ${allow.length ? allow.map((r) => `<@&${r}>`).join(" ") : "Everyone"}`);
+  else lines.push((g.winnerIds || []).length ? `Congratulations to ${g.winnerIds.map((w) => `<@${w}>`).join(" ")}!` : "Nobody joined this time.");
+  const all = ping && a.ping === "everyone", role = ping && isId2(a.ping) ? a.ping : null;
+  return {
+    content: all ? "@everyone" : role ? `<@&${role}>` : "",
+    allowed_mentions: all ? { parse: ["everyone"] } : role ? { roles: [role] } : { parse: [] },
+    embeds: [{ title: on ? "New giveaway" : "Giveaway ended", description: lines.join("\n"), color: on ? 0x5cf0b5 : 0x4e5058 }],
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: on ? "Join the giveaway" : "See the winners", url: `https://discord.com/channels/${guild}/${g.channelId}/${g.messageId}` }] }]
+  };
+}
+async function gwAnnounceEdit(g, meta) {
+  const a = meta.announce;
+  if (a?.id) await discordSend("PATCH", `/channels/${a.channelId}/messages/${a.id}`, await gwAnnounceMessage(g, meta, false)).catch((e) => console.error("giveaway announcement", e));
 }
 var gwTexts = (b) => ({ winTitle: str(b.winTitle, "Winners title", 150, false) || "", winText: str(b.winText, "Winners message", 1e3, false) || "", howText: str(b.howText, "How to claim", 1e3, false) || "", endText: str(b.endText, "Ended note", 1e3, false) || "" });
 function gwOptions(b) {
@@ -6871,6 +6890,7 @@ async function endGiveaway(id, by, reroll = false) {
   await gwMetaSave(id, meta);
   const [row] = await db.update(giveaways).set({ status: "ended", winnerIds, endedAt: /* @__PURE__ */ new Date() }).where(eq8(giveaways.id, id)).returning();
   await gwRefresh(row);
+  await gwAnnounceEdit(row, meta);
   if (winnerIds.length) await gwWinPost(row, meta, winnerIds);
   await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${g.prize}`, admin: by, note: "Ended" });
   return row;
@@ -6889,6 +6909,7 @@ async function gwReplace(g, meta, out, why, by) {
   await gwMetaSave(g.id, meta);
   const [row] = await db.update(giveaways).set({ winnerIds }).where(eq8(giveaways.id, g.id)).returning();
   await gwRefresh(row);
+  await gwAnnounceEdit(row, meta);
   const reason = out.map((w) => `<@${w}>`).join(", ") + ` ${why}.`;
   if (fresh.length) await gwWinPost(row, meta, fresh, reason);
   else await discordSend("POST", `/channels/${g.channelId}/messages`, { embeds: [{ title: "No new winner", description: `**${g.prize}**\nEveryone who joined has already been picked.\n---\n-# ${reason}`, color: 0x4e5058 }], allowed_mentions: { parse: [] }, ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {} });
@@ -6934,7 +6955,7 @@ async function listGiveaways() {
     out.push({ ...gwView(g, by.get(g.id) || 0), winnerNames: (g.winnerIds || []).map((w) => names.get(w) || w), claims, deadlines: Object.fromEntries(Object.entries(meta.deadlines).map(([k, v]) => [k, manilaTime(new Date(v))])),
       claimHours: meta.claimHours, notify: meta.notify !== false, winTitle: meta.winTitle || "", winText: meta.winText || "", howText: meta.howText || "", endText: meta.endText || "", roles: meta.roles, allow: meta.allow || [], deny: meta.deny || [], image: meta.image, rerolls: meta.log.map((l) => ({ old: names.get(l.old) || l.old, new: l.new ? names.get(l.new) || l.new : null, why: l.why, time: manilaTime(new Date(l.at)) })) });
   }
-  return json({ giveaways: out });
+  return json({ giveaways: out, announce: await getJsonSetting("gw_announce", null) });
 }
 async function giveawayEntriesRoute(req) {
   const id = Number(new URL(req.url).searchParams.get("id")) || 0;
@@ -6965,8 +6986,18 @@ async function saveGiveaway(req, me) {
     throw new HttpError(502, r.status === 403 ? "The bot can't post in that channel." : "Discord didn't accept the giveaway. Try again.");
   }
   const [row] = await db.update(giveaways).set({ messageId: String(r.data.id) }).where(eq8(giveaways.id, g.id)).returning();
+  // Tell the chat channel about it. If that fails, the giveaway itself is still up.
+  let warning = "";
+  if (b.announce !== undefined) await setSetting("gw_announce", JSON.stringify({ channelId: isId2(b.announce?.channelId) ? b.announce.channelId : "", ping: b.announce?.ping === "everyone" || isId2(b.announce?.ping) ? String(b.announce.ping) : "none" }));
+  if (isId2(b.announce?.channelId)) {
+    meta.announce = { channelId: String(b.announce.channelId), ping: b.announce.ping === "everyone" || isId2(b.announce.ping) ? String(b.announce.ping) : "none" };
+    const x = await discordSend("POST", `/channels/${meta.announce.channelId}/messages`, await gwAnnounceMessage(row, meta, true));
+    if (x.ok && x.data?.id) meta.announce.id = String(x.data.id);
+    else { delete meta.announce; warning = x.status === 403 ? "The giveaway is posted, but the bot can't send messages in the announcement channel." : "The giveaway is posted, but the announcement couldn't be sent."; }
+    await gwMetaSave(g.id, meta);
+  }
   await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${prize}`, admin: me, note: `Posted, ${winners} winner(s), ends ${manilaTime(endsAt)}` });
-  return json({ ok: true, giveaway: gwView(row, 0) });
+  return json({ ok: true, giveaway: gwView(row, 0), warning });
 }
 async function giveawayAction(req, me) {
   const b = await req.json().catch(() => ({}));
@@ -6977,6 +7008,8 @@ async function giveawayAction(req, me) {
     const [g] = await db.update(giveaways).set({ status: "cancelled", endedAt: /* @__PURE__ */ new Date() }).where(eq8(giveaways.id, id)).returning();
     if (!g) throw new HttpError(404, "That giveaway no longer exists.");
     if (g.messageId) await discordSend("DELETE", `/channels/${g.channelId}/messages/${g.messageId}`);
+    const an = (await gwMeta(id)).announce;
+    if (an?.id) await discordSend("DELETE", `/channels/${an.channelId}/messages/${an.id}`).catch(() => {});
     await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${g.prize}`, admin: me, note: "Cancelled" });
     return json({ ok: true });
   }

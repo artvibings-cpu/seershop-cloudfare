@@ -1805,6 +1805,9 @@
             <label class="check-row"><input id="gw-notify" type="checkbox" checked onchange="gwPv()" /> Notify these roles</label>
             <div class="hint">The roles show inside the giveaway box. Discord only sends a notification when the ping is in the message text, so with this on the ping also sits just above the box.</div>
             </div>
+            <div data-gwnew><label for="gw-ac">Also announce it in</label>
+              <div class="edit-grid"><div><select id="gw-ac" onchange="gwAnnUI()"></select></div><div><select id="gw-ap" aria-label="Who to ping in the announcement" onchange="gwAnnUI()"></select></div></div>
+              <div class="sub" id="gw-an-h" style="margin:-4px 0 12px"></div></div>
             <details class="gw-txt" id="gw-txt"><summary>Texts when it ends <span class="sub">(optional)</span></summary>
               <div class="sub" style="margin:8px 0 12px">Leave a box empty to use the usual text. You can write <code>{prize}</code>, <code>{winners}</code> and <code>{count}</code>.</div>
               <label for="gw-wt">Winners post: title</label><input id="gw-wt" type="text" maxlength="150" placeholder="We have {count} winners" autocomplete="off" oninput="gwPvTab('win')" />
@@ -5539,7 +5542,18 @@
       const ch = document.getElementById("gw-ch");
       if (!ch.options.length) ch.innerHTML = channelOptions("", "Choose a channel", "giveaway");
       if (!document.getElementById("gw-end").value) gwIn(24);
-      try { GW = (await api("/api/giveaways")).giveaways; } catch (x) { toast(x.message); return; }
+      let ann = null;
+      try { const r = await api("/api/giveaways"); GW = r.giveaways; ann = r.announce; } catch (x) { toast(x.message); return; }
+      const ac = document.getElementById("gw-ac"), ap = document.getElementById("gw-ap");
+      if (!ac.options.length) {
+        // Your last choice comes back; the first time it picks your chat channel and the Member role.
+        const chat = (DC.channels || []).find(c => c.type !== 4 && !c.priv && /chat|general|lounge/i.test(c.name)), mem = (DC.roles || []).find(r => /^members?$/i.test(r.name));
+        ac.innerHTML = channelOptions("", "Don't announce it");
+        ap.innerHTML = `<option value="none">Don't ping anyone</option><option value="everyone">@everyone</option>` + (DC.roles || []).filter(r => r.name !== "@everyone").map(r => `<option value="${esc(r.id)}">@${esc(r.name)}</option>`).join("");
+        ac.value = ann ? ann.channelId || "" : chat ? chat.id : ""; ap.value = ann ? ann.ping : mem ? mem.id : "none";
+        if (ac.selectedIndex < 0) ac.selectedIndex = 0; if (ap.selectedIndex < 0) ap.selectedIndex = 0;
+        gwAnnUI();
+      }
       renderGiveaways();
     }
     function renderGiveaways() {
@@ -5656,6 +5670,10 @@
       if (ended || (g && (g.winTitle || g.winText || g.howText || g.endText))) document.getElementById("gw-txt").open = true;
       gwAccess(allow.length ? "roles" : "all"); GWPV = ended ? "ended" : "post"; gwPvTab(GWPV); gwBanner();
     }
+    function gwAnnUI() {
+      const ac = document.getElementById("gw-ac"), ap = document.getElementById("gw-ap"), on = !!ac.value; ap.disabled = !on;
+      document.getElementById("gw-an-h").textContent = !on ? "" : `A short post with a Join button goes to #${chName(ac.value)}${ap.value === "none" ? "." : ` and pings ${ap.options[ap.selectedIndex].text} once.`} It changes to "Giveaway ended" when it's over.`;
+    }
     function gwEdit(id) { const g = GW.find(x => x.id === id); if (!g) return; gwMode(g); document.getElementById("gw-h").scrollIntoView({ behavior: "smooth", block: "center" }); }
     function gwEditStop() { gwMode(null); }
     async function gwCreate(e) {
@@ -5669,7 +5687,10 @@
       body.allow = gwAllow(); body.deny = gwPicked("gw-deny");
       if (GWA === "roles" && !body.allow.length) return toast("Tick at least one role under Who can join, or choose Everyone.");
       body.roles = gwRolesPicked(); body.notify = document.getElementById("gw-notify").checked; body.claimHours = Number(document.getElementById("gw-claim").value) || 12;
-      if (GWE ? !await ask(`Update the "${body.prize}" giveaway in Discord? Nobody is pinged again.${GWE.status === "running" && GWE.entries ? ` The ${GWE.entries} ${GWE.entries === 1 ? "person" : "people"} who joined stay in.` : ""}`) : !await ask(`Post the "${body.prize}" giveaway in #${chName(body.channelId)}?${body.roles.length && body.notify ? ` It pings ${body.roles.length} role${body.roles.length > 1 ? "s" : ""}.` : ""} ${body.allow.length ? `Only ${body.allow.length} role${body.allow.length > 1 ? "s" : ""} can join.` : "Everyone can join."}${body.deny.length ? ` ${body.deny.length} role${body.deny.length > 1 ? "s are" : " is"} blocked.` : ""}`)) return;
+      const ac = document.getElementById("gw-ac"), ap = document.getElementById("gw-ap");
+      if (!GWE) body.announce = { channelId: ac.value, ping: ap.value };
+      const annQ = !GWE && ac.value ? ` It's also announced in #${chName(ac.value)}${ap.value === "none" ? "" : `, pinging ${ap.options[ap.selectedIndex].text}`}.` : "";
+      if (GWE ? !await ask(`Update the "${body.prize}" giveaway in Discord? Nobody is pinged again.${GWE.status === "running" && GWE.entries ? ` The ${GWE.entries} ${GWE.entries === 1 ? "person" : "people"} who joined stay in.` : ""}`) : !await ask(`Post the "${body.prize}" giveaway in #${chName(body.channelId)}?${body.roles.length && body.notify ? ` It pings ${body.roles.length} role${body.roles.length > 1 ? "s" : ""}.` : ""} ${body.allow.length ? `Only ${body.allow.length} role${body.allow.length > 1 ? "s" : ""} can join.` : "Everyone can join."}${body.deny.length ? ` ${body.deny.length} role${body.deny.length > 1 ? "s are" : " is"} blocked.` : ""}${annQ}`)) return;
       const btn = document.getElementById("btn-gw"); setBusy(btn, true);
       try {
         const bg = document.getElementById("gw-bg").value;
@@ -5678,7 +5699,7 @@
           const cv = document.getElementById("gw-cv"); let out = cv.toDataURL("image/webp", .9); if (!out.startsWith("data:image/webp")) out = cv.toDataURL("image/jpeg", .9);
           body.image = (await api("/api/media", { image: out })).url;
         }
-        await api("/api/giveaways", body); toast(GWE ? "Giveaway updated" : "Giveaway posted");
+        const res = await api("/api/giveaways", body); toast(res.warning || (GWE ? "Giveaway updated" : "Giveaway posted"));
         if (GWE) gwMode(null); else ["gw-prize", "gw-desc", "gw-wt", "gw-wm", "gw-wh", "gw-et"].forEach(id => { document.getElementById(id).value = ""; });
         loadGiveaways(); }
       catch (x) { toast(x.message); }
