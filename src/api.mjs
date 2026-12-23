@@ -468,7 +468,8 @@ function v2Fits(d) {
   const parts = d.embeds.reduce((n, e) => n + 2 + ((e.description || "").match(DIVIDER_LINES) || []).length * 2 + (e.image ? 1 : 0) + (e.footer ? 2 : 0), 0) + (d.components || []).reduce((n, r) => n + 1 + (r.components || []).length, 0);
   return text <= 3800 && parts <= 38;
 }
-var DIVIDER_RE = /^\s*(?:---|\u2501{3,})\s*$/m, DIVIDER_LINES = /^\s*(?:---|\u2501{3,})\s*$/gm;
+// "---" is a divider, and so is any typed line of dashes, underscores or line characters.
+var DIVIDER_RE = /^[ \t]*(?:-{3,}|_{3,}|={3,}|[\u2500-\u2503\u2013\u2014\u2015\u2550\uFF3F]{3,})[ \t]*$/m, DIVIDER_LINES = new RegExp(DIVIDER_RE.source, "gm");
 function toLayoutV2(d) {
   const { embeds, content, ...rest } = d;
   const priv = !!(rest.flags & 64);
@@ -534,6 +535,8 @@ async function discordSend(method, path, body, classic = false) {
   const raw = body;
   if (body && (method === "POST" || method === "PATCH") && MSG_PATH.test(path)) body = styleMsg(body, { v2: !classic });
   const wasV2 = !classic && body !== raw && body && (body.flags & COMPONENTS_V2) && !(raw.flags & COMPONENTS_V2);
+  // An older message only switches to the newer layout if its old text and embeds are cleared in the same edit.
+  if (method === "PATCH" && body && (body.flags & COMPONENTS_V2)) body = { ...body, content: null, embeds: [] };
   const token = botToken();
   if (!token) return { ok: false, status: 0, data: { message: "Bot token is not configured" } };
   try {
@@ -2363,7 +2366,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v77";
+var SITE_VERSION = "v78";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -2693,16 +2696,30 @@ async function verifySettings() {
   return { channelId: isId2(ch) ? ch : null, roleId: isId2(role) ? role : null, title: title || VERIFY_DEFAULTS.title, text: text || "", button: button || VERIFY_DEFAULTS.button, messageId: isId2(msg) ? msg : null,
     roles: (Array.isArray(list) ? list : []).filter((r) => r && isId2(r.roleId)).map((r) => ({ roleId: String(r.roleId), text: String(r.text || "") })) };
 }
-function verifyMessage(v, tosFallback) {
-  const text = (v.text || tosFallback || "Please read our terms, then view the roles to agree.").slice(0, 4e3);
-  return {
-    embeds: [{ title: v.title.slice(0, 256), description: text, color: BRAND_COLOR, footer: { text: `View the roles first, then press "${v.button}" to unlock the server` } }],
-    components: [{ type: 1, components: [
-      { type: 2, style: 3, label: v.button.slice(0, 80), custom_id: "tos:agree" },
-      { type: 2, style: 2, label: "Roles", custom_id: "tos:roles" }
-    ] }],
-    allowed_mentions: { parse: [] }
-  };
+// Discord's newer layout holds about 3,700 characters, so long terms are split over several posts (at a divider or line). The last one has the buttons.
+function tosParts(text) {
+  const max = 3400, out = []; let cur = "", lines = 0;
+  for (const raw of text.split("\n")) for (const line of raw.match(/[\s\S]{1,3000}/g) || [""]) {
+    const div = DIVIDER_RE.test(line);
+    if (cur && (cur.length + line.length + 1 > max || lines >= 14 || div && cur.length > max * .8)) { out.push(cur.trim()); cur = ""; lines = 0; if (div) continue; }
+    cur += (cur ? "\n" : "") + line; if (div) lines++;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out.length ? out : [text];
+}
+function verifyMessages(v, tosFallback) {
+  const parts = tosParts((v.text || tosFallback || "Please read our terms, then view the roles to agree.").slice(0, 6e3));
+  return parts.map((text, k) => {
+    const last = k === parts.length - 1;
+    return {
+      embeds: [{ ...k ? {} : { title: v.title.slice(0, 256) }, description: text, color: BRAND_COLOR, ...last ? { footer: { text: `View the roles first, then press "${v.button}" to unlock the server` } } : {} }],
+      components: last ? [{ type: 1, components: [
+        { type: 2, style: 3, label: v.button.slice(0, 80), custom_id: "tos:agree" },
+        { type: 2, style: 2, label: "Roles", custom_id: "tos:roles" }
+      ] }] : [],
+      allowed_mentions: { parse: [] }
+    };
+  });
 }
 function verifyRolesReply(v, done) {
   const lines = v.roles.map((r) => `**<@&${r.roleId}>**\n${cut(r.text, 200) || "\u200B"}`);
@@ -2717,24 +2734,32 @@ async function saveVerify(req, me) {
   if (!isId2(channelId)) throw new HttpError(400, "Choose the TOS channel.");
   if (!isId2(roleId)) throw new HttpError(400, "Choose the member role to give.");
   const title = str(b.title, "Title", 256, false) || VERIFY_DEFAULTS.title;
-  const text = str(b.text, "Terms text", 4e3, false);
+  const text = str(b.text, "Terms text", 6e3, false);
   const button = str(b.button, "Button text", 80, false) || VERIFY_DEFAULTS.button;
   const roles = (Array.isArray(b.roles) ? b.roles : []).filter((r) => r && isId2(String(r.roleId || ""))).slice(0, 15).map((r) => ({ roleId: String(r.roleId), text: String(r.text || "").trim().slice(0, 200) }));
   if (!roles.length) throw new HttpError(400, "Add at least one role to the roles list, so members have something to view before agreeing.");
   const old = await verifySettings();
   const v = { channelId, roleId, title, text, button, roles };
-  const msg = verifyMessage(v, await getSetting("tos_text"));
-  let messageId = old.messageId && old.channelId === channelId ? old.messageId : null;
-  if (messageId) {
-    const r = await discordSend("PATCH", `/channels/${channelId}/messages/${messageId}`, msg);
-    if (!r.ok) messageId = null;
+  const msgs = verifyMessages(v, await getSetting("tos_text"));
+  const extra = String(await getSetting("verify_extra") || "").split(",").filter(isId2), oldIds = old.messageId ? [...extra, old.messageId] : [];
+  let ids = [];
+  // Same number of posts in the same channel: edit them. Otherwise post fresh ones in order and remove the old.
+  if (oldIds.length === msgs.length && old.channelId === channelId) {
+    for (let k = 0; k < msgs.length; k++) { const r = await discordSend("PATCH", `/channels/${channelId}/messages/${oldIds[k]}`, msgs[k]); if (!r.ok) { ids = []; break; } ids.push(oldIds[k]); }
   }
-  if (!messageId) {
-    const r = await discordSend("POST", `/channels/${channelId}/messages`, msg);
-    if (!r.ok) throw new HttpError(502, r.status === 403 ? "The bot can't post in that channel. Give it View Channel, Send Messages and Embed Links there." : "Discord didn't accept the TOS post. Try again.");
-    messageId = String(r.data.id);
-    if (old.messageId && old.channelId) await discordSend("DELETE", `/channels/${old.channelId}/messages/${old.messageId}`).catch(() => {});
+  if (!ids.length) {
+    for (const m of msgs) {
+      const r = await discordSend("POST", `/channels/${channelId}/messages`, m);
+      if (!r.ok) {
+        for (const x of ids) await discordSend("DELETE", `/channels/${channelId}/messages/${x}`).catch(() => {});
+        throw new HttpError(502, r.status === 403 ? "The bot can't post in that channel. Give it View Channel, Send Messages and Embed Links there." : "Discord didn't accept the TOS post. Try again.");
+      }
+      ids.push(String(r.data.id));
+    }
+    if (old.channelId) for (const x of oldIds) await discordSend("DELETE", `/channels/${old.channelId}/messages/${x}`).catch(() => {});
   }
+  const messageId = ids[ids.length - 1];
+  await setSetting("verify_extra", ids.slice(0, -1).join(","));
   for (const [k, val] of Object.entries({ verify_channel_id: channelId, verify_role_id: roleId, verify_title: title, verify_text: text, verify_button: button, verify_message_id: messageId, verify_roles: JSON.stringify(roles) })) await setSetting(k, val);
   await db.insert(auditLogs).values({ type: "CATALOG", item: "Terms of Service post", admin: me, note: old.messageId ? "Updated" : "Posted" });
   return json({ ok: true, messageId, updated: !!(old.messageId && old.messageId === messageId) });
@@ -7424,9 +7449,36 @@ async function staffRoute(path, m, req, me) {
   return json({ error: "Not found" }, 404);
 }
 // Called by the Worker's cron trigger: sticky messages every minute, the rest every 5 minutes.
+// Posts the bot sent before the newer layout still show their dividers as dashes. This goes through each post channel once
+// and switches the bot's own recent posts over, with the same text and buttons. Nobody is pinged.
+async function upgradeOldPosts() {
+  const st = await getJsonSetting("layout_upgrade", {}).catch(() => ({})), token = botToken();
+  if (st.done || !token) return 0;
+  const me = Buffer.from(token.split(".")[0], "base64").toString();
+  const rows = await db.select({ c: botMessages.channelId }).from(botMessages).where(isNotNull(botMessages.messageId));
+  const gws = await db.select({ c: giveaways.channelId }).from(giveaways).orderBy(desc3(giveaways.id)).limit(20);
+  const chans = [...new Set([await getSetting("verify_channel_id"), ...rows.map((r) => r.c), ...gws.map((r) => r.c), await getVouchChannelId()].filter(isId2))];
+  const seen = new Set(st.seen || []), ch = chans.find((c) => !seen.has(c));
+  if (!ch) { await setSetting("layout_upgrade", JSON.stringify({ done: 1 })); return 0; }
+  const bad = new Set(st.bad || []);
+  const r = await discordGet(`/channels/${ch}/messages?limit=100`).catch(() => null);
+  const old = (Array.isArray(r?.data) ? r.data : []).filter((m) => String(m.author?.id) === me && !((m.flags || 0) & COMPONENTS_V2) && m.embeds?.length && m.embeds.every((e) => !e.type || e.type === "rich") && !m.attachments?.length && !bad.has(m.id));
+  let n = 0;
+  for (const m of old.slice(0, 8)) {
+    const pick = (e) => ({ title: e.title, url: e.url, description: e.description, color: e.color, fields: e.fields, timestamp: e.timestamp, image: e.image?.url ? { url: e.image.url } : void 0, thumbnail: e.thumbnail?.url ? { url: e.thumbnail.url } : void 0, author: e.author?.name ? { name: e.author.name } : void 0, footer: e.footer?.text ? { text: e.footer.text } : void 0 });
+    const strip = (c) => Array.isArray(c) ? c.map(strip) : c && typeof c === "object" ? Object.fromEntries(Object.entries(c).filter(([k]) => k !== "id").map(([k, v]) => [k, strip(v)])) : c;
+    const body = styleMsg({ content: m.content || "", embeds: m.embeds.map(pick), components: strip(m.components || []), allowed_mentions: { parse: [] } });
+    const x = (body.flags & COMPONENTS_V2) ? await discordSend("PATCH", `/channels/${ch}/messages/${m.id}`, body) : { ok: false };
+    if (x.ok) n++; else if (x.status !== 429) bad.add(m.id);
+  }
+  if (old.length <= 8) seen.add(ch);
+  await setSetting("layout_upgrade", JSON.stringify({ seen: [...seen], bad: [...bad].slice(-200) }));
+  return n;
+}
 async function scheduledTick(minute) {
   await ensureDbSchema();
   await restickAll().catch((e) => console.error("sticky messages", e));
+  if (minute % 5 !== 0) await upgradeOldPosts().catch((e) => console.error("old posts", e));
   if (minute % 5 === 0) {
     await handleCron(new Request("https://worker.internal/api/cron", { method: "POST", headers: { "x-cron-key": secretFor("cron") } }));
     await fixShopName().catch((e) => console.error("shop name", e));

@@ -1864,7 +1864,7 @@
           <label for="vf-title">Title</label>
           <input id="vf-title" type="text" maxlength="256" placeholder="Terms of Service" oninput="vfPv()" />
           <label for="vf-text">Terms</label>
-          <textarea id="vf-text" rows="7" maxlength="4000" data-fmt oninput="vfPv()" style="font-family:inherit;font-size:13px" placeholder="Leave empty to use your website Terms of Service."></textarea>
+          <textarea id="vf-text" rows="7" maxlength="6000" data-fmt oninput="vfPv()" style="font-family:inherit;font-size:13px" placeholder="Leave empty to use your website Terms of Service."></textarea>
           <label>Roles list <span class="sub" style="text-transform:none;letter-spacing:0">(shown when members press "Roles")</span></label>
           <div id="vf-roles" class="vf-roles"></div>
           <button type="button" class="btn btn-sm" onclick="vfAddRole()" style="margin-top:6px">+ Add role</button>
@@ -4842,7 +4842,7 @@
         const li = line.match(/^\s*[-*•] (.*)/);
         if (li && !/^-# /.test(line)) { if (!list) { out += "<ul>"; list = true; } out += `<li>${mdInline(li[1])}</li>`; continue; }
         if (list) { out += "</ul>"; list = false; }
-        if (/^\s*---\s*$/.test(line)) out += "<hr>";
+        if (/^\s*(?:-{3,}|_{3,}|={3,}|[\u2500-\u2503\u2013\u2014\u2015\u2550\uFF3F]{3,})\s*$/.test(line)) out += "<hr>";
         else if (/^## /.test(line)) out += `<h2>${mdInline(line.slice(3))}</h2>`;
         else if (/^### /.test(line)) out += `<h3>${mdInline(line.slice(4))}</h3>`;
         else if (/^# /.test(line)) out += `<h1>${mdInline(line.slice(2))}</h1>`;
