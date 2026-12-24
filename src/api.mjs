@@ -2421,7 +2421,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v85";
+var SITE_VERSION = "v86";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",

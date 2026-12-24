@@ -1659,7 +1659,23 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
   // Colours that belong together for each season (lights, confetti, hearts…).
   var PAL = { christmas: ['#E5484D', '#F2C46D', '#3FAE7A', '#FFF1DA'], halloween: ['#F0882B', '#9C74E0', '#F5B841'], newyear: ['#E7C163', '#F4E7C4', '#C9CED8'], valentines: ['#E86A92', '#F6C3D3', '#C2416A'], summer: ['#3BBFB0', '#E9B949', '#F08A6B'] };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Many tuned PCs have Windows animations switched off, which browsers report as "less motion".
+  // Those visitors get still pictures and a button to play them; their choice is remembered.
+  var still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), calm = still, mBtn = null, now = null;
+  if (still) try { if (localStorage.getItem('seershop_motion') === '1') calm = false; } catch (e) {}
+  if (still && !calm) root.dataset.motion = '';
+  function motionButton(show) {
+    if (!still || !show) { if (mBtn) { mBtn.remove(); mBtn = null; } return; }
+    if (!mBtn) {
+      mBtn = document.createElement('button'); mBtn.type = 'button'; mBtn.className = 'motion-btn'; document.body.appendChild(mBtn);
+      mBtn.addEventListener('click', function () {
+        calm = !calm; if (calm) delete root.dataset.motion; else root.dataset.motion = '';
+        try { localStorage.setItem('seershop_motion', calm ? '0' : '1'); } catch (e) {}
+        current = ''; applyTheme(now);
+      });
+    }
+    mBtn.innerHTML = calm ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play animation' : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>Stop animation';
+  }
 
   var current = '';
   function applyTheme(t) {
@@ -1667,7 +1683,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     var key = JSON.stringify([t.name, !!t.lights, !!t.particles, !!t.cardLights, !!t.scrollbar, t.scene !== false, t.banner || null, t.colors || null]);
     root.classList.remove('th-wait');
     if (key === current) return; // same theme: leave everything as it is (no flicker)
-    current = key;
+    current = key; now = t;
     var on = t.name !== 'default';
     root.dataset.theme = t.name;
     // The phone's address bar takes the theme's menu colour.
@@ -1679,6 +1695,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     if (!PREVIEW) try { localStorage.setItem('seershop_theme', JSON.stringify(t)); } catch (e) {}
     particles(on && t.particles && !calm ? t.name : null);
     season(on ? t : null);
+    motionButton(on && (t.scene !== false || t.banner || t.particles));
   }
   // Moving artwork and the home page banner live in season.js, loaded only while a season theme is on.
   var seasonT = null, seasonAsked = false;
@@ -1687,7 +1704,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     if (window.seerSeason) return window.seerSeason(t, calm);
     if (!t || seasonAsked || (t.scene === false && !t.banner)) return;
     seasonAsked = true;
-    var s = document.createElement('script'); s.src = '/assets/season.js?v=85'; s.onload = function () { window.seerSeason(seasonT, calm); }; s.onerror = function () { seasonAsked = false; }; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/assets/season.js?v=86'; s.onload = function () { window.seerSeason(seasonT, calm); }; s.onerror = function () { seasonAsked = false; }; document.head.appendChild(s);
   }
   // Snow for Christmas, confetti for New Year, embers for Halloween, hearts for Valentine's, sparkles for summer.
   var fx = null;

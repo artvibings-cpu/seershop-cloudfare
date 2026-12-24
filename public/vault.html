@@ -2321,6 +2321,7 @@
               <h4 class="st-sub">Decorations</h4>
               <div class="lk-fx">
                 <label class="check-row"><input type="checkbox" id="lk-scene" onchange="lkRead()" /> Moving scene at the top of every page (fireworks, snowy street, bats, petals or the sea)</label>
+                <div class="hint" style="margin:-2px 0 6px 26px">Standing still? Windows animations are off on that PC. Press <b>Play animation</b> at the bottom left of the website, or turn on Settings → Accessibility → Visual effects → Animation effects.</div>
                 <label class="check-row"><input type="checkbox" id="lk-lights" onchange="lkRead()" /> Garland under the menu (lights, pumpkins, hearts or flags)</label>
                 <label class="check-row"><input type="checkbox" id="lk-parts" onchange="lkRead()" /> Falling snow, embers, confetti or hearts</label>
                 <label class="check-row"><input type="checkbox" id="lk-cards" onchange="lkRead()" /> Extra trims on cards (bows, cobwebs, corners, seals, sticks)</label>
@@ -6202,7 +6203,7 @@
       try { LK = await api("/api/appearance"); } catch (x) { toast(x.message); return; }
       if (!CO && canTab("checkout")) { try { CO = await api("/api/checkout"); } catch (e) {} }
       const t = LK.theme, p = LK.promo;
-      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=85" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
+      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=86" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
       LK.edit = { theme: { ...t }, promo: { ...p, cats: [...(p.cats || [])] } };
       document.getElementById("lk-auto").checked = !!t.auto; document.getElementById("lk-lights").checked = t.lights !== false; document.getElementById("lk-scene").checked = t.scene !== false; document.getElementById("lk-ban").checked = t.banner !== false; document.getElementById("lk-bt").value = t.bannerTitle || ""; document.getElementById("lk-bx").value = t.bannerText || ""; document.getElementById("lk-ban-f").classList.toggle("lk-dim", t.banner === false); document.getElementById("lk-parts").checked = t.particles !== false; document.getElementById("lk-cards").checked = t.cardLights !== false; document.getElementById("lk-scroll").checked = t.scrollbar !== false;
       document.getElementById("pr-tpls").innerHTML = Object.entries(PR_TPL).map(([k, [label]]) => `<button type="button" class="chip" onclick="lkTpl('${k}')">${label}</button>`).join("");
