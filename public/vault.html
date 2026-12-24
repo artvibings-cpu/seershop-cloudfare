@@ -2329,7 +2329,7 @@
               </div>
               <h4 class="st-sub">Home page banner</h4>
               <label class="check-row"><input type="checkbox" id="lk-ban" onchange="lkRead()" /> Show the season banner under the categories</label>
-              <div class="hint" style="margin:-2px 0 10px 26px">New Year counts down to midnight in the Philippines, then changes to Happy New Year by itself. Your own title and text stay with the season you write them for. Default has no banner.</div>
+              <div class="hint" style="margin:-2px 0 10px 26px">New Year counts down to midnight in the Philippines, then changes to Manigong Bagong Taon by itself. Your own title and text stay with the season you write them for. Default has no banner.</div>
               <div id="lk-ban-f"><label for="lk-bt">Title</label><input type="text" id="lk-bt" maxlength="60" placeholder="Leave empty for the season's greeting" oninput="lkRead()" />
               <label for="lk-bx" style="margin-top:10px">Text</label><input type="text" id="lk-bx" maxlength="160" placeholder="Leave empty for the season's line" oninput="lkRead()" /></div>
             </section>
@@ -2422,7 +2422,7 @@
         <button id="btn-sw" class="btn btn-primary" type="submit">Save website settings</button>
       </form>
       <div class="panel" style="max-width:820px;margin-top:16px">
-        <div class="panel-title"><span>Category banners</span><small>Home page category cards</small></div>
+        <div class="panel-title"><span>Category banners</span><small>Home page category cards, always shown whole</small></div>
         <div class="hint" style="margin:0 0 12px">Best size: <b>1200 × 600 px</b> (2:1). Any picture works: it's cropped to 2:1 and resized for you.</div>
         <div class="bn-grid" id="bn-grid"></div>
       </div>
@@ -6186,7 +6186,7 @@
     }
     // ---------- Themes & promos ----------
     // Each season is its own design (public/assets/themes.css); the pictures show the real home page.
-    const LK_DESC = { default: "Your everyday look", christmas: "Parols, wrapped gifts and gift tags", halloween: "A full moon over a graveyard", newyear: "A black and gold gala programme", valentines: "Love letters, stamps and envelopes", summer: "Ice pops, awnings and the sea" };
+    const LK_DESC = { default: "Your everyday look", christmas: "Parols, wrapped gifts and gift tags", halloween: "A full moon over a graveyard", newyear: "Polka dots, round fruits, torotot and fireworks", valentines: "Love letters, stamps and envelopes", summer: "Ice pops, awnings and the sea" };
     const LK_THEMES = [["default", "Default", ["#6FD3FF", "#3B7BFF", "#0C1322"]], ["christmas", "Christmas", ["#FF4D5E", "#3FE38A", "#150C10"]], ["halloween", "Halloween", ["#FF8A1F", "#A66BFF", "#130D1C"]], ["newyear", "New Year", ["#F5C84C", "#FFFFFF", "#0E1020"]], ["valentines", "Valentine's", ["#FF5FA2", "#FFD1E4", "#180C13"]], ["summer", "Summer", ["#2FD6C4", "#FFC947", "#0B1A1D"]]];
     const ymdEnd = (m, d) => { const now = new Date(), y = now.getMonth() + 1 > m || (now.getMonth() + 1 === m && now.getDate() > d) ? now.getFullYear() + 1 : now.getFullYear(); return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T23:59`; };
     const PR_TPL = {
@@ -6203,7 +6203,7 @@
       try { LK = await api("/api/appearance"); } catch (x) { toast(x.message); return; }
       if (!CO && canTab("checkout")) { try { CO = await api("/api/checkout"); } catch (e) {} }
       const t = LK.theme, p = LK.promo;
-      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=86" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
+      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=87" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
       LK.edit = { theme: { ...t }, promo: { ...p, cats: [...(p.cats || [])] } };
       document.getElementById("lk-auto").checked = !!t.auto; document.getElementById("lk-lights").checked = t.lights !== false; document.getElementById("lk-scene").checked = t.scene !== false; document.getElementById("lk-ban").checked = t.banner !== false; document.getElementById("lk-bt").value = t.bannerTitle || ""; document.getElementById("lk-bx").value = t.bannerText || ""; document.getElementById("lk-ban-f").classList.toggle("lk-dim", t.banner === false); document.getElementById("lk-parts").checked = t.particles !== false; document.getElementById("lk-cards").checked = t.cardLights !== false; document.getElementById("lk-scroll").checked = t.scrollbar !== false;
       document.getElementById("pr-tpls").innerHTML = Object.entries(PR_TPL).map(([k, [label]]) => `<button type="button" class="chip" onclick="lkTpl('${k}')">${label}</button>`).join("");
