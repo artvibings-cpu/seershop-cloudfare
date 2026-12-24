@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#070B14">
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex">
-<style>html,body{background:#070B14;color:#EEF4FF}</style>
-<script>try{var t=JSON.parse(localStorage.getItem('seershop_theme')||'null');if(t){var r=document.documentElement;if(t.name&&t.name!=='default'){r.dataset.theme=t.name;if(t.lights)r.dataset.fxLights='';if(t.cardLights)r.dataset.fxCards='';if(t.scrollbar)r.dataset.fxScroll=''}if(t.colors&&t.colors.accent){r.style.setProperty('--accent',t.colors.accent);r.style.setProperty('--accent2',t.colors.accent2||t.colors.accent);r.style.setProperty('--glow',t.colors.accent+'55');r.dataset.custom=''}}}catch(e){}</script>
+<style>html,body{background:#070B14;color:#EEF4FF}html[data-theme="christmas"],html[data-theme="christmas"] body{background:#0D2A20}html[data-theme="halloween"],html[data-theme="halloween"] body{background:#140D22}html[data-theme="valentines"],html[data-theme="valentines"] body{background:#FADDE3;color:#4E1029}html[data-theme="summer"],html[data-theme="summer"] body{background:#D9F3F3;color:#12355B}html.th-wait body{visibility:hidden}</style>
+<script>try{var t=JSON.parse(localStorage.getItem('seershop_theme')||'null');if(!t){document.documentElement.classList.add('th-wait');setTimeout(function(){document.documentElement.classList.remove('th-wait')},1200)}if(t){var r=document.documentElement;if(t.name&&t.name!=='default'){r.dataset.theme=t.name;if(t.lights)r.dataset.fxLights='';if(t.cardLights)r.dataset.fxCards='';if(t.scrollbar)r.dataset.fxScroll=''}if(t.colors&&t.colors.accent){r.style.setProperty('--accent',t.colors.accent);r.style.setProperty('--accent2',t.colors.accent2||t.colors.accent);r.style.setProperty('--glow',t.colors.accent+'55');r.dataset.custom=''}}}catch(e){}</script>
 <title>My account — seershop</title>
 <meta name="description" content="Your seershop orders, deliveries, tickets and reward codes.">
 <meta property="og:title" content="My account — seershop">
@@ -15,12 +15,11 @@
 <meta property="og:image" content="/assets/logo.png">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="apple-touch-icon" sizes="192x192" href="/assets/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/assets/site.css?v=83">
-<script src="/assets/catalog.js?v=83" defer></script>
-<script src="/assets/site.js?v=83" defer></script>
+<link rel="stylesheet" href="/assets/fonts.css?v=85">
+<link rel="stylesheet" href="/assets/site.css?v=85">
+<link rel="stylesheet" href="/assets/themes.css?v=85">
+<script src="/assets/catalog.js?v=85" defer></script>
+<script src="/assets/site.js?v=85" defer></script>
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/vault*"}},{"not":{"href_matches":"/api/*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body data-page="account">

@@ -1664,17 +1664,30 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
   var current = '';
   function applyTheme(t) {
     t = t || { name: 'default' };
-    var key = JSON.stringify([t.name, !!t.lights, !!t.particles, !!t.cardLights, !!t.scrollbar, t.colors || null]);
+    var key = JSON.stringify([t.name, !!t.lights, !!t.particles, !!t.cardLights, !!t.scrollbar, t.scene !== false, t.banner || null, t.colors || null]);
+    root.classList.remove('th-wait');
     if (key === current) return; // same theme: leave everything as it is (no flicker)
     current = key;
     var on = t.name !== 'default';
     root.dataset.theme = t.name;
+    // The phone's address bar takes the theme's menu colour.
+    var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = { christmas: '#0D2A20', halloween: '#0A0612', newyear: '#000000', valentines: '#FFF8F6', summer: '#8FDCEB' }[t.name] || '#070B14';
     // Your own colours (Vault → Themes & promos) replace the theme's.
     if (t.colors && t.colors.accent) { root.style.setProperty('--accent', t.colors.accent); root.style.setProperty('--accent2', t.colors.accent2 || t.colors.accent); root.style.setProperty('--glow', t.colors.accent + '55'); root.dataset.custom = ''; }
     else { ['--accent', '--accent2', '--glow'].forEach(function (v) { root.style.removeProperty(v); }); delete root.dataset.custom; }
     [['fxLights', on && t.lights], ['fxCards', on && t.cardLights], ['fxScroll', on && t.scrollbar]].forEach(function (x) { if (x[1]) root.dataset[x[0]] = ''; else delete root.dataset[x[0]]; });
     if (!PREVIEW) try { localStorage.setItem('seershop_theme', JSON.stringify(t)); } catch (e) {}
     particles(on && t.particles && !calm ? t.name : null);
+    season(on ? t : null);
+  }
+  // Moving artwork and the home page banner live in season.js, loaded only while a season theme is on.
+  var seasonT = null, seasonAsked = false;
+  function season(t) {
+    seasonT = t;
+    if (window.seerSeason) return window.seerSeason(t, calm);
+    if (!t || seasonAsked || (t.scene === false && !t.banner)) return;
+    seasonAsked = true;
+    var s = document.createElement('script'); s.src = '/assets/season.js?v=85'; s.onload = function () { window.seerSeason(seasonT, calm); }; s.onerror = function () { seasonAsked = false; }; document.head.appendChild(s);
   }
   // Snow for Christmas, confetti for New Year, embers for Halloween, hearts for Valentine's, sparkles for summer.
   var fx = null;
@@ -1727,7 +1740,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
         '<g fill="#0A0510"><path d="M200 50 q10 -8 20 0 q10 -8 20 0 q-10 2 -10 8 q-10 -6 -20 0 q0 -6 -10 -8z"/><path d="M260 90 q7 -6 14 0 q7 -6 14 0 q-7 1 -7 5 q-7 -4 -14 0 q0 -4 -7 -5z"/><path d="M140 70 q6 -5 12 0 q6 -5 12 0 q-6 1 -6 4 q-6 -3 -12 0 q0 -3 -6 -4z"/></g>',
       newyear: '<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070A1C"/><stop offset="1" stop-color="#1D1638"/></linearGradient></defs><rect width="430" height="200" fill="url(#sk)"/>' + stars +
         [[90, 70, '#E7C163'], [220, 50, '#FFFFFF'], [340, 80, '#C9CED8']].map(function (f) { var l = ''; for (var k = 0; k < 14; k++) { var a = k / 14 * 6.283; l += '<line x1="' + f[0] + '" y1="' + f[1] + '" x2="' + (f[0] + Math.cos(a) * 34).toFixed(1) + '" y2="' + (f[1] + Math.sin(a) * 34).toFixed(1) + '" stroke="' + f[2] + '" stroke-width="2" stroke-linecap="round" opacity=".85"/>'; } return l + '<circle cx="' + f[0] + '" cy="' + f[1] + '" r="4" fill="' + f[2] + '"/>'; }).join('') +
-        '<text x="215" y="172" text-anchor="middle" font-family="Space Grotesk, Arial, sans-serif" font-weight="700" font-size="54" fill="#E7C163" letter-spacing="4">' + y + '</text>',
+        '<text x="215" y="172" text-anchor="middle" font-family="Limelight, Arial, sans-serif" font-weight="700" font-size="54" fill="#E7C163" letter-spacing="4">' + y + '</text>',
       valentines: '<defs><linearGradient id="sk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A0F2A"/><stop offset="1" stop-color="#7A1F4A"/></linearGradient></defs><rect width="430" height="200" fill="url(#sk)"/>' +
         [[215, 100, 60, '#E86A92'], [110, 70, 28, '#F6C3D3'], [330, 60, 34, '#C2416A'], [80, 150, 20, '#EE9AB5'], [360, 150, 24, '#F6C3D3']].map(function (h) { var x = h[0], yy = h[1], r = h[2]; return '<path d="M' + x + ' ' + (yy + r * .9) + ' C' + (x - r * 1.6) + ' ' + (yy - r * .1) + ' ' + (x - r * .7) + ' ' + (yy - r * 1.1) + ' ' + x + ' ' + (yy - r * .35) + ' C' + (x + r * .7) + ' ' + (yy - r * 1.1) + ' ' + (x + r * 1.6) + ' ' + (yy - r * .1) + ' ' + x + ' ' + (yy + r * .9) + 'Z" fill="' + h[3] + '"/>'; }).join(''),
       summer: '<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E6E8C"/><stop offset="1" stop-color="#7FD8E8"/></linearGradient></defs><rect width="430" height="200" fill="url(#sk)"/><circle cx="330" cy="60" r="34" fill="#E9B949"/><circle cx="330" cy="60" r="48" fill="#E9B949" opacity=".25"/>' +
@@ -1780,7 +1793,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
   // Staff birthday: a "Happy Birthday" banner of flags, the staff member's photo in a ring (or a cake), and their name.
   function birthdayArt(p) {
     var nm = String(p.name || '').trim(), letters = 'HAPPY BIRTHDAY'.split(''), cols = ['#F472B6', '#F2C46D', '#6FD3FF', '#A78BFA', '#5CF0B5'];
-    var flags = letters.map(function (ch, i) { var x = 30 + i * 25.6, y = 12 + Math.sin(i / 13 * Math.PI) * 12; return ch === ' ' ? '' : '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"><path d="M0 0 H22 L11 26Z" fill="' + cols[i % cols.length] + '"/><text x="11" y="12" text-anchor="middle" font-family="Space Grotesk, Arial, sans-serif" font-weight="700" font-size="11" fill="#2A1446">' + ch + '</text></g>'; }).join('');
+    var flags = letters.map(function (ch, i) { var x = 30 + i * 25.6, y = 12 + Math.sin(i / 13 * Math.PI) * 12; return ch === ' ' ? '' : '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"><path d="M0 0 H22 L11 26Z" fill="' + cols[i % cols.length] + '"/><text x="11" y="12" text-anchor="middle" font-family="Limelight, Arial, sans-serif" font-weight="700" font-size="11" fill="#2A1446">' + ch + '</text></g>'; }).join('');
     var string = '<path d="M22 12 Q205 40 388 12" stroke="#ffffff88" stroke-width="1.4" fill="none"/>';
     var conf = ''; for (var i = 0; i < 26; i++) conf += '<rect x="' + ((i * 61) % 420 + 5) + '" y="' + ((i * 37) % 150 + 45) + '" width="5" height="9" rx="1.5" fill="' + cols[i % cols.length] + '" opacity=".75" transform="rotate(' + (i * 47 % 180) + ' ' + ((i * 61) % 420 + 5) + ' ' + ((i * 37) % 150 + 45) + ')"/>';
     var balloon = function (x, y, c) { return '<path d="M' + x + ' ' + (y + 28) + ' q-5 24 5 48" stroke="#ffffff55" stroke-width="1.2" fill="none"/><ellipse cx="' + x + '" cy="' + y + '" rx="17" ry="21" fill="' + c + '"/><ellipse cx="' + (x - 6) + '" cy="' + (y - 8) + '" rx="4" ry="7" fill="#fff" opacity=".35"/>'; };
@@ -1789,7 +1802,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
         '<g transform="translate(236 40) rotate(24)"><path d="M0 26 L14 -10 L28 26Z" fill="#6FD3FF"/><path d="M5 14 L23 14 L25.5 20 L2.5 20Z M9.5 2.5 L18.5 2.5 L20.5 8 L7.5 8Z" fill="#F472B6"/><circle cx="14" cy="-11" r="4.5" fill="#F2C46D"/><rect x="-2" y="24" width="32" height="5" rx="2.5" fill="#fff" opacity=".9"/></g>'
       : '<g transform="translate(170 62)"><rect x="0" y="40" width="90" height="44" rx="7" fill="#F6C3D3"/><path d="M0 50 q11 10 22 0 t23 0 t22 0 t23 0 V40 H0z" fill="#fff" opacity=".9"/><rect x="10" y="12" width="70" height="30" rx="6" fill="#E86A92"/><path d="M10 21 q9 8 17 0 t18 0 t17 0 t18 0 V12 H10z" fill="#fff" opacity=".9"/>' +
         [24, 45, 66].map(function (x, i) { return '<rect x="' + (x - 3) + '" y="-8" width="6" height="21" rx="2" fill="' + ['#6FD3FF', '#F2C46D', '#A78BFA'][i] + '"/><path class="bd-fl" d="M' + x + ' -20 q5 7 0 11 q-5 -4 0 -11z" fill="#F5B841"/>'; }).join('') + '</g>';
-    var ribbon = nm ? '<g transform="translate(215 172)"><path d="M-112 -15 H112 L100 0 L112 15 H-112 L-100 0Z" fill="#F472B6"/><text y="1" text-anchor="middle" dominant-baseline="middle" font-family="Space Grotesk, Arial, sans-serif" font-weight="700" font-size="' + (nm.length > 14 ? 15 : 19) + '" fill="#fff" letter-spacing="1">' + esc(nm.toUpperCase()) + '</text></g>' : '';
+    var ribbon = nm ? '<g transform="translate(215 172)"><path d="M-112 -15 H112 L100 0 L112 15 H-112 L-100 0Z" fill="#F472B6"/><text y="1" text-anchor="middle" dominant-baseline="middle" font-family="Limelight, Arial, sans-serif" font-weight="700" font-size="' + (nm.length > 14 ? 15 : 19) + '" fill="#fff" letter-spacing="1">' + esc(nm.toUpperCase()) + '</text></g>' : '';
     return '<svg viewBox="0 0 430 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="bdS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A1446"/><stop offset="1" stop-color="#5B1F5E"/></linearGradient><linearGradient id="bdR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F472B6"/><stop offset=".5" stop-color="#F2C46D"/><stop offset="1" stop-color="#6FD3FF"/></linearGradient></defs>' +
       '<rect width="430" height="200" fill="url(#bdS)"/>' + conf + string + flags + balloon(52, 92, '#F472B6') + balloon(92, 118, '#6FD3FF') + balloon(340, 96, '#F2C46D') + balloon(380, 122, '#A78BFA') + mid + ribbon + '</svg>';
   }

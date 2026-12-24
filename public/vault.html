@@ -1186,6 +1186,7 @@
     .lk-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .lk-themes.lk-dim { opacity: .55; }
     .lk-theme { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); cursor: pointer; text-align: left; font: inherit; }
     .lk-theme.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; } .lk-theme b { font-size: 13px; } .lk-theme small { color: #5cf0b5; font-size: 11px; }
+    .lk-shot { display: block; width: 100%; height: auto; aspect-ratio: 320 / 225; object-fit: cover; object-position: top; border-radius: 8px; } .lk-d { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
     .lk-sw { display: flex; gap: 5px; align-items: center; height: 30px; border-radius: 8px; padding: 0 8px; } .lk-sw i { width: 9px; height: 11px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
     @media (max-width: 520px) { .lk-themes { grid-template-columns: 1fr 1fr; } }
     .lk-fx .check-row { margin: 6px 0; } .lk-cats { display: flex; flex-wrap: wrap; gap: 4px 16px; }
@@ -2313,17 +2314,23 @@
         <div class="lk-grid">
           <div class="lk-side">
             <section class="panel st-card">
-              <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-.9-.6-1.4-.6-2.2 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.7-4-8.6-9-8.6z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10.5" cy="7" r="1.3"/><circle cx="15" cy="7.5" r="1.3"/></svg></span><div><h3>Theme</h3><p>Colours and decorations for the whole website.</p></div></div>
+              <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-.9-.6-1.4-.6-2.2 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.7-4-8.6-9-8.6z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="10.5" cy="7" r="1.3"/><circle cx="15" cy="7.5" r="1.3"/></svg></span><div><h3>Theme</h3><p>A complete design for every page: type, layout, cards and artwork.</p></div></div>
               <div class="lk-themes" id="lk-themes"></div>
               <label class="check-row" style="margin-top:12px"><input type="checkbox" id="lk-auto" onchange="lkRead()" /> Switch automatically by date</label>
               <div class="hint" id="lk-auto-h" style="margin:-2px 0 0 26px">Halloween Oct 15 to 31 · Christmas Dec 1 to 26 · New Year Dec 27 to Jan 7 · Valentine's Feb 7 to 15 · Default the rest of the year.</div>
               <h4 class="st-sub">Decorations</h4>
               <div class="lk-fx">
-                <label class="check-row"><input type="checkbox" id="lk-lights" onchange="lkRead()" /> String of lights under the menu</label>
-                <label class="check-row"><input type="checkbox" id="lk-parts" onchange="lkRead()" /> Falling snow, confetti, embers or hearts</label>
-                <label class="check-row"><input type="checkbox" id="lk-cards" onchange="lkRead()" /> Lights around category and product cards</label>
+                <label class="check-row"><input type="checkbox" id="lk-scene" onchange="lkRead()" /> Moving scene at the top of every page (fireworks, snowy street, bats, petals or the sea)</label>
+                <label class="check-row"><input type="checkbox" id="lk-lights" onchange="lkRead()" /> Garland under the menu (lights, pumpkins, hearts or flags)</label>
+                <label class="check-row"><input type="checkbox" id="lk-parts" onchange="lkRead()" /> Falling snow, embers, confetti or hearts</label>
+                <label class="check-row"><input type="checkbox" id="lk-cards" onchange="lkRead()" /> Extra trims on cards (bows, cobwebs, corners, seals, sticks)</label>
                 <label class="check-row"><input type="checkbox" id="lk-scroll" onchange="lkRead()" /> Striped scrollbar</label>
               </div>
+              <h4 class="st-sub">Home page banner</h4>
+              <label class="check-row"><input type="checkbox" id="lk-ban" onchange="lkRead()" /> Show the season banner under the categories</label>
+              <div class="hint" style="margin:-2px 0 10px 26px">New Year counts down to midnight in the Philippines, then changes to Happy New Year by itself. Your own title and text stay with the season you write them for. Default has no banner.</div>
+              <div id="lk-ban-f"><label for="lk-bt">Title</label><input type="text" id="lk-bt" maxlength="60" placeholder="Leave empty for the season's greeting" oninput="lkRead()" />
+              <label for="lk-bx" style="margin-top:10px">Text</label><input type="text" id="lk-bx" maxlength="160" placeholder="Leave empty for the season's line" oninput="lkRead()" /></div>
             </section>
             <section class="panel st-card" style="margin-top:20px">
               <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 20V7M12 7c-1.5-3-5-3-5-1s3 1 5 1zm0 0c1.5-3 5-3 5-1s-3 1-5 1z"/></svg></span><div><h3>Promo pop-up</h3><p>A sale pop-up with a countdown and a code that's applied at checkout by itself.</p></div>
@@ -6177,6 +6184,8 @@
       catch (x) { toast(x.message); setBusy(btn, false); }
     }
     // ---------- Themes & promos ----------
+    // Each season is its own design (public/assets/themes.css); the pictures show the real home page.
+    const LK_DESC = { default: "Your everyday look", christmas: "Parols, wrapped gifts and gift tags", halloween: "A full moon over a graveyard", newyear: "A black and gold gala programme", valentines: "Love letters, stamps and envelopes", summer: "Ice pops, awnings and the sea" };
     const LK_THEMES = [["default", "Default", ["#6FD3FF", "#3B7BFF", "#0C1322"]], ["christmas", "Christmas", ["#FF4D5E", "#3FE38A", "#150C10"]], ["halloween", "Halloween", ["#FF8A1F", "#A66BFF", "#130D1C"]], ["newyear", "New Year", ["#F5C84C", "#FFFFFF", "#0E1020"]], ["valentines", "Valentine's", ["#FF5FA2", "#FFD1E4", "#180C13"]], ["summer", "Summer", ["#2FD6C4", "#FFC947", "#0B1A1D"]]];
     const ymdEnd = (m, d) => { const now = new Date(), y = now.getMonth() + 1 > m || (now.getMonth() + 1 === m && now.getDate() > d) ? now.getFullYear() + 1 : now.getFullYear(); return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T23:59`; };
     const PR_TPL = {
@@ -6193,9 +6202,9 @@
       try { LK = await api("/api/appearance"); } catch (x) { toast(x.message); return; }
       if (!CO && canTab("checkout")) { try { CO = await api("/api/checkout"); } catch (e) {} }
       const t = LK.theme, p = LK.promo;
-      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><span class="lk-sw" style="background:${c[2]}"><i style="background:${c[0]}"></i><i style="background:${c[1]}"></i><i style="background:${c[0]}"></i><i style="background:${c[1]}"></i></span><b>${label}</b>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
+      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=85" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
       LK.edit = { theme: { ...t }, promo: { ...p, cats: [...(p.cats || [])] } };
-      document.getElementById("lk-auto").checked = !!t.auto; document.getElementById("lk-lights").checked = t.lights !== false; document.getElementById("lk-parts").checked = t.particles !== false; document.getElementById("lk-cards").checked = t.cardLights !== false; document.getElementById("lk-scroll").checked = t.scrollbar !== false;
+      document.getElementById("lk-auto").checked = !!t.auto; document.getElementById("lk-lights").checked = t.lights !== false; document.getElementById("lk-scene").checked = t.scene !== false; document.getElementById("lk-ban").checked = t.banner !== false; document.getElementById("lk-bt").value = t.bannerTitle || ""; document.getElementById("lk-bx").value = t.bannerText || ""; document.getElementById("lk-ban-f").classList.toggle("lk-dim", t.banner === false); document.getElementById("lk-parts").checked = t.particles !== false; document.getElementById("lk-cards").checked = t.cardLights !== false; document.getElementById("lk-scroll").checked = t.scrollbar !== false;
       document.getElementById("pr-tpls").innerHTML = Object.entries(PR_TPL).map(([k, [label]]) => `<button type="button" class="chip" onclick="lkTpl('${k}')">${label}</button>`).join("");
       document.getElementById("pr-codes").innerHTML = ((CO && CO.codes) || []).filter(c => !c.userId).map(c => `<option value="${esc(c.code)}">${esc(c.label || "")}</option>`).join("");
       const cats = Object.keys(S.catalog || {});
@@ -6251,7 +6260,7 @@
       t.colors = null;
       p.colors = { on: g("lk-col-on").checked, accent: g("lk-c1").value, accent2: g("lk-c2").value };
       g("lk-c1t").value = p.colors.accent; g("lk-c2t").value = p.colors.accent2; g("lk-cols").classList.toggle("lk-dim", !p.colors.on);
-      t.auto = g("lk-auto").checked; t.lights = g("lk-lights").checked; t.particles = g("lk-parts").checked; t.cardLights = g("lk-cards").checked; t.scrollbar = g("lk-scroll").checked;
+      t.auto = g("lk-auto").checked; t.lights = g("lk-lights").checked; t.particles = g("lk-parts").checked; t.cardLights = g("lk-cards").checked; t.scrollbar = g("lk-scroll").checked; t.scene = g("lk-scene").checked; t.banner = g("lk-ban").checked; t.bannerTitle = g("lk-bt").value.trim(); t.bannerText = g("lk-bx").value.trim(); g("lk-ban-f").classList.toggle("lk-dim", !t.banner);
       Object.assign(p, { on: g("pr-on").checked, badge: g("pr-badge").value.trim(), style: g("pr-style").value, title: g("pr-title").value.trim(), text: g("pr-text").value.trim(), code: g("pr-code").value.trim(),
         endsAt: g("pr-end").value ? new Date(g("pr-end").value).toISOString() : null, button: g("pr-btn").value.trim() || "Shop now", link: g("pr-link").value, image: g("pr-img").value.trim(),
         pages: g("pr-pages").value, every: g("pr-every").value, badgeText: g("pr-cbadge").value.trim(), cats: [...document.querySelectorAll("#pr-cats input:checked")].map(i => i.value),
@@ -6259,7 +6268,7 @@
       lkMark(); lkCodeHint(); lkModes();
       clearTimeout(lkTimer); lkTimer = setTimeout(() => lkPush(false), 250);
     }
-    function lkLive() { const t = LK.edit.theme; return { name: t.auto ? LK.season : t.theme, lights: t.lights, particles: t.particles, cardLights: t.cardLights, scrollbar: t.scrollbar }; }
+    function lkLive() { const t = LK.edit.theme; return { name: t.auto ? LK.season : t.theme, lights: t.lights, particles: t.particles, cardLights: t.cardLights, scrollbar: t.scrollbar, scene: t.scene !== false, banner: t.banner === false ? null : { title: t.bannerTitle || "", text: t.bannerText || "" } }; }
     const LK_SWATCH = [["Sky", "#6fd3ff", "#a78bfa"], ["Mint", "#5cf0b5", "#3bbfb0"], ["Gold", "#f2c46d", "#f08a6b"], ["Rose", "#f472b6", "#a78bfa"], ["Crimson", "#e5484d", "#f2a65a"], ["Violet", "#9c74e0", "#6fd3ff"], ["Lime", "#a3e635", "#22c55e"], ["Ocean", "#3b82f6", "#06b6d4"]];
     function lkSwatches() {
       document.getElementById("lk-sw").innerHTML = LK_SWATCH.map(([n, a, b]) => `<button type="button" title="${n}" aria-label="${n}" style="background:linear-gradient(135deg,${a},${b})" onclick="lkSwatch('${a}','${b}')"></button>`).join("");

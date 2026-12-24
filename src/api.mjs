@@ -2421,7 +2421,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v83";
+var SITE_VERSION = "v85";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -7292,7 +7292,7 @@ async function siteExtras() {
 }
 // ---------- Seasonal themes and the promo pop-up ----------
 var THEMES = ["default", "christmas", "halloween", "newyear", "valentines", "summer"];
-var THEME_DEFAULT = { theme: "default", auto: false, lights: true, particles: true, cardLights: true, scrollbar: true };
+var THEME_DEFAULT = { theme: "default", auto: false, lights: true, particles: true, cardLights: true, scrollbar: true, scene: true, banner: true, bannerTitle: "", bannerText: "" };
 var themeSettings = () => getJsonSetting("site_theme", THEME_DEFAULT);
 // "Switch by date": Halloween Oct 15-31, Christmas Dec 1-26, New Year Dec 27 - Jan 7, Valentine's Feb 7-15 (Manila time).
 function seasonFor(d = /* @__PURE__ */ new Date()) {
@@ -7307,7 +7307,10 @@ function liveTheme(t) {
   const name = t.auto ? seasonFor() : THEMES.includes(t.theme) ? t.theme : "default";
   const hex = (v) => /^#[0-9a-fA-F]{6}$/.test(v || "") ? v : null;
   const colors = t.colors && t.colors.on && hex(t.colors.accent) ? { accent: hex(t.colors.accent), accent2: hex(t.colors.accent2) || hex(t.colors.accent) } : null;
-  return { name, lights: !!t.lights, particles: !!t.particles, cardLights: !!t.cardLights, scrollbar: !!t.scrollbar, colors };
+  // Banner words belong to the season they were written for, so a Christmas greeting never shows on New Year.
+  const own = !t.bannerFor || t.bannerFor === name;
+  // Settings saved before v85 have no scene or banner yet: both start switched on.
+  return { name, lights: !!t.lights, particles: !!t.particles, cardLights: !!t.cardLights, scrollbar: !!t.scrollbar, scene: t.scene !== false, banner: t.banner === false ? null : own ? { title: t.bannerTitle || "", text: t.bannerText || "" } : { title: "", text: "" }, colors };
 }
 var PROMO_DEFAULT = { on: false, style: "auto", badge: "", title: "", text: "", code: "", endsAt: null, button: "Shop now", link: "/shop", image: "", cats: [], badgeText: "", pages: "all", every: "visit", version: 1 };
 var promoSettings = () => getJsonSetting("site_promo", PROMO_DEFAULT);
@@ -7337,6 +7340,7 @@ async function handleAppearanceSave(req, me) {
   const t = b.theme || {};
   const hx = (v) => /^#[0-9a-fA-F]{6}$/.test(v || "") ? v : null;
   const theme = { theme: THEMES.includes(t.theme) ? t.theme : "default", auto: !!t.auto, lights: t.lights !== false, particles: t.particles !== false, cardLights: t.cardLights !== false, scrollbar: t.scrollbar !== false,
+    scene: t.scene !== false, banner: t.banner !== false, bannerTitle: String(t.bannerTitle || "").trim().slice(0, 60), bannerText: String(t.bannerText || "").trim().slice(0, 160), bannerFor: t.auto ? seasonFor() : THEMES.includes(t.theme) ? t.theme : "default",
     colors: t.colors && hx(t.colors.accent) ? { on: !!t.colors.on, accent: hx(t.colors.accent), accent2: hx(t.colors.accent2) || hx(t.colors.accent) } : null };
   const p = b.promo || {}, old = await promoSettings();
   const link = String(p.link || "/shop").trim();
