@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070B14">
+<meta name="color-scheme" content="dark">
+<style>html,body{background:#070B14;color:#EEF4FF}html[data-theme="christmas"],html[data-theme="christmas"] body{background:#0D2A20}html[data-theme="newyear"],html[data-theme="newyear"] body{background:#14248A}html[data-theme="halloween"],html[data-theme="halloween"] body{background:#140D22}html[data-theme="valentines"],html[data-theme="valentines"] body{background:#FADDE3;color:#4E1029}html[data-theme="summer"],html[data-theme="summer"] body{background:#D9F3F3;color:#12355B}html.th-wait body{visibility:hidden}</style>
+<script>try{var t=JSON.parse(localStorage.getItem('seershop_theme')||'null');if(!t){document.documentElement.classList.add('th-wait');setTimeout(function(){document.documentElement.classList.remove('th-wait')},1200)}if(t){var r=document.documentElement;if(t.name&&t.name!=='default'){r.dataset.theme=t.name;if(t.lights)r.dataset.fxLights='';if(t.cardLights)r.dataset.fxCards='';if(t.scrollbar)r.dataset.fxScroll=''}if(t.colors&&t.colors.accent){r.style.setProperty('--accent',t.colors.accent);r.style.setProperty('--accent2',t.colors.accent2||t.colors.accent);r.style.setProperty('--glow',t.colors.accent+'55');r.dataset.custom=''}}}catch(e){}</script>
+<meta name="robots" content="noindex">
+<title>Cart &amp; checkout — seershop</title>
+<meta name="description" content="Review your cart, apply a discount code and place your seershop order. Your order opens a private ticket in our Discord.">
+<meta property="og:title" content="Checkout — seershop">
+<meta property="og:description" content="Review your cart, apply a discount code and place your seershop order. Your order opens a private ticket in our Discord.">
+<meta property="og:image" content="/assets/logo.png">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/fonts.css?v=87">
+<link rel="stylesheet" href="/assets/site.css?v=87">
+<link rel="stylesheet" href="/assets/themes.css?v=87">
+<script src="/assets/site.js?v=87" defer></script>
+<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/vault*"}},{"not":{"href_matches":"/api/*"}}]},"eagerness":"moderate"}]}</script>
+</head>
+<body data-page="checkout">
+
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap nav">
+    <a href="/" class="logo" aria-label="seershop home"><span class="mk" role="img" aria-label="seershop logo"></span> seershop</a>
+    <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="nav-links" id="navLinks" aria-label="Main">
+      <a href="/">Home</a>
+      <a href="/optimization">Optimization</a>
+      <a href="/shop">Shop</a>
+      <a href="/faq">FAQ</a>
+    </nav>
+    <div class="nav-icons">
+      <a href="/checkout" class="iconbtn active" id="cartLink" aria-label="Cart" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1l1.7-7.3H6.6"/></svg><em hidden></em></a>
+      <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="iconbtn dbtn" aria-label="Join our Discord"><svg  viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.3 4.4A18 18 0 0 0 15.8 3l-.3.6a16 16 0 0 1 4 1.4 17 17 0 0 0-14.9 0 16 16 0 0 1 4-1.4L8.2 3a18 18 0 0 0-4.5 1.4A18.4 18.4 0 0 0 .6 17a18 18 0 0 0 5.5 2.8l.6-1a12 12 0 0 1-1.9-.9l.5-.3a13 13 0 0 0 11.4 0l.5.3a12 12 0 0 1-1.9.9l.6 1A18 18 0 0 0 23.4 17a18.4 18.4 0 0 0-3.1-12.6ZM8.3 14.3c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Zm7.4 0c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Z"/></svg></a>
+      <script>(function(){try{var m=JSON.parse(sessionStorage.getItem('seershop_me')||'null');if(m&&m.login===false)return;var u=m&&m.user,s=document.currentScript,c=document.getElementById('cartLink'),w=document.createElement('div');w.className='acwrap';w.innerHTML='<span class="iconbtn acbtn'+(u?'':' out')+(document.body.dataset.page==='account'?' on':'')+'" aria-hidden="true">'+(u&&u.avatar?'<img src="'+String(u.avatar).replace(/"/g,'')+'" alt="">':u?'<span class="acini">'+String(u.username||'?').charAt(0).toUpperCase().replace(/[<&]/g,'')+'</span>':'')+'</span>';s.parentNode.insertBefore(w,c?c.nextSibling:s)}catch(e){}})()</script>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div class="phead">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/shop">Shop</a><span aria-hidden="true">/</span><span aria-current="page">Checkout</span></nav>
+    <div class="eyebrow" data-edit="checkout.checkout">Secure order</div>
+    <h1 data-edit="checkout.your-cart">Checkout</h1>
+    <p data-edit="checkout.check-your-items-add-a">Three quick steps. Your order opens a private ticket in our Discord, where you pay and get your order.</p>
+  </div>
+</div>
+
+<section class="ck">
+  <div class="wrap">
+    <div id="coPaused" class="co-note" hidden>Website ordering is paused right now. You can still order through a ticket in our <a class="accent" href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener">Discord</a>.</div>
+    <div id="coDone" class="co-done" hidden></div>
+    <div id="coGrid">
+      <ol class="ck-steps" id="ckSteps" aria-label="Checkout steps">
+        <li data-go="1"><button type="button"><span>1</span>Cart</button></li>
+        <li data-go="2"><button type="button"><span>2</span>Your details</button></li>
+        <li data-go="3"><button type="button"><span>3</span>Confirm</button></li>
+      </ol>
+      <div class="ck-grid">
+        <div class="ck-main">
+          <!-- Step 1: cart -->
+          <div class="ck-panel" data-step="1">
+            <div class="ck-ph"><h2>Your items</h2><span class="ck-count" id="ckCount"></span></div>
+            <div id="coItems" aria-live="polite"><div class="co-empty">Loading your cart&hellip;</div></div>
+            <div class="ck-foot"><a class="ck-ghost" href="/shop">+ Add more products</a><button type="button" class="btn btn-p" data-next="2" id="ckNext1">Continue</button></div>
+          </div>
+          <!-- Step 2: details -->
+          <form class="ck-panel" data-step="2" id="coForm" novalidate hidden>
+            <div class="ck-ph"><h2>Your details</h2></div>
+            <label class="ck-l" for="coDiscord">Discord username</label>
+            <div class="ck-at"><span aria-hidden="true">@</span><input id="coDiscord" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="buyer123" required></div>
+            <div class="ck-hint">Your username, not your display name. You must be in our <a class="accent" href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener">Discord server</a>, because your private ticket opens there.</div>
+            <div class="co-msg err" id="ckUserErr" aria-live="assertive"></div>
+            <label class="ck-l" for="coNote">Note for staff <i>optional</i></label>
+            <textarea id="coNote" maxlength="300" rows="3" placeholder="Payment method, questions…"></textarea>
+            <div class="co-hp" aria-hidden="true"><label for="coWeb">Website</label><input id="coWeb" type="text" tabindex="-1" autocomplete="off"></div>
+            <div class="ck-foot"><button type="button" class="ck-ghost" data-next="1">&larr; Back to cart</button><button type="submit" class="btn btn-p" id="ckNext2">Review order</button></div>
+          </form>
+          <!-- Step 3: confirm -->
+          <div class="ck-panel" data-step="3" hidden>
+            <div class="ck-ph"><h2>Confirm your order</h2></div>
+            <div class="ck-rev" id="ckRev"></div>
+            <div class="ck-next">
+              <b>What happens next</b>
+              <ol><li>A private ticket opens in our Discord, only for you and staff.</li><li>Staff send the payment details there.</li><li>You get your order in the same ticket.</li></ol>
+            </div>
+            <div id="coTerms" hidden><label class="co-check"><input type="checkbox" id="coTos"> <span>I agree to the <button type="button" class="co-link" id="coTosOpen">Terms of Service</button>.</span></label></div>
+            <div class="co-msg err" id="coErr" aria-live="assertive"></div>
+            <div class="ck-foot"><button type="button" class="ck-ghost" data-next="2">&larr; Back</button><button type="button" class="btn btn-p" id="coPlace" disabled>Place order</button></div>
+          </div>
+        </div>
+        <aside class="ck-sum" aria-label="Order summary">
+          <h2>Order summary</h2>
+          <div class="ck-lines" id="ckLines"></div>
+          <button type="button" class="ck-warbtn" id="ckWar" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Warranty for these items</button>
+          <div class="ck-code">
+            <div class="co-coderow"><input id="coCode" type="text" maxlength="24" autocomplete="off" placeholder="Discount code" spellcheck="false" aria-label="Discount code"><button type="button" class="btn btn-g" id="coApply">Apply</button></div>
+            <div class="co-one" id="coOne">One coupon per order.</div>
+            <div class="co-msg" id="coCodeMsg" aria-live="polite"></div>
+          </div>
+          <div class="co-sum">
+            <div><span>Subtotal</span><b id="coSub">₱0</b></div>
+            <div id="coDiscRow" hidden><span>Discount</span><b id="coDisc" class="ck-off">−₱0</b></div>
+            <div class="co-total"><span>Total to pay</span><b id="coTotal">₱0</b></div>
+          </div>
+          <p class="ck-safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>No payment on the website. You pay in your private ticket.</span></p>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="ck-bar" id="ckBar" hidden><div><small>Total to pay</small><b id="ckBarTotal">₱0</b></div><button type="button" class="btn btn-p" id="ckBarBtn">Continue</button></div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div class="fbrand">
+        <div class="logo"><span class="mk" role="img" aria-label="seershop logo"></span> seershop</div>
+        <p class="muted" data-edit="footer.about">PC optimization and gaming products, delivered in Discord with a warranty on every order.</p>
+        <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p navcta"><svg class="dicon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 4.4A18 18 0 0 0 15.8 3l-.3.6a16 16 0 0 1 4 1.4 17 17 0 0 0-14.9 0 16 16 0 0 1 4-1.4L8.2 3a18 18 0 0 0-4.5 1.4A18.4 18.4 0 0 0 .6 17a18 18 0 0 0 5.5 2.8l.6-1a12 12 0 0 1-1.9-.9l.5-.3a13 13 0 0 0 11.4 0l.5.3a12 12 0 0 1-1.9.9l.6 1A18 18 0 0 0 23.4 17a18.4 18.4 0 0 0-3.1-12.6ZM8.3 14.3c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Zm7.4 0c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Z"/></svg>Join Discord</a>
+      </div>
+      <div class="fcol"><h4>Shop</h4><a href="/shop">All products</a><a href="/shop?cat=robrun">Rob Run</a><a href="/shop?cat=fivem">FiveM</a><a href="/shop?cat=discord">Discord</a><a href="/shop?cat=steam">Steam</a></div>
+      <div class="fcol"><h4>PC Optimization</h4><a href="/optimization#tiers">Pricing</a><a href="/optimization#tune">What we tune</a><a href="/optimization#warranty">Warranty</a><a href="/optimization#how">How it works</a></div>
+      <div class="fcol"><h4>Help</h4><a href="/account">My account</a><a href="/faq">FAQ</a><a href="/track">Order status</a><a href="/faq#ask">Ask a question</a><a href="/resellers">Reseller packages</a><a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener">Open a ticket</a><a href="https://www.tiktok.com/@seerluv" target="_blank" rel="noopener">TikTok</a></div>
+    </div>
+    <div class="disclaimer">
+      seershop is an independent service and is not affiliated with, endorsed by, or sponsored by Microsoft, Discord, Valve, NVIDIA, AMD, or any other brand mentioned. Optimization results vary by hardware. All orders and support are handled through our Discord server. &copy; <span id="yr"></span> seershop.
+    </div>
+  </div>
+</footer>
+
+<div class="movl" id="tosOvl" aria-hidden="true">
+  <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="tosTitle">
+    <div class="mtop"><div class="mh"><h3 id="tosTitle">Terms of Service</h3><button class="mx" id="tosClose" aria-label="Close">&#10005;</button></div></div>
+    <div class="mbody md" id="coTosBody"></div>
+  </div>
+</div>
+
+<button class="totop" id="totop" aria-label="Back to top" hidden>&#8593;</button>
+</body>
+</html>

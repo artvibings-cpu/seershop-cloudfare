@@ -1,0 +1,16 @@
+# The staff Vault must never be cached or indexed.
+/vault
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: no-store
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+
+/vault.html
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: no-store
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+
+# Site files are linked with ?v=N, so browsers can keep them; a new deploy bumps N.
+/assets/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800

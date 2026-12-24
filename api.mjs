@@ -1,0 +1,7638 @@
+
+var __defProp = Object.defineProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
+// netlify/functions/vault-api.mts
+import { createHash as createHash3, randomBytes as randomBytes3, createHmac, randomInt } from "node:crypto";
+import { and as and4, asc as asc4, desc as desc3, eq as eq8, gt as gt2, lt as lt2, inArray, isNull as isNull2, sql as sql3 } from "./d1orm.mjs";
+
+// db/index.ts
+import { D1Orm, ensureSchema as ensureSchemaD1, rowFromBackup as rowFromBackupD1, tableName as tableNameD1 } from "./d1orm.mjs";
+
+// db/schema.ts
+var schema_exports = {};
+__export(schema_exports, {
+  auditLogs: () => auditLogs,
+  botMessages: () => botMessages,
+  catalogItems: () => catalogItems,
+  discountCodes: () => discountCodes,
+  loginAttempts: () => loginAttempts,
+  productInfo: () => productInfo,
+  sessions: () => sessions,
+  settings: () => settings,
+  shopOrders: () => shopOrders,
+  staffUsers: () => staffUsers,
+  stockKeys: () => stockKeys,
+  vouches: () => vouches,
+  tickets: () => tickets,
+  rewards: () => rewards,
+  giveaways: () => giveaways,
+  giveawayEntries: () => giveawayEntries,
+  ticketFiles: () => ticketFiles,
+  expenses: () => expenses
+});
+import { pgTable, serial, text, timestamp, integer, numeric, boolean, jsonb, uniqueIndex, index } from "./d1orm.mjs";
+var catalogItems = pgTable(
+  "catalog_items",
+  {
+    id: serial().primaryKey(),
+    category: text().notNull(),
+    product: text().notNull(),
+    tier: text().notNull(),
+    sort: integer().notNull().default(0),
+    // Shop price for one unit of this tier, in PHP. Null = not shown.
+    price: numeric({ precision: 12, scale: 2 }),
+    // Hidden tiers stay in the Vault (and can be dispensed) but are left out of the shop and Discord.
+    hidden: boolean().notNull().default(false),
+    // auto = in stock while keys are available, in = always in stock, out = always sold out.
+    stockMode: text("stock_mode").notNull().default("auto"),
+    // false = Discord shows only the tier and price (no "In stock" / "Sold out"). The shop and Vault still show it.
+    discordStock: boolean("discord_stock").notNull().default(true),
+    // How stock shows: count | stock | restock | avail | price (see showLabel).
+    webShow: text("web_show").notNull().default("stock"),
+    discordShow: text("discord_show").notNull().default("stock"),
+    bundleOf: text("bundle_of"),
+    bundleQty: integer("bundle_qty"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex("catalog_items_cat_prod_tier_uq").on(t.category, t.product, t.tier)]
+);
+var auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: serial().primaryKey(),
+    type: text().notNull(),
+    // DISPENSE | RESTOCK | CATALOG | IMPORT
+    item: text().notNull(),
+    qty: integer().notNull().default(0),
+    recipient: text().notNull().default("\u2014"),
+    note: text().notNull().default("None"),
+    admin: text().notNull(),
+    unit: numeric({ precision: 12, scale: 2 }),
+    price: numeric({ precision: 12, scale: 2 }),
+    channelId: text("channel_id"),
+    discordOk: boolean("discord_ok"),
+    // Random Transaction ID shown to the customer on orders, e.g. K7QM-4X2P-9HTA.
+    code: text(),
+    // Website order this delivery belongs to (one vouch reward per order).
+    webOrderId: integer("web_order_id"),
+    // Vouch reminder sent / warranty lapsed notice sent (each once per delivery).
+    vouchNudgedAt: timestamp("vouch_nudged_at", { withTimezone: true }),
+    warrantyVoidAt: timestamp("warranty_void_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index("audit_logs_created_idx").on(t.createdAt), uniqueIndex("audit_logs_code_uq").on(t.code)]
+);
+var stockKeys = pgTable(
+  "stock_keys",
+  {
+    id: serial().primaryKey(),
+    itemId: integer("item_id").notNull().references(() => catalogItems.id, { onDelete: "cascade" }),
+    value: text().notNull(),
+    addedBy: text("added_by").notNull(),
+    dispensedLogId: integer("dispensed_log_id").references(() => auditLogs.id, { onDelete: "set null" }),
+    dispensedAt: timestamp("dispensed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [
+    uniqueIndex("stock_keys_item_value_uq").on(t.itemId, t.value),
+    index("stock_keys_available_idx").on(t.itemId, t.dispensedLogId)
+  ]
+);
+var sessions = pgTable("sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  username: text().notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+});
+var loginAttempts = pgTable("login_attempts", {
+  ip: text().primaryKey(),
+  failures: integer().notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+});
+var productInfo = pgTable(
+  "product_info",
+  {
+    id: serial().primaryKey(),
+    category: text().notNull(),
+    product: text().notNull(),
+    summary: text().notNull().default(""),
+    features: text().notNull().default(""),
+    // one per line
+    hidden: boolean().notNull().default(false),
+    warranty: text().notNull().default(""),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex("product_info_cat_prod_uq").on(t.category, t.product)]
+);
+var vouches = pgTable(
+  "vouches",
+  {
+    id: serial().primaryKey(),
+    orderLogId: integer("order_log_id").notNull().references(() => auditLogs.id, { onDelete: "cascade" }),
+    discordUserId: text("discord_user_id").notNull(),
+    customerName: text("customer_name").notNull(),
+    avatarUrl: text("avatar_url"),
+    stars: integer().notNull(),
+    review: text().notNull().default(""),
+    item: text().notNull(),
+    messageId: text("message_id"),
+    // Channel the vouch message was posted in (so it can be deleted later).
+    channelId: text("channel_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex("vouches_order_uq").on(t.orderLogId), index("vouches_created_idx").on(t.createdAt)]
+);
+var settings = pgTable("settings", {
+  key: text().primaryKey(),
+  value: text().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+});
+var botMessages = pgTable(
+  "bot_messages",
+  {
+    id: serial().primaryKey(),
+    name: text().notNull(),
+    kind: text().notNull().default("card"),
+    // card | products
+    channelId: text("channel_id").notNull(),
+    guildId: text("guild_id"),
+    // Current Discord message (changes every time a sticky is re-posted).
+    messageId: text("message_id"),
+    data: jsonb().notNull().default({}),
+    sticky: boolean().notNull().default(false),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [index("bot_messages_channel_idx").on(t.channelId)]
+);
+var staffUsers = pgTable(
+  "staff_users",
+  {
+    id: serial().primaryKey(),
+    username: text().notNull(),
+    login: text().notNull(),
+    // lower-case username, for sign-in
+    passwordHash: text("password_hash").notNull(),
+    canRestock: boolean("can_restock").notNull().default(false),
+    perms: jsonb().notNull().default([]),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex("staff_users_login_uq").on(t.login)]
+);
+var discountCodes = pgTable(
+  "discount_codes",
+  {
+    id: serial().primaryKey(),
+    code: text().notNull(),
+    // upper-case
+    kind: text().notNull().default("percent"),
+    // percent | amount
+    value: numeric({ precision: 12, scale: 2 }).notNull(),
+    // Smallest order (of the products the code applies to) the code works on, in PHP.
+    minPurchase: numeric("min_purchase", { precision: 12, scale: 2 }),
+    // Largest discount a percent code can give, in PHP.
+    maxDiscount: numeric("max_discount", { precision: 12, scale: 2 }),
+    // Products the code applies to, as "category\nproduct". Empty = every product.
+    products: jsonb().notNull().default([]),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    maxUses: integer("max_uses"),
+    uses: integer().notNull().default(0),
+    active: boolean().notNull().default(true),
+    // Personal codes (rewards) only work for this Discord user.
+    userId: text("user_id"),
+    source: text().notNull().default("manual"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex("discount_codes_code_uq").on(t.code)]
+);
+var tickets = pgTable(
+  "tickets",
+  {
+    id: serial().primaryKey(),
+    kind: text().notNull(),
+    // checkout | inquiry | concern | giveaway
+    threadId: text("thread_id"),
+    parentId: text("parent_id"),
+    userId: text("user_id").notNull(),
+    userName: text("user_name").notNull(),
+    subject: text().notNull().default(""),
+    orderRef: text("order_ref"),
+    status: text().notNull().default("open"),
+    transcript: jsonb(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closedBy: text("closed_by")
+  },
+  (t) => [index("tickets_created_idx").on(t.createdAt), index("tickets_user_idx").on(t.userId, t.kind, t.status)]
+);
+var rewards = pgTable(
+  "rewards",
+  {
+    id: serial().primaryKey(),
+    kind: text().notNull(),
+    // vouch | boost
+    userId: text("user_id").notNull(),
+    sourceKey: text("source_key").notNull(),
+    code: text().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex("rewards_kind_user_source_uq").on(t.kind, t.userId, t.sourceKey), index("rewards_user_idx").on(t.userId, t.kind)]
+);
+var giveaways = pgTable("giveaways", {
+  id: serial().primaryKey(),
+  prize: text().notNull(),
+  description: text().notNull().default(""),
+  channelId: text("channel_id").notNull(),
+  messageId: text("message_id"),
+  winners: integer().notNull().default(1),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  status: text().notNull().default("running"),
+  // running | ended | cancelled
+  winnerIds: jsonb("winner_ids").notNull().default([]),
+  requiredRoleId: text("required_role_id"),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  endedAt: timestamp("ended_at", { withTimezone: true })
+});
+var giveawayEntries = pgTable(
+  "giveaway_entries",
+  {
+    id: serial().primaryKey(),
+    giveawayId: integer("giveaway_id").notNull().references(() => giveaways.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    userName: text("user_name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex("giveaway_entries_uq").on(t.giveawayId, t.userId)]
+);
+var expenses = pgTable("expenses", {
+  id: serial().primaryKey(),
+  amount: numeric({ precision: 12, scale: 2 }).notNull(),
+  // Where the money went, e.g. TOPUP, Supplier, Ads
+  category: text().notNull(),
+  note: text().notNull().default(""),
+  spentOn: timestamp("spent_on", { withTimezone: true }).notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+});
+var ticketFiles = pgTable("ticket_files", {
+  id: serial().primaryKey(),
+  ticketId: integer("ticket_id").notNull(),
+  name: text().notNull(),
+  type: text().notNull(),
+  // base64
+  data: text().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+});
+var shopOrders = pgTable(
+  "shop_orders",
+  {
+    id: serial().primaryKey(),
+    ref: text().notNull(),
+    // e.g. W7QM-4X2P
+    discordName: text("discord_name").notNull(),
+    discordUserId: text("discord_user_id"),
+    note: text().notNull().default(""),
+    // [{ category, product, tier, qty, unit, discount, delivered }]
+    items: jsonb().notNull().default([]),
+    subtotal: numeric({ precision: 12, scale: 2 }).notNull(),
+    discount: numeric({ precision: 12, scale: 2 }).notNull().default("0"),
+    total: numeric({ precision: 12, scale: 2 }).notNull(),
+    discountCode: text("discount_code"),
+    status: text().notNull().default("open"),
+    // open | completed | cancelled
+    channelId: text("channel_id"),
+    ticketId: integer("ticket_id"),
+    ipHash: text("ip_hash"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [uniqueIndex("shop_orders_ref_uq").on(t.ref), index("shop_orders_created_idx").on(t.createdAt)]
+);
+
+// db/index.ts
+// The D1 database comes from the Worker's "DB" binding (see wrangler.jsonc).
+import SEED_SQL from "./seed.mjs";
+var db = new D1Orm(() => globalThis.__SEER_ENV && globalThis.__SEER_ENV.DB);
+var ALL_TABLES = [catalogItems, auditLogs, stockKeys, sessions, loginAttempts, productInfo, vouches, settings, botMessages, staffUsers, discountCodes, tickets, rewards, giveaways, giveawayEntries, expenses, ticketFiles, shopOrders];
+var schemaReady = null;
+async function ensureDbSchema() {
+  await prepareDb();
+  await loadLogo();
+}
+function prepareDb() {
+  if (!schemaReady) schemaReady = ensureSchemaD1(globalThis.__SEER_ENV.DB, ALL_TABLES, SEED_SQL).catch((e) => { schemaReady = null; throw e; });
+  return schemaReady;
+}
+
+// server/common.ts
+import { randomBytes } from "node:crypto";
+var HttpError = class extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+  status;
+};
+var json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
+function str(v, field, max = 120, required = true) {
+  const s2 = typeof v === "string" ? v.trim() : "";
+  if (!s2 && required) throw new HttpError(400, `${field} is required.`);
+  if (s2.length > max) throw new HttpError(400, `${field} is too long (max ${max} characters).`);
+  return s2;
+}
+function manilaTime(d) {
+  return new Intl.DateTimeFormat("en-PH", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true
+  }).format(d);
+}
+var receipt = (id) => String(id).padStart(5, "0");
+var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newOrderCode() {
+  const bytes = randomBytes(12);
+  let out = "";
+  for (let i = 0; i < 12; i++) {
+    let b = bytes[i];
+    while (b >= 248) b = randomBytes(1)[0];
+    out += CODE_CHARS[b % 31];
+  }
+  return `${out.slice(0, 4)}-${out.slice(4, 8)}-${out.slice(8)}`;
+}
+var orderRef = (o) => o.code || "#" + receipt(o.id);
+function parseOrderRef(input) {
+  const raw = input.trim().toUpperCase();
+  const legacy = raw.replace(/^#/, "").match(/^0*(\d{1,9})$/);
+  if (legacy) return { id: Number(legacy[1]) };
+  const chars = raw.replace(/[^A-Z0-9]/g, "");
+  if (chars.length !== 12) return null;
+  return { code: `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}` };
+}
+var itemLabel = (c, p, t) => `${c} / ${p} / ${t}`;
+function recipientId(recipient) {
+  const m = recipient.match(/\((\d{17,20})\)\s*$/);
+  return m ? m[1] : null;
+}
+var peso = (n) => "\u20B1" + n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+var pesoShort = (n) => "\u20B1" + n.toLocaleString("en-PH", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+var VOUCH_CHANNEL_ID = "1575026166061072445";
+var DISCORD_API = "https://discord.com/api/v10";
+var BRAND_COLOR = 7328767;
+// How long after delivery a customer has to vouch (Warranty page). Refreshed each time the warranty settings load.
+// The warranty used to need a vouch. Any saved sentence that still says so is left out wherever warranty text is shown.
+var noVouchRule = (t) => String(t || "").split("\n").map((l) => /vouch/i.test(l) ? l.split(/(?<=[.!?])\s+/).filter((x) => !/vouch/i.test(x)).join(" ") : l).filter((l, i, a) => l.trim() || !/vouch/i.test(String(t).split("\n")[i] || "")).join("\n").trim();
+function botToken() {
+  return (Netlify.env.get("DISCORD_BOT_TOKEN") || "").trim();
+}
+async function discordGet(path) {
+  const token = botToken();
+  if (!token) throw new HttpError(503, "The Discord bot token isn't configured.");
+  try {
+    const r = await fetch(DISCORD_API + path, { headers: { Authorization: `Bot ${token}` }, signal: AbortSignal.timeout(6e3) });
+    let data = null;
+    try {
+      data = await r.json();
+    } catch {
+    }
+    return { status: r.status, data };
+  } catch {
+    throw new HttpError(502, "Couldn't reach Discord. Try again in a moment.");
+  }
+}
+// v57: every message the bot posts is an embed with the shop header and footer, and buttons sit under it.
+var SHOP_NAME = "seershop";
+var shopIcon = () => siteUrl() + "/assets/logo-sm.png";
+// The small logo in the line above every title is an emoji that belongs to the bot itself, so it uses no server emoji slot.
+// The scheduled job uploads it once; until then the line is just the shop's name.
+var LOGO_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAABgFBMVEWe2fNln92a2PBunteg1u2QsNtacbWl0OLV3O/T6PRlec1KaNJvoOOJt987Watxod83TKnN5PZ3zOuJsd0oOGRNbq2Du+gA//9NaKJrprgAAP9girRBW35Ud8m2ur5ObbG2/7b/rv87VHw3TpM5UJY3btJYfdJvk7jP6vYrPIP/f///tLQ6UMB//3+/f7+FlK///6oAAAD+/v6o8v2i6/uKxu9ql9Bqltbx9/mU2e/w+vxVebBql9GV1/ed5Pnv9/uSye50put0ptnw9/uq5/R0qPCt2PGw/v+X2O9liNJhi8p6t/DV/v6Du+8zSI+Y5u/z+Pt8s+p1p9dsmdCOx+hKaqlJZZSq5vZagbd0p9k8VY2Kx+rU2ff0+ftcg85zpNbS9fxafcyJu+Kqqv9plvHm5fqy2PDP6PXO5vNJZ69iicv0+vxhivBOaLaMue5NabJVeMpchMh/f/+IxPBYe8Vsmel///+W1++qqqp2qs13t9lCXI1hibib4vK+vv8xRnIqTaxgAAAAgHRSTlPYGJ9UYhgaEhhVFfvcViij/OsI8v1VsQHtDQFL/mAHogMD/lOoBqX9j/8CA/8CBP0DAAT9+/wvDi4P9/39+/pPDQ4vbw/8DQQvEP0KCPb8EI/7Dkot/f0s/f39UQus/U77Dy0D/QovDTBCLc78EBAv/S8CsC0NAlEDbAz+/i0E/ZJhfXgAAA0kSURBVHja1Zn3VyJLFsc7QYOAmEeddcK+vNmmA213Q5OanHMQFBQZA2J2jP/63moYx/EhDr63P2x5mCDn3E/dUFW3voWtjhoM8/x3b2CsvjywkebRGPrNcbD/JXP8xwHM0N/fqXRUoKMfmMs3rwYwzFDCG4YJnkWjV9ErjycTxS9HhXEkgGGGEs4/BnEw3I3ORD1dz5kwMXnJvArAMMMI58ylcULweKIeD+718gIOYzK4/AoAwwwhLLcYYwYXhIzgBeuHRuPuLr55cPDT+fLYgL7Z4LeEc6YFsxcEgeePjkgbQSyQh8aDA+Pk5IhMY8/bN8HHqf8dQ7AWcxkNRyHqPI/jFBFg4y5FJo2HxskD40/MOTMOoD/pGLPKuPV/1WLBd8zSkkfwnHk8Xv5ofjHucKSn5HRk6tMkAA4OcCNU0/n3AvTpb9cYZtupA7Z3djQ1k/HAOPPypyRRT2w54pLcq09NWecnUZTwMD7Rag2rWGyo/TuYNcTH6fTBh2F2dtRuNJMRzrxeiA7miE9xXE++l/JzCevPPxweGnHIvOBZwpnW8ssAsP/BtI3Mu93uFHycppqmdqF0eN7rbdgD6XigrvSkUqIyNzc3NfXjD4dHu7xwdgbpXzoPvgjo53cb2ff5Unspn8/cadMGAyrMUyNp3Q9sWXqRuiRF0oU5NKbsDQDwXg/EEN+8PH8B8MU+A/ZT6+tr6+sps5kyGPgj42GWIsrpOBePp9NpWZK4dGXuPjFlcUnvq16c54Vu1IP/8+mqGwYwDRxY31tbW9tb/9VM2Ww2iiCwcrqc5hSXAwYblwoB+b4i1zlXXZKtdpLKGTOezEHweCSgX5+6A8T0mj42plkFhosNVBKc9QRzAYBlWYeCCJVCPlLfCnAKx6X331+defCnMcKGbg+QX9/0ADCNzc7KkV6vVy9sBezZLPjCDghSIFLISxG5nLZa4+mANXMmhEcBHlJQi22jFKAITYP9cjoQ2JLr6X1LnCBJW9VW1REOTlosyOCay8U6HARVxaMeYfMFQD8HzPbf+kneW9vAuFkuUihcX1fyixEHAEiKoC4oDPkQv7HqJBdG2Xg+cxX1ZPCni21oFcW2t2Moy6nU3rTDBWVfuolE5Gup7iBOG02bgl1QOoF16bHCqGoORjQKi/Fj67vWQW3bpC803/qv4D0npV0KO1uJJAKEseG94KzUhZkA46iaWAgOFcrl1Bmxm/EwzJvvWclMLMYggtOdMmMOyOYsGOP+EklsEfMN/iJ9EqIoM8HqAAdhNrfboqiKM9Gr1u83POzZswZtRiYfRThYRSo7XAPAp6wXQpRrU+YUAoB9n69Y9PtFWr2Kfhyy2z23mzIaLIZYx0dRrEspyQ8efMryF+xCEwC+vQ0Y0+upTsfv99OGu+EtzogDZ2dnp+OuUizLSTL7FeCtuhYMbTPkZ21jbWMv5TaZYDv3B5/pLkYcmbEdbcfctLHslvTLIwA/AKTW0TJcT7mdTKy2E2VaYx/6Wk3TOniD5XqlmyeAZtHcX4dr6z4AbNfoFhMcu22502i17c2yW/mS9NQDBEAewHbudm5rqsGw9O587MZLNHRzfFax5EulISHy7e2t7UEKnB047zwCfjw8CaMAHoPBcJTlvgHMDzzouFOp1HrKt+7umGjDmXCG/zQ8C6MAGrQQp28BIOkh+msksb8wALQ7Pljn8HH7TM2mQOaMAi58XB6z+TV4wvzp2/gDQL7v2T+RfNVx4m27nfro0GYzHKVW0oMLxjHWQR+wBD3cxCPATeS3H+dJvqHYm6Z2G6yj6PCwkVrkxmY4jBvHBcD2vvsIcH0vB96DBySHtXM5v6a16aaBJw8pzCLP74aFzda4AIMQPjp8ACiF+/vezzpg1tDMqWou1/TyPPkzJ5UU8ghaL8O4gGMhvPkAYF2l+/vE+7dk9rNCeJv68B5l5xf36wklQB4ehcOvAGxuPoSIdaShF4qQ2SypWHEv3sSb3ixhnZqbkuPW+vzpaThsfI0HgyqCjVlJb8lc2UpmbZ/tJKSaJO0Qt8BWb8uSz68YTyc2J8YGeHB8AFCsckSW5UgkbV0gyWqWJE6sAQUdOFwkUcnXSQDgnnEBLbhtHGXjFqlUKEllzuVSoKuLc6UA7N8ujnPBcS3nK1JFmgp8npyYwIWx10H0LMM34paCLJWVfrelQ9IB6ITSW1ucXI/k84WKlADA7ub4APyq6/GS3H4k3W/m4Ih0sRgaLheXDuz3StChliPXpdcCZkSx27ShtmpgHYPuqkqSXrJKYHCSxqWbuMshV14L+HsGeoVcFVYAMs9ixEUohPqfKoHaL2juHHIJ/dH3YGIzPLYHqugXQxc6AJorMI8GAFxYtVq1gWNlSWERQE8y/gqAmhRDIQz1bzD7Wxjw/1zOFrfnqtUG8QVQ6ANe4UFUTCYRgMWo21tofkRNhKA1KQ4DSoNwuORFKK7XA4IqAG5vMQcGsw/5IV7JpKiqzQsFazbJLOEIwC3nEWD8KroDg2LI5SjeFpMiLYrJmRlVVUOkC/MaIMvc4k3hESA8PkB3QcQukreiH+Y+cxe8UsVuKKtgPN4gia3KL9dfAbAXZcYFMFcA6NrBuJik/ep565iGFjrUQAB+/mS/cjMAoDI1jp8DiNGMmOziwSTEf2amdXzeghBd6QAv/+lkP3FT0QHQbXyePDSOvZuCC+dif6jqzAweFdRMVL3KPQVU5ISVnDycOBgbAATQtUQxqkYzcNEXQIaKXnVz2W8B5b+WExZQXQ4mDsYGoA4V5g7i3FnmLCqEM5krT1R94kH5vpz/bQUAB0vDhKnRgGWmddyCPQA/g/mfnsL2nfldiOL3N/G5H04BcMCMCwDJC1+aCAtI5PJO2qmDjMeAGyBEu48A3PVfAun3h4cHRuN3yjlf7X9gwHpYOAvzu7yRUOxGpLfgja8AVKZKYXExTfxgNArGpe+8Qn3RR/8lwKkfDod5fte7QihpeWUXySqkY+FIB1Qi1+igKy0WLPa3PKTIMOSaM+J+cAlLR5gI7+6CivNjhZV6W3akDOHzZWs/BxW5gM792X8XrhdtNgMavxe9sGfnD0sT4nN0xC99Xtj/R4+T8j1u5dPRLj7PYd8AMOyXGxkBaJE2XL5003+w39rcNE6ASsSvWNOgpbjkvJSIKyvz5C6Znu0DruW84tjYwKZn4xzcxmlaFWn66V3zuUvgpRE6tSMeBceCMgnHuzQ3ZbHMvyVtLquXzy7ZLYXyIodhoMpMz2IsZabbNOxYd98FYP5jFDbDp3zWztYTaQdXr1RK0j3Sz9LzK/Mns3yjYbNHerOzYF+XfMAHqt3WVJVWmW9vOs/opnBhCe/y2UULV+6xcr4A84fm+n4O5MaF7O5KttHInsRBatlY+6JaQTNDdGp+jX6ipg+/6S8ZkMY4ifUS+xFuC1rHeprl8nOlCAhoDqu9sQsEexxJaxs6Aq78qIuEaw+zHftWTh+mVZguoeBg7drLgUReLpcj0MGVy4G6VKj38vm6ZXHRTjWqdr1X0gkbyAFoZiAHWu3dCwBdkTJ0AUEqilyHnhT0OtDsuIAs56/rnHwdCQSgy7YiBQb6genpvT24bbrNpk5M00Q6+KSMhsuaNdrQtC0EZuUAh2bZHywnFwoluV7fB0DZhVoxymwGcRW0Vbe50ylC10FrLwAGchRoA22bJMmyoneNg4EQSAGc5bh+J9YudswgWviQOtzZgVsbfRccvQ6YL7p4x2Qm5FlMV7VA9ENSpt5ds0j/0xs9vBkKFYtFk8npQ7mN7dT8NQ1tFaNWcl+wQ0qU2WwmMAyVBsQBNECQZV0Pzujmc6EQ9Bp+qBm3/siws+P/Xfy/BTx67dAlx2kMqsMBsi9FFdu3odAFMeiyWaKaC+X0s1rzb8dWnbqMuBOLDbP/2IMHwPaDrryBlGtzUR+AwPrRgcmHRDWZ1PwaiFbwSlKLMc8+6g1Rfp0DybSvN/lA0SoG/f4i9HcXkAvUxIdEaJXEpCFIg3oIP6YRj4LYsKenLw4gaRxSGAtCgP1BQFAOoniLzCeTqv6CBFvbx+dn/yzgK2FvHfngZDQNCH66SEHl+DV/Mkm/+xCElyHmmefCUWUaYwa68iBCuq4Cvwe7oF6CbTGpoeX0pv/sOB7gcZBAk9tAa7QTe1PToERoCJNfb+H9EJ7jke+dL20V/Qec1IaDQFtADQ0ABP1aEnYDP5r+8ksvti8BGF1WdigLJlNbo2nNdIfeBenoZTD4pF5Gm39mN43pBF+HUhTr53dqV+2ictGLJgg/3/9q/pw4Hott14JOd7FNnaQD9pghOoOsLz/3fD3ue3L/BaHmdIKkRcNzbtcQNf699ap3/1Hi+J3TqWpwU/7wLpq5esHIawAxDTp3uHgY4F0dNNfjPxWACKhsNJCMu/Bsf8y0Vv90ACBi2t3VjKi2Lv9AgEa8H+hbJDLOBI9X/xeAL+N4eXX1zwe8vAP8UcDqn2V/1AVkdfV/C1j9PwH8F5zvnIwJixOZAAAAAElFTkSuQmCC";
+var logoTag = "", logoAt = 0, logoPlace = "bottom";
+async function loadLogo() {
+  if (Date.now() - logoAt < 6e4) return;
+  logoAt = Date.now();
+  const [id, place] = await Promise.all([getSetting("logo_emoji"), getSetting("logo_place")]).catch(() => [null, null]);
+  if (/^\d{17,20}$/.test(String(id || ""))) logoTag = `<:seershop:${id}>`;
+  logoPlace = place === "top" ? "top" : "bottom";
+}
+// Every box from the bot carries one small "logo seershop" line: above the title, or in the small print at the bottom.
+var BRAND_TOP = /^(?:<:seershop:\d+> )?\*\*seershop\*\*(?:\n|$)/, BRAND_FOOT = /^-# (?:<:seershop:\d+> )?\*\*seershop\*\*(?: \u00B7 |$)/gm;
+function brandBoxes(components) {
+  if (!Array.isArray(components) || !components.some((c) => c && c.type === 17)) return components;
+  const line = `${logoTag ? logoTag + " " : ""}**${SHOP_NAME}**`, boxes = components.filter((c) => c && c.type === 17);
+  const count = (l) => (l || []).reduce((n, c) => n + 1 + count(c.components) + (c.accessory ? 1 : 0), 0);
+  return components.map((b) => {
+    if (!b || b.type !== 17) return b;
+    let inner = (b.components || []).map((c, k) => {
+      const clean = (t) => ({ ...t, content: (k === 0 || c.type === 9 ? t.content.replace(BRAND_TOP, "") : t.content).replace(BRAND_FOOT, "-# ") });
+      return c.type === 10 ? clean(c) : c.type === 9 ? { ...c, components: c.components.map((t) => t.type === 10 ? clean(t) : t) } : c;
+    }).filter((c) => c.type !== 10 || c.content.trim() && c.content.trim() !== "-#");
+    while (inner.length && inner[inner.length - 1].type === 14) inner.pop();
+    while (inner.length && inner[0].type === 14) inner.shift();
+    const room = count(components) <= 37;
+    if (logoPlace === "top" && b === boxes[0]) {
+      const f = inner[0], add = (t) => ({ ...t, content: `${line}\n${t.content}`.slice(0, 4e3) });
+      if (f?.type === 10) inner[0] = add(f);
+      else if (f?.type === 9 && f.components[0]?.type === 10) inner[0] = { ...f, components: [add(f.components[0]), ...f.components.slice(1)] };
+      else if (room) inner.unshift({ type: 10, content: line });
+    } else if (logoPlace === "bottom" && b === boxes[boxes.length - 1]) {
+      const k = inner.length - 1, l = inner[k];
+      if (l?.type === 10 && /(^|\n)-# <t:\d+:D> at <t:\d+:t>$/.test(l.content)) inner[k] = { ...l, content: l.content.replace(/-# (<t:\d+:D> at <t:\d+:t>)$/, `-# ${line} \u00B7 $1`) };
+      else if (room) inner.push({ type: 14, divider: true, spacing: 1 }, { type: 10, content: `-# ${line}` });
+    }
+    return { ...b, components: inner.length ? inner : [{ type: 10, content: line }] };
+  });
+}
+async function uploadLogo() {
+  if (logoTag || !botToken()) return;
+  const app = Buffer.from(botToken().split(".")[0], "base64").toString();
+  if (!/^\d{17,20}$/.test(app)) return;
+  const have = await discordGet(`/applications/${app}/emojis`);
+  if (have.status !== 200) return;
+  let id = (have.data?.items || []).find((e) => e.name === "seershop")?.id;
+  if (!id) { const r = await discordSend("POST", `/applications/${app}/emojis`, { name: "seershop", image: LOGO_PNG }); if (r.ok) id = r.data?.id; else console.error("logo emoji", r.status, r.data?.message); }
+  if (id) { await setSetting("logo_emoji", String(id)); logoTag = `<:seershop:${id}>`; }
+}
+function brandEmbed(e) {
+  if (!e || typeof e !== "object") return e;
+  const out = { color: BRAND_COLOR, ...e };
+  if (!out.author) out.author = { name: SHOP_NAME, icon_url: shopIcon() };
+  if (!out.footer) out.footer = { text: SHOP_NAME, icon_url: shopIcon() };
+  else if (out.footer.text && !out.footer.icon_url) out.footer = { ...out.footer, icon_url: shopIcon() };
+  if (!out.timestamp) out.timestamp = (/* @__PURE__ */ new Date()).toISOString();
+  return out;
+}
+// Components V2 boxes: buttons and menus move out of the box and sit under it.
+function liftRows(d) {
+  if (!Array.isArray(d.components) || !d.components.some((c) => c && c.type === 17)) return d;
+  const top = [];
+  for (const c of d.components) {
+    if (!c || c.type !== 17) { top.push(c); continue; }
+    // The products panel keeps its menus and buttons inside the box.
+    if (c.keep) { const { keep, ...box } = c; top.push(box); continue; }
+    const inner = (c.components || []).filter((x) => x.type !== 1), rows = (c.components || []).filter((x) => x.type === 1);
+    while (inner.length && inner[inner.length - 1].type === 14) inner.pop();
+    for (let k = inner.length - 1; k > 0; k--) if (inner[k].type === 14 && inner[k - 1].type === 14) inner.splice(k, 1);
+    top.push({ ...c, components: inner.length ? inner : [{ type: 10, content: "\u200b" }] }, ...rows);
+  }
+  return { ...d, components: top };
+}
+function styleMsg(d, opt = {}) {
+  const out = styleBase(d, opt);
+  return out && typeof out === "object" && !Array.isArray(out) && (out.flags & COMPONENTS_V2) && !d.keepText ? { ...out, components: brandBoxes(out.components) } : out;
+}
+function styleBase(d, opt = {}) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return d;
+  if (d.keepText) { const { keepText, ...rest } = d; return rest; }
+  if ((d.flags & COMPONENTS_V2) || (Array.isArray(d.components) && d.components.some((c) => c && [9, 10, 12, 14, 17].includes(c.type)))) return liftRows(d);
+  const out = { ...d };
+  let embeds = Array.isArray(out.embeds) ? out.embeds.slice() : null;
+  if (typeof out.content === "string" && out.content.trim()) {
+    const m = out.content.match(/^((?:\s*(?:<@[!&]?\d+>|@everyone))+)\s*/);
+    const pings = m ? m[1].trim().replace(/\s+/g, " ") : "";
+    const rest = out.content.slice(m ? m[0].length : 0).trim();
+    if (rest) {
+      // Text beside an embed that already says it is dropped; otherwise it becomes the embed's text.
+      if (embeds && embeds.length) { if (!embeds[0].description) embeds[0] = { ...embeds[0], description: rest.slice(0, 4e3) }; }
+      else embeds = [{ description: rest.slice(0, 4e3) }];
+    }
+    out.content = pings;
+  }
+  // Titles show big: a Discord header at the top of the text (# on posts, ## on private replies). Titles with a link stay as they are.
+  if (embeds) out.embeds = embeds.slice(0, 10).map((e) => bigTitle(brandEmbed(e), (d.flags & 64) ? "## " : "# "));
+  if (Array.isArray(out.components)) out.components = out.components.map(noEmojiComp);
+  // Every bot message uses Discord's newer layout (a box with real solid dividers), unless it is too long for it.
+  if (opt.v2 !== false && out.embeds && out.embeds.length && v2Fits(out)) return toLayoutV2(out);
+  if (out.embeds) out.embeds = out.embeds.map((e) => e.description ? { ...e, description: e.description.replace(DIVIDER_LINES, EMBED_LINE) } : e);
+  return out;
+}
+// The newer layout allows 4,000 characters of text per message and 40 parts; longer messages stay classic embeds.
+function v2Fits(d) {
+  const text = (d.content || "").length + d.embeds.reduce((n, e) => n + (e.description || "").length + (e.fields || []).reduce((m, f) => m + f.name.length + f.value.length + 6, 0) + (e.footer?.text || "").length + 10, 0);
+  const parts = d.embeds.reduce((n, e) => n + 2 + ((e.description || "").match(DIVIDER_LINES) || []).length * 2 + (e.image ? 1 : 0) + (e.footer ? 2 : 0), 0) + (d.components || []).reduce((n, r) => n + 1 + (r.components || []).length, 0);
+  return text <= 3750 && parts <= 38;
+}
+// "---" is a divider, and so is any typed line of dashes, underscores or line characters.
+var DIVIDER_RE = /^[ \t]*(?:-{3,}|_{3,}|={3,}|[\u2500-\u2503\u2013\u2014\u2015\u2550\uFF3F]{3,})[ \t]*$/m, DIVIDER_LINES = new RegExp(DIVIDER_RE.source, "gm");
+function toLayoutV2(d) {
+  const { embeds, content, ...rest } = d;
+  const priv = !!(rest.flags & 64);
+  const top = [];
+  if (content && content.trim()) top.push({ type: 10, content: content.trim() });
+  for (const e of embeds) {
+    // Short details read as "**Label:** value" lines; longer ones get their own block.
+    const fl = e.fields || [], blocks = [];
+    let run = [];
+    for (const f of fl) {
+      const v = String(f.value || "");
+      if (f.inline && !v.includes("\n") && v.length <= 80) run.push(`**${f.name}:** ${v}`);
+      else { if (run.length) blocks.push(run.join("\n")), run = []; blocks.push(`**${f.name}**\n${v}`); }
+    }
+    if (run.length) blocks.push(run.join("\n"));
+    const head = [e.author?.name && e.author.name !== SHOP_NAME ? `-# ${e.author.name}` : "", e.title ? `# ${e.url ? `[${e.title}](${e.url})` : e.title}` : ""].filter(Boolean).join("\n");
+    const body = [head, e.description || ""].filter(Boolean).join("\n");
+    const parts = [body, ...blocks.length ? ["---", blocks.join("\n\n")] : []].join("\n").split(DIVIDER_LINES).map((x) => x.trim()).filter(Boolean);
+    const inner = [];
+    // Posts and DMs start with a small "logo seershop" line, so the text keeps the full width. Private replies stay compact.
+    const pic = e.thumbnail?.url && !e.thumbnail.url.endsWith("/assets/logo-sm.png") ? e.thumbnail.url : "";
+    parts.forEach((part, k) => {
+      if (k) inner.push({ type: 14, divider: true, spacing: 1 });
+      const text = part;
+      if (k === 0 && pic) inner.push({ type: 9, components: [{ type: 10, content: text.slice(0, 4e3) }], accessory: { type: 11, media: { url: pic } } });
+      else inner.push({ type: 10, content: text.slice(0, 4e3) });
+    });
+    if (e.image?.url) inner.push({ type: 12, items: [{ media: { url: e.image.url } }] });
+    // Footer: the note (when there is one) above the date.
+    const ts = e.timestamp ? Math.floor(Date.parse(e.timestamp) / 1e3) : 0;
+    const note = e.footer?.text && e.footer.text !== SHOP_NAME ? e.footer.text : "";
+    const foot = [note ? note.split("\n").filter(Boolean).map((x) => `-# ${x}`).join("\n") : "", !priv && ts ? `-# <t:${ts}:D> at <t:${ts}:t>` : ""].filter(Boolean).join("\n");
+    if (foot) inner.push({ type: 14, divider: true, spacing: 1 }, { type: 10, content: foot });
+    top.push({ type: 17, ...e.color != null ? { accent_color: e.color } : {}, components: inner.length ? inner : [{ type: 10, content: "\u200b" }] });
+  }
+  return { ...rest, flags: (rest.flags || 0) | COMPONENTS_V2, components: [...top, ...(rest.components || [])] };
+}
+function bigTitle(e, level) {
+  if (!e || !e.title || e.url) return e;
+  const { title, ...rest } = e;
+  return { ...rest, description: `${level}${title}${e.description ? "\n" + e.description : ""}`.slice(0, 4096) };
+}
+// Buttons and menu options carry no emojis (status emojis live in ticket thread names and text only).
+var EMOJI_RE = /<a?:\w+:\d+>\s*|(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u20E3|\u200D\p{Extended_Pictographic})*\uFE0F?\s*/gu;
+function noEmojiComp(c) {
+  if (!c || typeof c !== "object") return c;
+  const out = { ...c };
+  if (out.type === 2) {
+    const label = typeof out.label === "string" ? out.label.replace(EMOJI_RE, "").trim() : "";
+    if (label) { out.label = label; delete out.emoji; }
+  }
+  if (out.type === 3 && Array.isArray(out.options)) out.options = out.options.map((o) => { const { emoji, ...rest } = o; const label = String(rest.label || "").replace(EMOJI_RE, "").trim(); return { ...rest, label: label || rest.label }; });
+  if (Array.isArray(out.components)) out.components = out.components.map(noEmojiComp);
+  if (out.accessory) out.accessory = noEmojiComp(out.accessory);
+  return out;
+}
+var MSG_PATH = /\/(messages(\/[^/]+)?|webhooks\/\d+\/[^/]+(\/messages\/[^/]+)?)$/;
+async function discordSend(method, path, body, classic = false) {
+  const raw = body;
+  if (body && (method === "POST" || method === "PATCH") && MSG_PATH.test(path)) body = styleMsg(body, { v2: !classic });
+  const wasV2 = !classic && body !== raw && body && (body.flags & COMPONENTS_V2) && !(raw.flags & COMPONENTS_V2);
+  // An older message only switches to the newer layout if its old text and embeds are cleared in the same edit.
+  if (method === "PATCH" && body && (body.flags & COMPONENTS_V2)) body = { ...body, content: null, embeds: [] };
+  const token = botToken();
+  if (!token) return { ok: false, status: 0, data: { message: "Bot token is not configured" } };
+  try {
+    const r = await fetch(DISCORD_API + path, {
+      method,
+      headers: { Authorization: `Bot ${token}`, ...body !== void 0 ? { "Content-Type": "application/json" } : {} },
+      body: body !== void 0 ? JSON.stringify(body) : void 0,
+      signal: AbortSignal.timeout(8e3)
+    });
+    let data = null;
+    try {
+      data = await r.json();
+    } catch {
+    }
+    // Discord can refuse the newer layout (for example when editing an older message): send it the classic way instead.
+    if (!r.ok && r.status === 400 && wasV2) return await discordSend(method, path, raw, true);
+    return { ok: r.ok, status: r.status, data };
+  } catch {
+    return { ok: false, status: 0, data: { message: "Couldn't reach Discord" } };
+  }
+}
+var stars = (n) => "\u2605".repeat(n) + "\u2606".repeat(5 - n);
+async function vouchPanelMessage() {
+  return {
+    embeds: [
+      {
+        title: "Leave a vouch",
+        color: BRAND_COLOR,
+        description: [
+          "Share how your order went.",
+          "",
+          "**1.**  Click **Leave a vouch**",
+          "**2.**  In the form, enter your Transaction ID (like `K7QM-4X2P-9HTA`)",
+          "**3.**  Choose your star rating and write a short review"
+        ].join("\n"),
+        fields: [
+          {
+            name: "Why vouch?",
+            value: await tx("vouch_note")
+          }
+        ],
+        footer: { text: "Your Transaction ID only verifies your purchase. It is never shown in the vouch." }
+      }
+    ],
+    components: [
+      {
+        type: 1,
+        components: [{ type: 2, style: 1, label: "Leave a vouch", custom_id: "vouch:open:0" }]
+      }
+    ]
+  };
+}
+
+// server/public.ts
+import { createPublicKey, verify } from "node:crypto";
+import { eq as eq5 } from "./d1orm.mjs";
+
+// server/catalog.ts
+import { asc, eq, sql } from "./d1orm.mjs";
+
+// server/optimization.ts
+var OPTI_CATEGORY = "PC Optimization";
+// PC Optimization work is tracked in Orders only: its records (kept for vouches and support) never count as sales or show in the log.
+var optiLog = () => sql3`(${auditLogs.type} = 'DISPENSE' and ${auditLogs.item} like ${OPTI_CATEGORY + " / %"})`;
+var salesOnly = () => and4(eq8(auditLogs.type, "DISPENSE"), sql3`${auditLogs.item} not like ${OPTI_CATEGORY + " / %"}`);
+var OPTI_PACKAGES = [
+  {
+    "product": "Basic Optimization",
+    "summary": "Windows optimization plus basic BIOS optimization.",
+    "tier": "Basic",
+    "price": 800,
+    "groups": [
+      {
+        "name": "Package",
+        "items": [
+          "Windows Optimization + Basic BIOS Optimization",
+          "Laptops & desktops"
+        ]
+      },
+      {
+        "name": "Manual optimization",
+        "items": [
+          "Remove Bloatware",
+          "RAM Tweaks",
+          "Registry Tweaks",
+          "Services Tweaks",
+          "Task Scheduler Optimization",
+          "Device Manager Optimization",
+          "Input Responsiveness",
+          "Disable Telemetry & Data Collection",
+          "Unparking CPU Cores",
+          "CPU Affinity",
+          "Power Plan Boost (Intel & AMD)",
+          "Remove Unnecessary Apps"
+        ]
+      },
+      {
+        "name": "GPU tweaks",
+        "items": [
+          "NVIDIA Inspector Profile (NVIDIA only)",
+          "Updated / Optimized NVIDIA Driver",
+          "AMD Radeon tweaks (RX GPUs)"
+        ]
+      },
+      {
+        "name": "Optional add-ons",
+        "items": [
+          "Discord Optimization (less RAM)",
+          "Steam Optimization (less RAM)",
+          "Remove Xbox 360",
+          "Remove Windows Defender (risky)",
+          "Internet Optimization (slow internet only)",
+          "GPU Tuning with MSI Afterburner (risky)"
+        ]
+      },
+      {
+        "name": "Warranty",
+        "items": [
+          "1-day warranty",
+          "100% money-back while tweaks stay unchanged",
+          "Rollback to your previous Windows 10/11 on claim"
+        ]
+      },
+      {
+        "name": "Not supported",
+        "items": [
+          "Cloud Sync",
+          "Windows Update (disabled)",
+          "Printers (some custom OS only)"
+        ]
+      }
+    ]
+  },
+  {
+    "product": "Advanced Optimization",
+    "summary": "Windows optimization plus advanced BIOS optimization.",
+    "tier": "Advanced",
+    "price": 1e3,
+    "groups": [
+      {
+        "name": "Package",
+        "items": [
+          "Windows Optimization + Advanced BIOS Optimization",
+          "Laptops & desktops"
+        ]
+      },
+      {
+        "name": "Manual optimization",
+        "items": [
+          "Remove Bloatware",
+          "RAM Tweaks",
+          "Registry Tweaks",
+          "Services Tweaks",
+          "Task Scheduler Optimization",
+          "Device Manager Optimization",
+          "Input Responsiveness",
+          "Disable Telemetry & Data Collection",
+          "Unparking CPU Cores",
+          "CPU Affinity",
+          "Power Plan Boost (Intel & AMD)",
+          "Remove Unnecessary Apps"
+        ]
+      },
+      {
+        "name": "GPU tweaks",
+        "items": [
+          "NVIDIA Inspector Profile (NVIDIA only)",
+          "Updated / Optimized NVIDIA Driver",
+          "AMD Radeon tweaks (RX GPUs)"
+        ]
+      },
+      {
+        "name": "Optional add-ons",
+        "items": [
+          "Discord Optimization (less RAM)",
+          "Steam Optimization (less RAM)",
+          "Remove Xbox 360",
+          "Remove Windows Defender (risky)",
+          "Internet Optimization (slow internet only)",
+          "GPU Tuning with MSI Afterburner (risky)"
+        ]
+      },
+      {
+        "name": "Warranty",
+        "items": [
+          "2-day warranty",
+          "100% money-back while tweaks stay unchanged",
+          "Rollback to your previous Windows 10/11 on claim"
+        ]
+      },
+      {
+        "name": "Not supported",
+        "items": [
+          "Cloud Sync",
+          "Windows Update (disabled)",
+          "Printers (some custom OS only)"
+        ]
+      }
+    ]
+  },
+  {
+    "product": "Premium Optimization",
+    "summary": "Reformat with Playbook OS or a custom OS, plus full optimization.",
+    "tier": "Premium",
+    "price": 1200,
+    "groups": [
+      {
+        "name": "Package",
+        "items": [
+          "Reformat with Playbook OS / Custom OS + Full Optimization",
+          "Laptops & desktops"
+        ]
+      },
+      {
+        "name": "Manual optimization",
+        "items": [
+          "Remove Bloatware",
+          "RAM Tweaks",
+          "Registry Tweaks",
+          "Services Tweaks",
+          "Task Scheduler Optimization",
+          "Device Manager Optimization",
+          "Input Responsiveness",
+          "Disable Telemetry & Data Collection",
+          "Unparking CPU Cores",
+          "CPU Affinity",
+          "Power Plan Boost (Intel & AMD)",
+          "Remove Unnecessary Apps"
+        ]
+      },
+      {
+        "name": "GPU tweaks",
+        "items": [
+          "NVIDIA Inspector Profile (NVIDIA only)",
+          "Updated / Optimized NVIDIA Driver",
+          "AMD Radeon tweaks (RX GPUs)"
+        ]
+      },
+      {
+        "name": "Optional add-ons",
+        "items": [
+          "Discord Optimization (less RAM)",
+          "Steam Optimization (less RAM)",
+          "Remove Xbox 360",
+          "Remove Windows Defender (risky)",
+          "Internet Optimization (slow internet only)",
+          "GPU Tuning with MSI Afterburner (risky)"
+        ]
+      },
+      {
+        "name": "Warranty",
+        "items": [
+          "3-day warranty",
+          "100% money-back while tweaks stay unchanged",
+          "Rollback to your previous Windows 10/11 on claim"
+        ]
+      },
+      {
+        "name": "Not supported",
+        "items": [
+          "Cloud Sync",
+          "Windows Update (disabled)",
+          "Printers (some custom OS only)"
+        ]
+      }
+    ]
+  }
+];
+
+// server/catalog.ts
+var STOCK_MODES = ["auto", "in", "out"];
+// Bundle tiers have no keys of their own: they sell bundleQty keys at a time from the base tier
+// (bundleOf) of the same product, so their stock is base keys / bundleQty.
+var isBundle = (it) => !!it.bundleOf && Number(it.bundleQty) > 1;
+function applyBundles(items) {
+  const byName = new Map(items.map((it) => [it.category + "\0" + it.product + "\0" + it.tier, it]));
+  for (const it of items) {
+    if (!isBundle(it)) continue;
+    const base = byName.get(it.category + "\0" + it.product + "\0" + it.bundleOf);
+    it.baseAvailable = base && !isBundle(base) ? base.available : 0;
+    it.available = Math.floor(it.baseAvailable / Number(it.bundleQty));
+    // Every tier of a bundle group shows the one shared count (e.g. "150 in stock").
+    it.shared = it.baseAvailable;
+    if (base && !isBundle(base)) base.shared = base.available;
+  }
+  return items;
+}
+// Stock label, with the shared count for bundle groups ("150 in stock").
+function stockLabel(mode, it, inStock) {
+  const label = showLabel(mode, inStock, it.available, it.stockMode);
+  if (it.shared == null || it.stockMode !== "auto" || !inStock) return label;
+  return ["instock", "stock", "count", "restock"].includes(mode || "stock") ? `${it.shared} in stock` : label;
+}
+function tierInStock(mode, available) {
+  if (mode === "in") return true;
+  if (mode === "out") return false;
+  return available > 0;
+}
+function parseFeatures(text3) {
+  const groups = [];
+  let cur = null;
+  for (const raw of (text3 || "").split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith("# ")) {
+      cur = { name: line.slice(2).trim(), items: [] };
+      groups.push(cur);
+      continue;
+    }
+    if (!cur) groups.push(cur = { name: "", items: [] });
+    cur.items.push(line);
+  }
+  return groups.filter((g) => g.items.length);
+}
+async function loadProducts() {
+  const items = await db.select({
+    id: catalogItems.id,
+    category: catalogItems.category,
+    product: catalogItems.product,
+    tier: catalogItems.tier,
+    price: catalogItems.price,
+    hidden: catalogItems.hidden,
+    stockMode: catalogItems.stockMode,
+    discordStock: catalogItems.discordStock,
+    webShow: catalogItems.webShow,
+    discordShow: catalogItems.discordShow,
+    bundleOf: catalogItems.bundleOf,
+    bundleQty: catalogItems.bundleQty,
+    available: sql`count(${stockKeys.id}) filter (where ${stockKeys.dispensedLogId} is null and ${stockKeys.dispensedAt} is null)`.mapWith(Number)
+  }).from(catalogItems).leftJoin(stockKeys, eq(stockKeys.itemId, catalogItems.id)).groupBy(catalogItems.id).orderBy(asc(catalogItems.sort), asc(catalogItems.id));
+  applyBundles(items);
+  const infos = await db.select().from(productInfo);
+  const infoMap = new Map(infos.map((i) => [i.category + "\0" + i.product, i]));
+  const products = /* @__PURE__ */ new Map();
+  for (const it of items) {
+    if (it.hidden) continue;
+    const k = it.category + "\0" + it.product;
+    let p = products.get(k);
+    if (!p) {
+      const info = infoMap.get(k);
+      if (info?.hidden) continue;
+      const groups = parseFeatures(info?.features || "");
+      products.set(k, p = {
+        id: it.id,
+        category: it.category,
+        product: it.product,
+        summary: info?.summary || "",
+        warranty: noVouchRule(info?.warranty),
+        // Saved in the Vault (even if left empty on purpose), so the website mustn't fill in its built-in text.
+        own: !!info,
+        features: groups.flatMap((g) => g.items),
+        groups,
+        tiers: []
+      });
+    }
+    const inStock = tierInStock(it.stockMode, it.available);
+    p.tiers.push({
+      id: it.id, tier: it.tier, price: it.price != null ? Number(it.price) : null, inStock,
+      webBuy: inStock && !showBlocks(it.webShow),
+      bundleOf: isBundle(it) ? it.bundleOf : null, bundleQty: isBundle(it) ? Number(it.bundleQty) : null,
+      // Cart limits: keys on hand (shared by a bundle group). Null = no limit (Always in stock).
+      stock: it.stockMode === "auto" ? (isBundle(it) ? it.baseAvailable : it.available) : null,
+      size: isBundle(it) ? Number(it.bundleQty) : 1,
+      group: isBundle(it) ? it.bundleOf : it.tier,
+      showStock: it.discordShow !== "price", discordShow: it.discordShow,
+      webStatus: stockLabel(it.webShow, it, inStock), discordStatus: stockLabel(it.discordShow, it, inStock)
+    });
+  }
+  const hidden = infos.filter((i) => i.hidden).map((i) => ({ category: i.category, product: i.product }));
+  const hiddenKeys = new Set(hidden.map((h) => h.category + "\0" + h.product));
+  for (const it of items) {
+    const k = it.category + "\0" + it.product;
+    if (!products.has(k) && !hiddenKeys.has(k)) {
+      hiddenKeys.add(k);
+      hidden.push({ category: it.category, product: it.product });
+    }
+  }
+  return { products: groupByCategory([...products.values()], (p) => p.category), hidden };
+}
+var OWN_ORDER = "PC Optimization has to be a separate order. Remove it or the other items first.";
+// PC Optimization customers write their own review, so these orders never ask for a vouch.
+var isOpti = (item) => String(item || "").startsWith(OPTI_CATEGORY + " /");
+// Days promised on the package itself ("2-day warranty"), used unless the Vault's Warranty page has its own rule for it.
+function optiDays(prod) {
+  const w = OPTI_PACKAGES.find((o) => o.product === prod)?.groups.find((g) => g.name === "Warranty");
+  return Number((/(\d+)-day/.exec((w?.items || []).join(" ")) || [])[1]) || 0;
+}
+function optimizationProducts() {
+  return OPTI_PACKAGES.map((o, i) => ({
+    id: -(i + 1),
+    category: OPTI_CATEGORY,
+    product: o.product,
+    summary: o.summary,
+    warranty: (o.groups.find((g) => g.name === "Warranty")?.items || []).join("\n"),
+    features: o.groups.flatMap((g) => g.items),
+    groups: o.groups,
+    tiers: [{ id: -(i + 1), tier: o.tier, price: o.price, inStock: true, showStock: true, discordShow: "avail", webStatus: "Available", discordStatus: "Available" }]
+  }));
+}
+function groupByCategory(list, cat) {
+  const order = /* @__PURE__ */ new Map();
+  for (const x of list) if (!order.has(cat(x))) order.set(cat(x), order.size);
+  return list.map((x, i) => ({ x, i })).sort((a, b) => order.get(cat(a.x)) - order.get(cat(b.x)) || a.i - b.i).map((r) => r.x);
+}
+
+// server/settings.ts
+import { eq as eq2 } from "./d1orm.mjs";
+async function getSetting(key) {
+  const [row] = await db.select().from(settings).where(eq2(settings.key, key)).limit(1);
+  return row ? row.value : null;
+}
+async function setSetting(key, value) {
+  await db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: /* @__PURE__ */ new Date() } });
+}
+var isId = (v) => !!v && /^\d{17,20}$/.test(v);
+async function getVouchChannelId() {
+  const v = await getSetting("vouch_channel_id");
+  return isId(v) ? v : VOUCH_CHANNEL_ID;
+}
+async function setVouchChannelId(id) {
+  await setSetting("vouch_channel_id", id);
+}
+async function getOrderChannelId() {
+  const v = await getSetting("order_channel_id");
+  return isId(v) ? v : null;
+}
+// Website settings the owner can change in the Vault (Discord tab).
+var INVITE_RE = /^https:\/\/(discord\.gg|discord\.com\/invite)\/[A-Za-z0-9-]{2,40}$/;
+async function getDiscordInvite() {
+  const v = await getSetting("discord_invite");
+  return v && INVITE_RE.test(v) ? v : null;
+}
+async function handleSiteSettings(req, me) {
+  const b = await req.json().catch(() => ({}));
+  let invite = typeof b.discordInvite === "string" ? b.discordInvite.trim() : "";
+  if (invite && !/^https?:\/\//i.test(invite)) invite = "https://" + invite.replace(/^\/+/, "");
+  invite = invite.replace(/^http:/i, "https:").replace(/\/+$/, "");
+  if (invite && !INVITE_RE.test(invite)) throw new HttpError(400, "Paste a Discord invite link like https://discord.gg/abc123.");
+  await setSetting("discord_invite", invite);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Website settings", admin: me, note: invite ? `Discord invite set to ${invite}` : "Discord invite reset to the default" });
+  return json({ ok: true, discordInvite: invite || null });
+}
+
+// server/discord-messages.ts
+import { and, desc, eq as eq3, isNotNull } from "./d1orm.mjs";
+var COMPONENTS_V2 = 1 << 15;
+var EPHEMERAL = 64;
+var BUTTON_STYLES = { primary: 1, secondary: 2, success: 3, danger: 4 };
+var DEFAULT_PANEL = {
+  title: "Products",
+  intro: "Choose a product to see its details, or press **Order here** to buy. Only you can see what you open.",
+  footer: "",
+  color: "",
+  perPage: 12,
+  showCount: true,
+  showRange: true,
+  catPlaceholder: "Choose a category",
+  allLabel: "All products",
+  prodPlaceholder: "Choose a product to see its details",
+  menuPrices: true,
+  markSoldOut: true,
+  soldOut: "Out of stock",
+  empty: "No products are listed right now. Check back soon.",
+  prevLabel: "Previous",
+  nextLabel: "Next",
+  pricesHeading: "Prices",
+  showStock: true,
+  inStockLabel: "In stock",
+  showNoPrice: true,
+  noPrice: "Ask staff",
+  featuresHeading: "Features",
+  orderText: "Press **Order here** to buy, or open a ticket in {channel}.",
+  orderButton: true,
+  orderLabel: "Order here",
+  siteLabel: "Open website",
+  backLabel: "Back to Products",
+  shopButton: true,
+  shopLabel: "View in shop",
+  optiPlace: "top",
+  exclude: []
+};
+// Wording the panel used to come with. A saved panel that still has it gets the new wording.
+var OLD_PANEL = { intro: "Filter by category, then choose a product to view its prices and details privately.", catPlaceholder: "Filter by category", prodPlaceholder: "Choose a product \xB7 prices & details", pricesHeading: "Tiers & prices", orderText: "To order, open a ticket in {channel}." };
+var productKey = (category, product) => `${category}
+${product}`;
+var s = (v, max) => (typeof v === "string" ? v.trim() : "").slice(0, max);
+function cleanColor(v) {
+  const c = s(v, 7);
+  if (!c) return "";
+  if (!/^#[0-9a-f]{6}$/i.test(c)) throw new HttpError(400, "Accent colour must look like #6fd3ff.");
+  return c.toLowerCase();
+}
+function cleanUrl(v, field, required = false) {
+  const u = s(v, 1e3);
+  if (!u) {
+    if (required) throw new HttpError(400, `${field} is required.`);
+    return "";
+  }
+  try {
+    const p = new URL(u);
+    if (p.protocol !== "https:" && p.protocol !== "http:") throw 0;
+  } catch {
+    throw new HttpError(400, `${field} must be a full link starting with https://`);
+  }
+  return u;
+}
+function cleanCard(d) {
+  d = d && typeof d === "object" ? d : {};
+  const card = {
+    title: s(d.title, 200),
+    body: s(d.body, 3e3),
+    footer: s(d.footer, 200),
+    color: cleanColor(d.color),
+    image: cleanUrl(d.image, "Image link"),
+    thumbnail: cleanUrl(d.thumbnail, "Thumbnail link"),
+    inside: d.inside === true,
+    imageTop: d.imageTop === true,
+    buttons: []
+  };
+  if (!card.title && !card.body) throw new HttpError(400, "Add a title or some text.");
+  const buttons = Array.isArray(d.buttons) ? d.buttons : [];
+  if (buttons.length > 5) throw new HttpError(400, "A message can have at most 5 buttons.");
+  for (const [i, b] of buttons.entries()) {
+    const label = s(b?.label, 80);
+    if (!label) throw new HttpError(400, `Button ${i + 1} needs a label.`);
+    const type = b?.type;
+    if (type === "link") card.buttons.push({ type, label, url: cleanUrl(b.url, `Button ${i + 1} link`, true) });
+    else if (type === "channel") {
+      const channelId = s(b.channelId, 20);
+      if (!/^\d{17,20}$/.test(channelId)) throw new HttpError(400, `Choose a channel for button ${i + 1}.`);
+      card.buttons.push({ type, label, channelId });
+    } else if (type === "vouch" || type === "products" || type === "boost") {
+      const style = BUTTON_STYLES[b.style] ? b.style : "primary";
+      card.buttons.push({ type, label, style });
+    } else if (type === "ticket") {
+      const style = BUTTON_STYLES[b.style] ? b.style : "primary";
+      const kind = TICKET_KINDS[b.kind] ? b.kind : "inquiry";
+      card.buttons.push({ type, label, style, kind });
+    } else throw new HttpError(400, `Button ${i + 1} has an unknown action.`);
+  }
+  return card;
+}
+function cleanPanel(d) {
+  d = d && typeof d === "object" ? d : {};
+  const D = DEFAULT_PANEL;
+  const t = (k, max) => { const v = s(d[k], max); return v && v !== OLD_PANEL[k] ? v : D[k]; };
+  const on = (k) => typeof d[k] === "boolean" ? d[k] : D[k];
+  const per = Math.floor(Number(d.perPage));
+  const exclude = Array.isArray(d.exclude) ? [...new Set(d.exclude.filter((x) => typeof x === "string" && x.includes("\n")).map((x) => x.slice(0, 200)))].slice(0, 1e3) : [];
+  return {
+    title: t("title", 100),
+    intro: t("intro", 400),
+    footer: s(d.footer, 150),
+    color: cleanColor(d.color),
+    perPage: Number.isFinite(per) ? Math.min(25, Math.max(3, per)) : D.perPage,
+    showCount: on("showCount"),
+    showRange: on("showRange"),
+    catPlaceholder: t("catPlaceholder", 150),
+    allLabel: t("allLabel", 80),
+    prodPlaceholder: t("prodPlaceholder", 150),
+    menuPrices: on("menuPrices"),
+    markSoldOut: on("markSoldOut"),
+    soldOut: t("soldOut", 40),
+    empty: t("empty", 300),
+    prevLabel: t("prevLabel", 80),
+    nextLabel: t("nextLabel", 80),
+    pricesHeading: t("pricesHeading", 80),
+    showStock: on("showStock"),
+    inStockLabel: t("inStockLabel", 40),
+    showNoPrice: on("showNoPrice"),
+    noPrice: t("noPrice", 60),
+    featuresHeading: t("featuresHeading", 80),
+    orderText: t("orderText", 300),
+    orderButton: on("orderButton"),
+    orderLabel: t("orderLabel", 80),
+    siteLabel: t("siteLabel", 80),
+    backLabel: t("backLabel", 80),
+    shopButton: on("shopButton"),
+    shopLabel: t("shopLabel", 80),
+    optiPlace: d.optiPlace === "bottom" ? "bottom" : "top",
+    exclude
+  };
+}
+function panelProducts(products, panel) {
+  const opti = optimizationProducts();
+  const all = panel.optiPlace === "bottom" ? [...products, ...opti] : [...opti, ...products];
+  if (!panel.exclude.length) return all;
+  const out = new Set(panel.exclude);
+  return all.filter((p) => !out.has(productKey(p.category, p.product)));
+}
+var text2 = (content) => ({ type: 10, content });
+var divider = (big = false) => ({ type: 14, divider: true, spacing: big ? 2 : 1 });
+// Classic embeds can't draw a real line, so "---" becomes one unbroken heavy line of box characters.
+var EMBED_LINE = "\u2501".repeat(22);
+var accent = (c) => c ? { accent_color: parseInt(c.slice(1), 16) } : {};
+var md = (v) => v.replace(/([\\*_~`|>#\[\]])/g, "\\$1");
+var cut = (v, n) => v.length > n ? v.slice(0, n - 1) + "\u2026" : v;
+var navId = (prefix, pid, page, cat) => {
+  const id = `${prefix}:${pid}:${page}:${cat}`;
+  return id.length <= 100 ? id : `${prefix}:${pid}:${page}:*`;
+};
+function parseNav(rest) {
+  const k = rest.indexOf(":");
+  if (k < 0) return { page: Number(rest) || 1, cat: "*" };
+  return { page: Number(rest.slice(0, k)) || 1, cat: rest.slice(k + 1) || "*" };
+}
+function buildCard(card, guildId) {
+  const parts = [card.title ? `## ${card.title}` : "", card.body].filter(Boolean).join("\n").split(/^\s*---\s*$/m).map((x) => x.trim()).filter(Boolean);
+  const top = parts.shift() || "\u200B";
+  const inner = [];
+  if (card.thumbnail) {
+    inner.push({ type: 9, components: [text2(top)], accessory: { type: 11, media: { url: card.thumbnail } } });
+  } else inner.push(text2(top));
+  for (const part of parts) inner.push(divider(), text2(part));
+  if (card.image) { const pic = { type: 12, items: [{ media: { url: card.image } }] }; card.imageTop ? inner.unshift(pic) : inner.push(pic); }
+  if (card.buttons.length) {
+    inner.push({
+      type: 1,
+      components: card.buttons.map((b, i) => {
+        if (b.type === "link") return { type: 2, style: 5, label: b.label, url: b.url };
+        if (b.type === "channel")
+          return { type: 2, style: 5, label: b.label, url: `https://discord.com/channels/${guildId || "@me"}/${b.channelId}` };
+        const style = BUTTON_STYLES[b.style || "primary"] || 1;
+        if (b.type === "vouch") return { type: 2, style, label: b.label, custom_id: `vouch:open:0:${i}` };
+        if (b.type === "ticket") return { type: 2, style, label: b.label, custom_id: `tk:open:${b.kind}:${i}` };
+        if (b.type === "boost") return { type: 2, style, label: b.label, custom_id: `boost:claim:${i}` };
+        return { type: 2, style, label: b.label, custom_id: `shop:browse:${i}` };
+      })
+    });
+  }
+  if (card.footer) inner.push(divider(), text2(`-# ${card.footer}`));
+  return {
+    flags: COMPONENTS_V2,
+    allowed_mentions: { parse: [] },
+    components: [{ type: 17, ...card.inside ? { keep: true } : {}, ...accent(card.color), components: inner }]
+  };
+}
+function buildPanel(all, panel, cat = "*", page = 1, pid = 0) {
+  const products = panelProducts(all, panel);
+  const per = panel.perPage;
+  const cats = [];
+  for (const p of products) if (!cats.includes(p.category)) cats.push(p.category);
+  if (cat !== "*" && !cats.includes(cat)) cat = "*";
+  const list = cat === "*" ? products : products.filter((p) => p.category === cat);
+  const pages = Math.max(1, Math.ceil(list.length / per));
+  page = Math.min(pages, Math.max(1, Math.floor(page) || 1));
+  const slice = list.slice((page - 1) * per, page * per);
+  const from = list.length ? (page - 1) * per + 1 : 0;
+  const to = (page - 1) * per + slice.length;
+  const head = [`# ${panel.title}${panel.showCount && list.length ? ` (${list.length})` : ""}`];
+  if (panel.intro) head.push(panel.intro);
+  const inner = [text2(head.join("\n"))];
+  if (cats.length > 1) {
+    const options = [{ label: cut(`${panel.allLabel} (${products.length})`, 100), value: "*", default: cat === "*" }].concat(
+      cats.slice(0, 24).map((c) => ({ label: cut(`${c} (${products.filter((p) => p.category === c).length})`, 100), value: c, default: c === cat }))
+    );
+    inner.push({ type: 1, components: [{ type: 3, custom_id: `shop:c:${pid}`, placeholder: panel.catPlaceholder, options }] });
+  }
+  inner.push(divider());
+  const priceOf = (p) => {
+    const n = p.tiers.map((t) => t.price).filter((x) => x != null);
+    if (!n.length) return panel.showNoPrice ? panel.noPrice : "";
+    const lo = Math.min(...n), hi = Math.max(...n);
+    return lo === hi ? pesoShort(lo) : `${pesoShort(lo)} to ${pesoShort(hi)}`;
+  };
+  const isOut = (p) => { const shown = p.tiers.filter((t) => t.showStock !== false); return panel.markSoldOut && shown.length > 0 && shown.every((t) => !t.inStock); };
+  if (!slice.length) inner.push(text2(panel.empty));
+  else {
+    // One section per category: the name on the left, then its price range, or that it's sold out.
+    const groups = [];
+    for (const p of slice) {
+      if (!groups.length || groups[groups.length - 1].cat !== p.category) groups.push({ cat: p.category, lines: [] });
+      const note = isOut(p) ? panel.soldOut : panel.menuPrices ? priceOf(p) : "";
+      groups[groups.length - 1].lines.push(`**${md(p.product)}**${note ? ` \xB7 ${note}` : ""}`);
+    }
+    const blocks = groups.map((g) => `### ${md(g.cat)}\n${g.lines.join("\n")}`);
+    if (blocks.length <= 9) blocks.forEach((b, k) => { if (k) inner.push(divider()); inner.push(text2(b)); });
+    else inner.push(text2(blocks.join("\n")));
+    inner.push(divider(), {
+      type: 1,
+      components: [{
+        type: 3,
+        custom_id: navId("shop:p", pid, page, cat),
+        placeholder: panel.prodPlaceholder,
+        options: slice.map((p) => ({ label: cut(p.product, 100), value: String(p.id), description: cut([p.category, isOut(p) ? panel.soldOut : panel.menuPrices ? priceOf(p) : ""].filter(Boolean).join(" \xB7 "), 100) }))
+      }]
+    });
+  }
+  const row = [];
+  if (panel.orderButton && products.length) row.push({ type: 2, style: 3, label: panel.orderLabel, custom_id: "cart:open" });
+  if (panel.shopButton) row.push({ type: 2, style: 5, label: panel.siteLabel, url: `${siteUrl()}/shop` });
+  // Page buttons only when there is more than one page.
+  if (pages > 1) row.push(
+    { type: 2, style: 2, label: panel.prevLabel, custom_id: navId("shop:n", pid, page - 1, cat), disabled: page <= 1 },
+    { type: 2, style: 2, label: panel.nextLabel, custom_id: navId("shop:n", pid, page + 1, cat), disabled: page >= pages }
+  );
+  if (row.length) inner.push({ type: 1, components: row });
+  const foot = [pages > 1 ? `Page ${page} of ${pages}${panel.showRange ? ` \xB7 Showing ${from}\u2013${to} of ${list.length}` : ""}` : "", panel.footer].filter(Boolean).join(" \xB7 ");
+  if (foot) inner.push(text2(`-# ${foot}`));
+  return {
+    flags: COMPONENTS_V2,
+    allowed_mentions: { parse: [] },
+    components: [{ type: 17, keep: true, ...accent(panel.color || "#6fd3ff"), components: inner }]
+  };
+}
+function siteUrl() {
+  return (Netlify.env.get("URL") || "https://www.seerlight.shop").replace(/\/+$/, "");
+}
+function tierLine(t, panel) {
+  const parts = [`**${md(t.tier)}**`];
+  if (t.price != null) parts.push(pesoShort(t.price));
+  else if (panel.showNoPrice) parts.push(panel.noPrice);
+  if (panel.showStock && t.showStock !== false) parts.push(t.discordShow && t.discordShow !== "stock" && t.discordStatus ? t.discordStatus : t.inStock ? panel.inStockLabel : panel.soldOut);
+  return "\u2022 " + parts.join(" \xB7 ");
+}
+var FEATURE_BUDGET = 3e3;
+function buildProductDetails(p, orderChannelId, panel, back = { page: 1, cat: "*" }, pid = 0, guildId = null) {
+  const head = [`## ${md(p.product)}`, `-# ${md(p.category)}`];
+  if (p.summary) head.push(p.summary);
+  const inner = [text2(head.join("\n")), divider()];
+  inner.push(text2(`**${panel.pricesHeading}**
+` + p.tiers.map((t) => tierLine(t, panel)).join("\n")));
+  if (p.groups.length) {
+    let used = 0, left = 0;
+    const blocks = [];
+    for (const g of p.groups) {
+      const lines = [];
+      for (const f of g.items) {
+        if (used + f.length + 4 > FEATURE_BUDGET) {
+          left++;
+          continue;
+        }
+        used += f.length + 4;
+        lines.push(`\u2022 ${f}`);
+      }
+      if (lines.length) blocks.push(`**${g.name ? md(g.name) : panel.featuresHeading}**
+${lines.join("\n")}`);
+    }
+    if (left) blocks.push(`-# \u2026and ${left} more in the shop.`);
+    if (blocks.length) inner.push(divider(), text2(blocks.join("\n\n")));
+  }
+  if (p.warranty) inner.push(divider(), text2(`**Warranty**\n${cut(p.warranty, 900)}`));
+  inner.push(divider());
+  const channel = orderChannelId ? `<#${orderChannelId}>` : "our server";
+  inner.push(text2(`-# ${panel.orderText.replaceAll("{channel}", channel)}`));
+  const buttons = [{ type: 2, style: 2, label: panel.backLabel, custom_id: navId("shop:n", pid, back.page, back.cat) }];
+  if (orderChannelId && guildId) buttons.push({ type: 2, style: 5, label: "Open a ticket", url: `https://discord.com/channels/${guildId}/${orderChannelId}` });
+  if (panel.shopButton) {
+    const url = p.id < 0 ? `${siteUrl()}/optimization` : `${siteUrl()}/shop?q=${encodeURIComponent(p.product)}`;
+    buttons.push({ type: 2, style: 5, label: panel.shopLabel, url });
+  }
+  inner.push({ type: 1, components: buttons });
+  return {
+    flags: COMPONENTS_V2,
+    allowed_mentions: { parse: [] },
+    components: [{ type: 17, keep: true, ...accent(panel.color), components: inner }]
+  };
+}
+// Product details as a classic embed: price tiers 3 per row, features in 2 columns (desktop).
+// Phones always show embed fields in one column, so every part is kept short.
+var BLANK = "\u200b";
+function tierStock(t, panel) {
+  if (!panel.showStock || t.showStock === false) return "";
+  return t.discordShow && t.discordShow !== "stock" && t.discordStatus ? t.discordStatus : t.inStock ? panel.inStockLabel : panel.soldOut;
+}
+function padRow(fields, start) {
+  const n = fields.length - start;
+  for (let k = n % 3 ? 3 - n % 3 : 0; k > 0; k--) fields.push({ name: BLANK, value: BLANK, inline: true });
+}
+// The product view in Discord: one clean card (name, prices, each feature group in its own section,
+// warranty, Buy buttons) with a Back button, so browsing always stays in the same message.
+function buildProductView(p, orderChannelId, panel, guildId, checkoutOn, nav) {
+  const inner = [], TEXT_MAX = 3400;
+  let used = 0;
+  const add = (t) => { used += t.length; inner.push(text2(t)); };
+  add(`# ${md(p.product)}\n-# ${md(p.category)}${p.summary ? `\n${cut(p.summary, 500)}` : ""}`);
+  inner.push(divider());
+  const tiers = p.tiers.slice(0, 15).map((t) => {
+    const price = t.price != null ? `**${pesoShort(t.price)}**` : panel.showNoPrice ? panel.noPrice : "—";
+    const stock = tierStock(t, panel);
+    const bun = t.bundleQty > 1 ? `\n-# ${t.bundleQty} \xD7 ${md(t.bundleOf)}${t.price != null ? ` \xB7 ${pesoShort(Math.round(t.price / t.bundleQty * 100) / 100)} each` : ""}` : "";
+    return `**${md(t.tier)}** \xB7 ${price}${stock ? ` \xB7 ${stock}` : ""}${bun}`;
+  });
+  add(`### ${panel.pricesHeading}\n${tiers.join("\n")}`);
+  const groups = p.groups.filter((g) => g.items.length);
+  let more = 0;
+  for (const g of groups) {
+    const lines = [];
+    for (const it of g.items) {
+      const l = `- ${cut(it, 220)}`;
+      if (used + lines.join("\n").length + l.length > TEXT_MAX - 400) { more++; continue; }
+      lines.push(l);
+    }
+    if (!lines.length) continue;
+    inner.push(divider());
+    add(`### ${md(g.name || panel.featuresHeading)}\n${lines.join("\n")}`);
+  }
+  if (p.warranty || p.warrantyLine) {
+    const lines = String(p.warranty || "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 4).map((x) => `- ${cut(x, 160)}`);
+    for (const [t, w] of Object.entries(p.tierWarranty || {}).slice(0, 8)) lines.push(`- **${md(t)}**: ${w.none ? "no warranty" : cut(w.line || "", 120)}`);
+    inner.push(divider());
+    add(`### Warranty${p.warrantyLine ? `\n-# ${p.warrantyLine}` : ""}${lines.length ? "\n" + lines.join("\n") : ""}`);
+  }
+  inner.push(divider(true));
+  const channel = orderChannelId ? `<#${orderChannelId}>` : "our server";
+  add(`-# ${more ? `…and ${more} more feature${more === 1 ? "" : "s"} on the website. ` : ""}${panel.orderText.replaceAll("{channel}", channel)}`);
+  const row = [];
+  if (checkoutOn && p.tiers.some((t) => (t.webBuy ?? t.inStock) && t.price != null)) row.push({ type: 2, style: 3, label: "Order here", custom_id: `cart:p:${p.id}` });
+  if (nav) row.push({ type: 2, style: 2, label: "Back to products", custom_id: navId("shop:n", nav.pid, nav.page, nav.cat) });
+  if (orderChannelId && guildId) row.push({ type: 2, style: 5, label: "Open a ticket", url: `https://discord.com/channels/${guildId}/${orderChannelId}` });
+  if (panel.shopButton) row.push({ type: 2, style: 5, label: panel.shopLabel, url: p.id < 0 ? `${siteUrl()}/optimization` : `${siteUrl()}/shop?q=${encodeURIComponent(p.product)}` });
+  if (row.length) inner.push({ type: 1, components: row });
+  return { components: [{ type: 17, keep: true, ...accent(panel.color || "#6fd3ff"), components: inner }], allowed_mentions: { parse: [] } };
+}
+function buildProductEmbed(p, orderChannelId, panel, guildId = null, checkoutOn = false) {
+  const fields = [];
+  const tiers = p.tiers.slice(0, 12);
+  for (const t of tiers) {
+    const price = t.price != null ? `**${pesoShort(t.price)}**` : panel.showNoPrice ? panel.noPrice : "\u2014";
+    const stock = tierStock(t, panel);
+    const bun = t.bundleQty > 1 ? `\n-# ${t.bundleQty} \xD7 ${md(t.bundleOf)}${t.price != null ? ` \xB7 ${pesoShort(Math.round(t.price / t.bundleQty * 100) / 100)} each` : ""}` : "";
+    fields.push({ name: cut(t.tier, 100), value: (stock ? `${price}\n${stock}` : price) + bun, inline: true });
+  }
+  padRow(fields, 0);
+  const groups = p.groups.filter((g) => g.items.length);
+  const MAX_ITEMS = 6, line = (f) => `\u2022 ${cut(f, 300)}`;
+  // A group with long features (sentences) is shown full width so its text isn't squeezed or cut.
+  const wideGroup = (g) => g.items.some((x) => x.length > 40);
+  let more = 0;
+  if (groups.length === 1 && !wideGroup(groups[0])) {
+    const all = groups[0].items, shown = all.slice(0, MAX_ITEMS * 2);
+    more += all.length - shown.length;
+    const half = Math.ceil(shown.length / 2);
+    const start = fields.length;
+    fields.push({ name: cut(groups[0].name || panel.featuresHeading, 100), value: shown.slice(0, half).map(line).join("\n") || BLANK, inline: true });
+    if (shown.length > half) fields.push({ name: BLANK, value: shown.slice(half).map(line).join("\n"), inline: true });
+    padRow(fields, start);
+  } else if (groups.length) {
+    // One column per group, three groups per row, so groups line up in a clean grid with space between rows.
+    // Room left in Discord's 25 fields, keeping 2 for the warranty and the note at the end.
+    if (fields.length) fields.push({ name: BLANK, value: BLANK, inline: false });
+    const wides = groups.filter(wideGroup);
+    let room = 23 - fields.length - Math.min(wides.length, 4), kept = [];
+    for (const g of groups.filter((x) => !wideGroup(x))) {
+      const need = 1 + (kept.length && kept.length % 3 === 0 ? 1 : 0) + 2;
+      if (kept.length < 9 && room >= need) { kept.push(g); room -= need - 2; } else more += g.items.length;
+    }
+    kept.forEach((g, i) => {
+      if (i && i % 3 === 0) fields.push({ name: BLANK, value: BLANK, inline: false });
+      const shown = g.items.slice(0, MAX_ITEMS);
+      more += g.items.length - shown.length;
+      const start = fields.length;
+      fields.push({ name: cut(g.name || panel.featuresHeading, 100), value: cut(shown.map(line).join("\n"), 1024) || BLANK, inline: true });
+      if (i === kept.length - 1) padRow(fields, start - (i % 3));
+    });
+    wides.forEach((g, i) => {
+      if (i >= 4) { more += g.items.length; return; }
+      const shown = g.items.slice(0, MAX_ITEMS);
+      more += g.items.length - shown.length;
+      fields.push({ name: cut(g.name || panel.featuresHeading, 100), value: cut(shown.map(line).join("\n"), 1024), inline: false });
+    });
+  }
+  if (p.warranty) {
+    const lines = p.warranty.split("\n").map((x) => x.trim()).filter(Boolean);
+    const shown = lines.slice(0, 3).map((x) => cut(x, 140));
+    if (lines.length > 3) shown.push("\u2026full warranty on the website.");
+    fields.push({ name: "Warranty", value: cut(shown.join("\n"), 600), inline: false });
+  }
+  const channel = orderChannelId ? `<#${orderChannelId}>` : "our server";
+  const notes = [];
+  if (more) notes.push(`\u2026and ${more} more feature${more === 1 ? "" : "s"} on the website.`);
+  notes.push(panel.orderText.replaceAll("{channel}", channel));
+  fields.push({ name: BLANK, value: cut(notes.join("\n"), 1000), inline: false });
+  const embed = {
+    title: cut(p.product, 250),
+    description: cut([`**${p.category}**`, p.summary || ""].filter(Boolean).join("\n"), 1000),
+    fields: fields.slice(0, 25)
+  };
+  if (panel.color) embed.color = parseInt(panel.color.slice(1), 16);
+  // Buy now: one link per tier that can be bought, straight to website checkout with only that item.
+  const rows = [];
+  if (checkoutOn) {
+    const buy = p.tiers.filter((t) => (t.webBuy ?? t.inStock) && t.price != null).slice(0, 15)
+      .map((t) => ({ type: 2, style: 5, label: cut(`Buy ${t.tier} \xB7 ${pesoShort(t.price)}`, 80), url: buyUrl(p.category, p.product, t.tier) }));
+    for (let i = 0; i < buy.length; i += 5) rows.push({ type: 1, components: buy.slice(i, i + 5) });
+  }
+  const buttons = [];
+  if (orderChannelId && guildId) buttons.push({ type: 2, style: 5, label: "Open a ticket", url: `https://discord.com/channels/${guildId}/${orderChannelId}` });
+  if (panel.shopButton) {
+    const url = p.id < 0 ? `${siteUrl()}/optimization` : `${siteUrl()}/shop?q=${encodeURIComponent(p.product)}`;
+    buttons.push({ type: 2, style: 5, label: panel.shopLabel, url });
+  }
+  if (buttons.length) rows.push({ type: 1, components: buttons });
+  return { embeds: [embed], components: rows, allowed_mentions: { parse: [] } };
+}
+async function renderMessage(row) {
+  if (row.kind === "products") {
+    const { products } = await loadProducts();
+    return buildPanel(products, cleanPanel(row.data), "*", 1, row.id);
+  }
+  return buildCard(cleanCard(row.data), row.guildId);
+}
+function discordError(r) {
+  if (r.status === 403) return "The bot can't send messages in that channel. Check its permissions there.";
+  if (r.status === 404) return "The bot can't see that channel.";
+  if (r.status === 0) return "Couldn't reach Discord. Try again in a moment.";
+  const errors = r.data?.errors ? " " + JSON.stringify(r.data.errors).slice(0, 300) : "";
+  return (r.data?.message || "Discord rejected the message.") + errors;
+}
+async function publishMessage(row) {
+  const payload = await renderMessage(row);
+  if (row.messageId) {
+    const r2 = await discordSend("PATCH", `/channels/${row.channelId}/messages/${row.messageId}`, payload);
+    if (r2.ok) return row.messageId;
+    if (r2.status !== 404) throw new HttpError(502, discordError(r2));
+  }
+  const r = await discordSend("POST", `/channels/${row.channelId}/messages`, payload);
+  if (!r.ok || !r.data?.id) throw new HttpError(502, discordError(r));
+  const id = String(r.data.id);
+  await db.update(botMessages).set({ messageId: id, postedAt: /* @__PURE__ */ new Date() }).where(eq3(botMessages.id, row.id));
+  return id;
+}
+async function repostMessage(row) {
+  const payload = await renderMessage(row);
+  const r = await discordSend("POST", `/channels/${row.channelId}/messages`, payload);
+  if (!r.ok || !r.data?.id) throw new HttpError(502, discordError(r));
+  const id = String(r.data.id);
+  const swapped = await db.update(botMessages).set({ messageId: id, postedAt: /* @__PURE__ */ new Date() }).where(row.messageId ? and(eq3(botMessages.id, row.id), eq3(botMessages.messageId, row.messageId)) : eq3(botMessages.id, row.id)).returning({ id: botMessages.id });
+  const stale = swapped.length ? row.messageId : id;
+  if (stale) await discordSend("DELETE", `/channels/${row.channelId}/messages/${stale}`);
+  return id;
+}
+async function restickAll() {
+  const rows = await db.select({ channelId: botMessages.channelId }).from(botMessages).where(and(eq3(botMessages.sticky, true), isNotNull(botMessages.messageId)));
+  const channels = [...new Set(rows.map((r) => r.channelId))];
+  const results = await Promise.allSettled(channels.map((c) => restickChannel(c)));
+  results.forEach((r, i) => { if (r.status === "rejected") console.error("sticky", channels[i], r.reason?.message || r.reason); });
+}
+async function restickChannel(channelId) {
+  const [row] = await db.select().from(botMessages).where(and(eq3(botMessages.channelId, channelId), eq3(botMessages.sticky, true), isNotNull(botMessages.messageId))).limit(1);
+  if (!row) return false;
+  const latest = await discordSend("GET", `/channels/${channelId}/messages?limit=1`);
+  if (!latest.ok || !Array.isArray(latest.data)) return false;
+  if (latest.data[0]?.id === row.messageId) return false;
+  await repostMessage(row);
+  return true;
+}
+async function refreshProductsPanels() {
+  try {
+    const rows = await db.select().from(botMessages).where(and(eq3(botMessages.kind, "products"), isNotNull(botMessages.messageId)));
+    if (!rows.length) return;
+    const { products } = await loadProducts();
+    await Promise.allSettled(rows.map((row) => discordSend("PATCH", `/channels/${row.channelId}/messages/${row.messageId}`, buildPanel(products, cleanPanel(row.data), "*", 1, row.id))));
+  } catch (e) {
+    console.error("products panel refresh", e);
+  }
+}
+async function renameInPanels(from, to) {
+  const rows = await db.select().from(botMessages).where(eq3(botMessages.kind, "products"));
+  for (const row of rows) {
+    const d = row.data || {};
+    if (!Array.isArray(d.exclude) || !d.exclude.length) continue;
+    let changed = false;
+    const exclude = d.exclude.map((k) => {
+      const [c, ...rest] = String(k).split("\n");
+      const p = rest.join("\n");
+      if (c !== from.category || from.product !== void 0 && p !== from.product) return k;
+      changed = true;
+      return productKey(to.category, from.product !== void 0 ? to.product : p);
+    });
+    if (changed) await db.update(botMessages).set({ data: { ...d, exclude } }).where(eq3(botMessages.id, row.id));
+  }
+}
+async function panelFor(pid, messageId) {
+  let row;
+  if (pid > 0) [row] = await db.select().from(botMessages).where(and(eq3(botMessages.id, pid), eq3(botMessages.kind, "products"))).limit(1);
+  if (!row && messageId) [row] = await db.select().from(botMessages).where(and(eq3(botMessages.messageId, messageId), eq3(botMessages.kind, "products"))).limit(1);
+  if (!row) [row] = await db.select().from(botMessages).where(eq3(botMessages.kind, "products")).orderBy(desc(botMessages.updatedAt)).limit(1);
+  return row ? { panel: cleanPanel(row.data), pid: row.id } : { panel: DEFAULT_PANEL, pid: 0 };
+}
+function parsePanelNav(rest) {
+  const k = rest.indexOf(":");
+  const pid = Number(k < 0 ? rest : rest.slice(0, k)) || 0;
+  return { pid, ...k < 0 ? { page: 1, cat: "*" } : parseNav(rest.slice(k + 1)) };
+}
+async function handleShopInteraction(i) {
+  const id = i.data?.custom_id || "";
+  if (i.type !== 3 || !id.startsWith("shop:")) return null;
+  const inPrivateCopy = ((i.message?.flags || 0) & EPHEMERAL) !== 0;
+  const show = (payload) => inPrivateCopy ? Response.json({ type: 7, data: { components: payload.components, flags: COMPONENTS_V2, allowed_mentions: { parse: [] } } }) : Response.json({ type: 4, data: { ...payload, flags: COMPONENTS_V2 | EPHEMERAL } });
+  let action = "list";
+  let pid = 0, page = 1, cat = "*";
+  if (id.startsWith("shop:c:")) {
+    pid = Number(id.slice(7)) || 0;
+    cat = String(i.data?.values?.[0] || "*");
+  } else if (id.startsWith("shop:p:")) {
+    action = "product";
+    ({ pid, page, cat } = parsePanelNav(id.slice(7)));
+  } else if (id.startsWith("shop:n:")) ({ pid, page, cat } = parsePanelNav(id.slice(7)));
+  else if (id === "shop:cat") cat = String(i.data?.values?.[0] || "*");
+  else if (id === "shop:prod") action = "product";
+  else if (id.startsWith("shop:prod:")) {
+    action = "product";
+    ({ page, cat } = parseNav(id.slice(10)));
+  } else if (id.startsWith("shop:pg:")) ({ page, cat } = parseNav(id.slice(8)));
+  const [{ products }, found] = await Promise.all([loadProducts(), panelFor(pid, inPrivateCopy ? void 0 : i.message?.id)]);
+  const { panel } = found;
+  pid = found.pid;
+  if (action === "product") {
+    const pidValue = Number(i.data?.values?.[0]);
+    let p = panelProducts(products, panel).find((x) => x.id === pidValue);
+    if (p) {
+      // Warranty shown as set in the Vault (hidden for this product or category = left out).
+      const wcfg = await warrantySettings().catch(() => null);
+      if (wcfg) { const w = warrantyFor(wcfg, p.category, p.product); p = { ...p, warranty: w.hide ? "" : p.warranty, warrantyLine: w.hide ? null : warrantyLine(w), tierWarranty: w.hide ? {} : tierWarranties(wcfg, p) }; }
+      // In the private copy: replace what's there. From the public panel: one private message to browse in.
+      return show(buildProductView(p, await getOrderChannelId(), panel, i.guild_id || null, await checkoutOpen(), { pid, page, cat }));
+    }
+  }
+  return show(buildPanel(products, panel, cat, page, pid));
+}
+
+// server/checkout.ts
+import { createHash } from "node:crypto";
+import { and as and2, desc as desc2, eq as eq4, gt, isNull, lt, or, sql as sql2 } from "./d1orm.mjs";
+
+// server/members.ts
+var toMember = (m) => ({
+  roles: Array.isArray(m.roles) ? m.roles.map(String) : [],
+  id: String(m.user.id),
+  username: String(m.user.username),
+  display: String(m.nick || m.user.global_name || m.user.username),
+  avatar: m.user.avatar ? `https://cdn.discordapp.com/avatars/${m.user.id}/${m.user.avatar}.png?size=64` : null
+});
+async function resolveCustomer(input, guildId) {
+  const raw = input.trim();
+  const idMatch = raw.match(/^<@!?(\d{17,20})>$/) || raw.match(/^(\d{17,20})$/);
+  if (idMatch) {
+    const r2 = await discordGet(`/guilds/${guildId}/members/${idMatch[1]}`);
+    if (r2.status === 200 && r2.data?.user) return toMember(r2.data);
+    if (r2.status === 404) throw new HttpError(400, "No member with that user ID is in the server.");
+    throw new HttpError(400, "Couldn't look up that user in Discord.");
+  }
+  const name = raw.replace(/^@+/, "").replace(/#0$/, "").trim();
+  if (!name) throw new HttpError(400, "Enter the customer's Discord username or user ID.");
+  const r = await discordGet(`/guilds/${guildId}/members/search?query=${encodeURIComponent(name)}&limit=25`);
+  if (r.status !== 200 || !Array.isArray(r.data))
+    throw new HttpError(400, "Couldn't search server members. Paste the customer's Discord user ID instead.");
+  const lc = name.toLowerCase();
+  const byUsername = r.data.filter((m) => String(m.user?.username || "").toLowerCase() === lc);
+  const byDisplay = r.data.filter((m) => [m.nick, m.user?.global_name].some((v) => typeof v === "string" && v.toLowerCase() === lc));
+  const hits = byUsername.length ? byUsername : byDisplay;
+  if (hits.length === 1) return toMember(hits[0]);
+  if (hits.length > 1) throw new HttpError(400, `More than one member is called "${name}". Paste their Discord user ID instead.`);
+  throw new HttpError(400, `No server member named "${name}". Check the spelling or paste their Discord user ID.`);
+}
+
+// server/checkout.ts
+var MAX_LINES = 20;
+var MAX_QTY = 50;
+var ORDERS_PER_IP = 3;
+var VIEW = 1n << 10n;
+var MEMBER_ALLOW = 1n << 10n | 1n << 11n | 1n << 14n | 1n << 15n | 1n << 16n;
+var BOT_ALLOW = MEMBER_ALLOW | 1n << 4n;
+var MANAGE_CHANNELS = 1n << 4n;
+var ADMINISTRATOR = 1n << 3n;
+var round2 = (n) => Math.round(n * 100) / 100;
+var pkey = (category, product) => `${category}
+${product}`;
+var isId2 = (v) => typeof v === "string" && /^\d{17,20}$/.test(v);
+var DEFAULT_WELCOME = "Thanks for your order! A staff member will be with you shortly to arrange payment and delivery.";
+async function getCheckoutSettings() {
+  const [enabled, categoryId, staffRoleId, welcome] = await Promise.all([
+    getSetting("checkout_enabled"),
+    getSetting("checkout_category_id"),
+    getSetting("checkout_staff_role_id"),
+    getSetting("checkout_welcome")
+  ]);
+  return {
+    enabled: enabled === "1",
+    categoryId: isId2(categoryId) ? categoryId : null,
+    staffRoleId: isId2(staffRoleId) ? staffRoleId : null,
+    welcome: welcome || DEFAULT_WELCOME
+  };
+}
+async function shopProducts() {
+  const { products } = await loadProducts();
+  return [...products, ...optimizationProducts()];
+}
+async function priceCart(raw) {
+  if (!Array.isArray(raw) || !raw.length) throw new HttpError(400, "Your cart is empty.");
+  if (raw.length > MAX_LINES) throw new HttpError(400, `Order at most ${MAX_LINES} different items at a time.`);
+  const products = await shopProducts();
+  const merged = /* @__PURE__ */ new Map();
+  for (const r of raw) {
+    const category = typeof r?.category === "string" ? r.category : "";
+    const product = typeof r?.product === "string" ? r.product : "";
+    const tier = typeof r?.tier === "string" ? r.tier : "";
+    const qty = Math.floor(Number(r?.qty));
+    if (!Number.isFinite(qty) || qty < 1 || qty > MAX_QTY) throw new HttpError(400, `Quantity must be between 1 and ${MAX_QTY}.`);
+    const p = products.find((x) => x.category === category && x.product === product);
+    const t = p?.tiers.find((x) => x.tier === tier);
+    if (!p || !t) throw new HttpError(409, `${product || "An item"} ${tier ? `(${tier}) ` : ""}is no longer available. Remove it from your cart.`);
+    if (t.price == null) throw new HttpError(409, `${product} (${tier}) has no fixed price. Ask in our Discord.`);
+    if (!(t.webBuy ?? t.inStock)) throw new HttpError(409, `${product} (${tier}) is ${String(t.webStatus || "out of stock").toLowerCase()}. Remove it from your cart.`);
+    const k = `${category}\0${product}\0${tier}`;
+    const prev = merged.get(k);
+    const q = Math.min(MAX_QTY, (prev?.qty || 0) + qty);
+    merged.set(k, { category, product, tier, qty: q, unit: t.price, line: round2(t.price * q), discount: 0 });
+  }
+  const lines = [...merged.values()];
+  if (lines.some((l) => l.category === OPTI_CATEGORY) && lines.some((l) => l.category !== OPTI_CATEGORY)) throw new HttpError(409, OWN_ORDER);
+  checkStock(lines, products);
+  volumePrice(lines, products);
+  return lines;
+}
+// Nobody can order more than is in stock. Bundle groups share their keys: 2 × "10 Accounts" + 5 × "1 Account" needs 25.
+function checkStock(lines, products) {
+  const need = new Map();
+  for (const l of lines) {
+    const p = products.find((x) => x.category === l.category && x.product === l.product);
+    const t = p?.tiers.find((x) => x.tier === l.tier);
+    if (!t || t.stock == null) continue;
+    const k = `${l.category}\0${l.product}\0${t.group}`;
+    const g = need.get(k) || { units: 0, stock: t.stock, product: l.product, tier: t.group, grouped: false };
+    g.units += l.qty * (t.size || 1);
+    if (t.size > 1) g.grouped = true;
+    need.set(k, g);
+  }
+  for (const g of need.values()) {
+    if (g.units <= g.stock) continue;
+    throw new HttpError(409, g.grouped
+      ? `Only ${g.stock} of ${g.product} left (your cart needs ${g.units}). Lower the quantity.`
+      : `Only ${g.stock} of ${g.product} (${g.tier}) left. Lower the quantity.`);
+  }
+}
+// Bundle groups are priced on the total they add up to: 10 × "10 Accounts" = 100 accounts,
+// so every line in the group gets the per-account price of the biggest bundle reached.
+function volumePrice(lines, products) {
+  const groups = new Map();
+  for (const l of lines) {
+    const p = products.find((x) => x.category === l.category && x.product === l.product);
+    const t = p?.tiers.find((x) => x.tier === l.tier);
+    if (!p || !t) continue;
+    const baseName = t.bundleQty > 1 ? t.bundleOf : t.tier;
+    if (!p.tiers.some((x) => x.bundleQty > 1 && x.bundleOf === baseName)) continue;
+    l.size = t.bundleQty > 1 ? t.bundleQty : 1;
+    const key = `${l.category}\0${l.product}\0${baseName}`;
+    if (!groups.has(key)) groups.set(key, { p, baseName, lines: [] });
+    groups.get(key).lines.push(l);
+  }
+  for (const { p, baseName, lines: gl } of groups.values()) {
+    const units = gl.reduce((a, l) => a + l.qty * l.size, 0);
+    const breaks = p.tiers.filter((x) => x.price != null && (x.tier === baseName || x.bundleOf === baseName))
+      .map((x) => ({ size: x.bundleQty > 1 ? x.bundleQty : 1, each: x.price / (x.bundleQty > 1 ? x.bundleQty : 1) }))
+      .filter((b) => b.size <= units);
+    if (!breaks.length) continue;
+    const each = Math.min(...breaks.map((b) => b.each));
+    for (const l of gl) {
+      const own = l.unit / l.size;
+      if (each >= own - 1e-9) continue;
+      l.unit = round2(each * l.size);
+      l.line = round2(each * l.size * l.qty);
+      l.bulk = `${units} total \xB7 ${pesoShort(round2(each))} each`;
+    }
+  }
+  for (const l of lines) delete l.size;
+}
+var cleanCodeText = (v) => typeof v === "string" ? v.trim().toUpperCase().replace(/\s+/g, "") : "";
+function codeProblem(c, now = /* @__PURE__ */ new Date()) {
+  if (!c.active) return "This code isn't active.";
+  if (c.startsAt && c.startsAt > now) return `This code starts on ${manilaTime(c.startsAt)}.`;
+  if (c.expiresAt && c.expiresAt <= now) return "This code has expired.";
+  if (c.maxUses != null && c.uses >= c.maxUses) return "This code has been fully used.";
+  return null;
+}
+function codeLabel(c) {
+  const v = Number(c.value);
+  const parts = [c.kind === "percent" ? `${v}% off` : `${peso(v).replace(".00", "")} off`];
+  if (c.kind === "percent" && c.maxDiscount != null) parts.push(`up to ${peso(Number(c.maxDiscount)).replace(".00", "")}`);
+  if (c.minPurchase != null) parts.push(`min ${peso(Number(c.minPurchase)).replace(".00", "")}`);
+  const ex = (Array.isArray(c.products) ? c.products : []).filter((a) => String(a).startsWith("!")).map((a) => { const [cat, pr] = a.slice(1).split("\n"); return pr === "*" ? cat : pr; });
+  if (ex.length) parts.push(`not for ${ex.join(", ")}`);
+  return parts.join(" \xB7 ");
+}
+// A code's "products" list can hold "Category\nProduct" (every tier), "Category\nProduct\nTier" (one tier)
+// and "*\n*\nTier" (that tier name on every product, e.g. every "7 Days").
+var tierName = (t) => String(t || "").trim().toLowerCase();
+function codeCovers(allowed, l) {
+  // "!Category\n*" or "!Category\nProduct" entries exclude; the rest (if any) is the list the code is limited to.
+  const ex = [...allowed].filter((a) => a.startsWith("!"));
+  for (const e of ex) { const [c, pr] = e.slice(1).split("\n"); if (c === l.category && (pr === "*" || pr === l.product)) return false; }
+  if (ex.length) allowed = new Set([...allowed].filter((a) => !a.startsWith("!")));
+  if (!allowed.size) return true;
+  const k = pkey(l.category, l.product);
+  if (allowed.has(k) || allowed.has(`${k}\n${l.tier}`)) return true;
+  for (const a of allowed) if (a.startsWith("*\n*\n") && tierName(a.slice(4)) === tierName(l.tier)) return true;
+  return false;
+}
+function applyCode(lines, c) {
+  const allowed = new Set(Array.isArray(c.products) ? c.products : []);
+  const eligible = lines.filter((l) => codeCovers(allowed, l));
+  if (!eligible.length) return "This code doesn't apply to the products in your cart.";
+  const base = round2(eligible.reduce((a, l) => a + l.line, 0));
+  if (c.minPurchase != null && base < Number(c.minPurchase))
+    return `Spend at least ${peso(Number(c.minPurchase))}${allowed.size ? " on the products this code covers" : ""} to use this code.`;
+  let discount = c.kind === "percent" ? base * (Number(c.value) / 100) : Number(c.value);
+  if (c.kind === "percent" && c.maxDiscount != null) discount = Math.min(discount, Number(c.maxDiscount));
+  discount = round2(Math.min(discount, base));
+  let left = discount;
+  eligible.forEach((l, i) => {
+    const share = i === eligible.length - 1 ? left : round2(discount * l.line / base);
+    l.discount = round2(Math.min(share, l.line));
+    left = round2(left - l.discount);
+  });
+  return discount;
+}
+async function findCode(text3) {
+  if (!text3) return null;
+  const [c] = await db.select().from(discountCodes).where(eq4(discountCodes.code, text3)).limit(1);
+  return c || null;
+}
+// ---------- Resellers: approved members get their own price per tier at checkout ----------
+// Settings "resellers": { on, roleId, users: [usernames or IDs], minQty, prices: { "Category\nProduct\nTier": price } }
+var RESELLER_DEFAULT = { on: false, roleId: null, users: [], minQty: 1, prices: {} };
+var resellerSettings = () => getJsonSetting("resellers", RESELLER_DEFAULT);
+function isReseller(member, cfg) {
+  if (!cfg.on || !member) return false;
+  if (cfg.roleId && (member.roles || []).includes(cfg.roleId)) return true;
+  const who = new Set((cfg.users || []).map((u) => String(u).trim().toLowerCase().replace(/^@+/, "")));
+  return who.has(String(member.id)) || who.has(String(member.username).toLowerCase());
+}
+function applyReseller(lines, cfg) {
+  let any = false;
+  for (const l of lines) {
+    const rp = Number(cfg.prices?.[`${l.category}\n${l.product}\n${l.tier}`]);
+    if (!(rp > 0) || l.qty < (Number(cfg.minQty) || 1) || rp >= l.unit - 1e-9) continue;
+    l.unit = round2(rp); l.line = round2(rp * l.qty); l.bulk = "Reseller price"; l.reseller = true; any = true;
+  }
+  return any;
+}
+// Who's checking out, looked up once a minute at most (the quote is asked for several times per checkout).
+var memberCache = /* @__PURE__ */ new Map();
+async function checkoutMember(name) {
+  const k = String(name || "").trim().toLowerCase();
+  if (!k) return null;
+  const hit = memberCache.get(k);
+  if (hit && Date.now() - hit.at < 6e4) return hit.m;
+  let m = null;
+  try { m = await resolveCustomer(k, await shopGuildId()); } catch {}
+  memberCache.set(k, { at: Date.now(), m });
+  if (memberCache.size > 2e3) memberCache.clear();
+  return m;
+}
+async function buildQuote(items, codeText, member = null) {
+  const lines = await priceCart(items);
+  let reseller = false;
+  if (member) { const rc = await resellerSettings(); if (isReseller(member, rc)) reseller = applyReseller(lines, rc) || true; }
+  const subtotal = round2(lines.reduce((a, l) => a + l.line, 0));
+  let discount = 0, code = null, codeError = null;
+  if (codeText) {
+    // One coupon per order: a list of codes is refused instead of guessing which one to use.
+    const several = /[,;+&|/]/.test(codeText);
+    code = several ? null : await findCode(codeText);
+    if (several) codeError = "Only one coupon can be used per order. Enter one code.";
+    else if (!code) codeError = "That code doesn't exist.";
+    else {
+      const problem = codeProblem(code);
+      if (problem) codeError = problem;
+      else {
+        const r = applyCode(lines, code);
+        if (typeof r === "string") codeError = r;
+        else discount = r;
+      }
+    }
+    if (codeError) {
+      lines.forEach((l) => l.discount = 0);
+      discount = 0;
+    }
+  }
+  return { lines, subtotal, discount, total: round2(subtotal - discount), code: codeError ? null : code, codeError, reseller };
+}
+var quoteView = (q) => ({
+  lines: q.lines.map(({ delivered, ...l }) => l),
+  subtotal: q.subtotal,
+  discount: q.discount,
+  total: q.total,
+  code: q.code ? { code: q.code.code, personal: !!q.code.userId, label: codeLabel(q.code), expiresAt: q.code.expiresAt ? q.code.expiresAt.toISOString() : null, usesLeft: q.code.maxUses != null ? Math.max(0, q.code.maxUses - q.code.uses) : null } : null,
+  codeError: q.codeError,
+  reseller: !!q.reseller
+});
+
+// ---------- "Continue with Discord" (customer login on the website) ----------
+// Website forms that open tickets or orders use the Discord account the customer logged in with,
+// so nobody can type someone else's username or ID and open things in their name.
+// Turned on by adding DISCORD_CLIENT_SECRET in Netlify (Discord Developer Portal → OAuth2).
+var WHO_COOKIE = "ss_who", STATE_COOKIE = "ss_oauth", WHO_DAYS = 30;
+var oauthReady = () => !!(Netlify.env.get("DISCORD_CLIENT_SECRET") || "").trim();
+var appIdCache = null;
+async function oauthClientId() {
+  const env = (Netlify.env.get("DISCORD_CLIENT_ID") || "").trim();
+  if (env) return env;
+  if (appIdCache) return appIdCache;
+  const r = await discordGet("/oauth2/applications/@me");
+  if (r.status !== 200 || !r.data?.id) throw new HttpError(503, "Discord login isn't available right now. Please try again in a minute.");
+  return appIdCache = String(r.data.id);
+}
+// The domain the visitor is actually on (www or not), so the Discord redirect matches exactly
+// and the login cookie lands on the same domain. DISCORD_REDIRECT_URI in Netlify overrides it.
+function siteOrigin(req) {
+  const forced = (Netlify.env.get("DISCORD_REDIRECT_URI") || "").trim();
+  if (forced) { try { return new URL(forced).origin; } catch {} }
+  const h = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
+  if (/^[a-z0-9.-]+(:\d+)?$/i.test(h)) return (/^(localhost|127\.)/.test(h) ? "http://" : "https://") + h.toLowerCase();
+  return new URL(req.url).origin;
+}
+var b64u = (buf) => Buffer.from(buf).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+var unb64u = (t) => Buffer.from(String(t).replace(/-/g, "+").replace(/_/g, "/"), "base64");
+var whoSig = (payload) => b64u(createHmac("sha256", secretFor("who")).update(payload).digest());
+function readCookie(req, name) {
+  const m = (req.headers.get("cookie") || "").split(/;\s*/).find((c) => c.startsWith(name + "="));
+  return m ? decodeURIComponent(m.slice(name.length + 1)) : "";
+}
+function cookieLine(name, value, maxAge) {
+  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+}
+// The logged-in customer, or null. The cookie is signed, so it can't be edited to become someone else.
+function readWho(req) {
+  const raw = readCookie(req, WHO_COOKIE);
+  const dot = raw.lastIndexOf(".");
+  if (dot < 1 || !botToken()) return null;
+  const payload = raw.slice(0, dot), sig = raw.slice(dot + 1), want = whoSig(payload);
+  if (sig.length !== want.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return null;
+  try {
+    const w = JSON.parse(unb64u(payload).toString("utf8"));
+    if (!w?.id || !(w.exp > Date.now())) return null;
+    return w;
+  } catch { return null; }
+}
+function safeNext(n) {
+  n = typeof n === "string" ? n : "";
+  return /^\/(?!\/)[\w\-./?=&#%]*$/.test(n) ? n.slice(0, 200) : "/";
+}
+async function handleAuthStart(req) {
+  if (!oauthReady()) return Response.redirect(siteOrigin(req) + "/", 302);
+  const url = new URL(req.url), state = randomBytes3(16).toString("hex"), next = safeNext(url.searchParams.get("next"));
+  const q = new URLSearchParams({ client_id: await oauthClientId(), response_type: "code", scope: "identify", redirect_uri: siteOrigin(req) + "/api/auth/discord/callback", state, prompt: "none" });
+  return new Response(null, { status: 302, headers: [["Location", "https://discord.com/oauth2/authorize?" + q], ["Set-Cookie", cookieLine(STATE_COOKIE, state + "|" + next, 600)], ["Cache-Control", "no-store"]] });
+}
+async function handleAuthCallback(req) {
+  const url = new URL(req.url), origin = siteOrigin(req);
+  const [state, next = "/"] = readCookie(req, STATE_COOKIE).split("|");
+  const back = (to, extra = []) => new Response(null, { status: 302, headers: [["Location", origin + to], ["Set-Cookie", cookieLine(STATE_COOKIE, "", 0)], ["Cache-Control", "no-store"], ...extra] });
+  const fail = (why) => back(safeNext(next).replace(/#.*$/, "") + (safeNext(next).includes("?") ? "&" : "?") + "login=" + why);
+  if (url.searchParams.get("error")) return fail("cancelled");
+  const code = url.searchParams.get("code") || "";
+  if (!state || url.searchParams.get("state") !== state || !code) return fail("expired");
+  try {
+    const tok = await fetch("https://discord.com/api/oauth2/token", {
+      method: "POST", signal: AbortSignal.timeout(8e3),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: await oauthClientId(), client_secret: Netlify.env.get("DISCORD_CLIENT_SECRET").trim(), grant_type: "authorization_code", code, redirect_uri: origin + "/api/auth/discord/callback" })
+    }).then((r) => r.json());
+    if (!tok?.access_token) { console.error("oauth token", tok?.error || tok); return fail("failed"); }
+    const me = await fetch(DISCORD_API + "/users/@me", { headers: { Authorization: `Bearer ${tok.access_token}` }, signal: AbortSignal.timeout(6e3) }).then((r) => r.json());
+    if (!me?.id) return fail("failed");
+    const who = { id: String(me.id), username: String(me.username || ""), display: String(me.global_name || me.username || ""), avatar: me.avatar ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=64` : null, exp: Date.now() + WHO_DAYS * 864e5 };
+    const payload = b64u(JSON.stringify(who));
+    return back(safeNext(next), [["Set-Cookie", cookieLine(WHO_COOKIE, payload + "." + whoSig(payload), WHO_DAYS * 86400)]]);
+  } catch (e) {
+    console.error("oauth callback", e);
+    return fail("failed");
+  }
+}
+async function handleMe(req) {
+  const w = oauthReady() ? readWho(req) : null;
+  return new Response(JSON.stringify({ login: oauthReady(), user: w ? { username: w.username, display: w.display, avatar: w.avatar } : null }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+}
+function handleAuthLogout() {
+  return new Response(JSON.stringify({ ok: true }), { headers: [["Content-Type", "application/json"], ["Set-Cookie", cookieLine(WHO_COOKIE, "", 0)], ["Cache-Control", "no-store"]] });
+}
+// Who a website form is for: the logged-in Discord account when login is on, otherwise the typed username.
+function needLogin(req) {
+  if (oauthReady() && !readWho(req)) throw new HttpError(401, "Please continue with Discord first, so we know it's really you.");
+}
+async function formCustomer(req, typed, guildId) {
+  if (oauthReady()) {
+    const w = readWho(req);
+    if (!w) throw new HttpError(401, "Please continue with Discord first, so we know it's really you.");
+    try { return await resolveCustomer(w.id, await guildId); }
+    catch { throw new HttpError(400, `Your Discord account (@${w.username}) isn't in our server yet. Join our Discord first, then try again.`); }
+  }
+  const name = str(typed, "Discord username", 40);
+  try { return await resolveCustomer(name, await guildId); }
+  catch { throw new HttpError(400, `We couldn't find "${name.replace(/^@+/, "")}" in our Discord server. Join the server first, and enter your username (not your display name).`); }
+}
+
+// Checkout step 2: confirm the buyer's Discord account before they place the order.
+var memberHits = new Map();
+async function handleCheckoutMember(req, context) {
+  const b = await req.json().catch(() => ({}));
+  const key = createHash("sha256").update("member:" + (context.ip || "unknown")).digest("hex");
+  const now = Date.now(), list = (memberHits.get(key) || []).filter((t) => now - t < 10 * 6e4);
+  if (list.length >= 20) throw new HttpError(429, "Too many lookups. Please wait a few minutes.");
+  list.push(now); memberHits.set(key, list);
+  if (memberHits.size > 5e3) memberHits.clear();
+  needLogin(req);
+  const member = await formCustomer(req, b.discord, shopGuildId());
+  let codeError = null;
+  const c = cleanCodeText(b.code);
+  if (c) {
+    const q = await buildQuote(b.items, c);
+    if (q.code?.userId && q.code.userId !== member.id) codeError = `The code ${q.code.code} is a personal reward and only works for the Discord account it was given to.`;
+  }
+  await assertNotBlocked(member);
+  const reseller = isReseller(member, await resellerSettings());
+  return json({ username: member.username, display: member.display, avatar: member.avatar, codeError, reseller });
+}
+// FAQ "Ask a question": opens a private Inquiries ticket in Discord with the question in it.
+var askHits = /* @__PURE__ */ new Map();
+async function handleAsk(req, context) {
+  const b = await req.json().catch(() => ({}));
+  const key = createHash("sha256").update("ask:" + (context.ip || "unknown")).digest("hex");
+  const now = Date.now(), list = (askHits.get(key) || []).filter((t) => now - t < 30 * 6e4);
+  if (list.length >= 5) throw new HttpError(429, "You've sent a few questions already. Please wait a bit, or ask in our Discord.");
+  needLogin(req);
+  const subject = str(b.subject, "Subject", 120), question = str(b.question, "Question", 1500);
+  if (question.length < 5) throw new HttpError(400, "Please write your question.");
+  const member = await formCustomer(req, b.discord, shopGuildId());
+  await assertNotBlocked(member);
+  const [open] = await db.select({ id: tickets.id, threadId: tickets.threadId }).from(tickets).where(and4(eq8(tickets.userId, String(member.id)), eq8(tickets.kind, "inquiry"), eq8(tickets.status, "open"))).limit(1);
+  const guild = await shopGuildId();
+  if (open?.threadId) {
+    // Already has an open question: add this one to it instead of opening another.
+    await discordSend("POST", `/channels/${open.threadId}/messages`, { allowed_mentions: { parse: [] }, embeds: [ticketEmbed({ id: open.id, kind: "inquiry", subject, userId: String(member.id) }, question, "New question")] });
+    list.push(now); askHits.set(key, list);
+    return json({ ok: true, existing: true, url: `https://discord.com/channels/${guild}/${open.threadId}` });
+  }
+  const th = await openThreadTicket("inquiry", { id: String(member.id), username: String(member.username) }, subject, null);
+  if (!th) throw new HttpError(503, "Questions aren't set up in Discord yet. Please ask in our Discord.");
+  await discordSend("POST", `/channels/${th.threadId}/messages`, ticketOpenMessage(th.ticket, th.cfg, null, [{ name: "About", value: cut(subject, 200), inline: true }, { name: "Question", value: cut(question, 1024), inline: false }]));
+  list.push(now); askHits.set(key, list);
+  if (askHits.size > 5e3) askHits.clear();
+  return json({ ok: true, url: `https://discord.com/channels/${guild}/${th.threadId}` });
+}
+async function handleQuote(req) {
+  const b = await req.json().catch(() => ({}));
+  const w = oauthReady() ? readWho(req) : null;
+  const member = w ? await checkoutMember(w.id).catch(() => null) : !oauthReady() && typeof b.discord === "string" && b.discord.trim() ? await checkoutMember(b.discord) : null;
+  return json(quoteView(await buildQuote(b.items, cleanCodeText(b.code), member)));
+}
+var botIdCache = null;
+async function botUserId() {
+  if (botIdCache) return botIdCache;
+  const r = await discordGet("/users/@me");
+  if (r.status !== 200 || !r.data?.id) throw new HttpError(503, "Ordering is unavailable right now. Please order in our Discord.");
+  return botIdCache = String(r.data.id);
+}
+// The shop's Discord server: found through the vouch channel, or else the server the bot is in.
+async function shopGuildId() {
+  const r = await discordGet(`/channels/${await getVouchChannelId()}`);
+  if (r.status === 200 && r.data?.guild_id) return String(r.data.guild_id);
+  const g = await discordGet(`/users/@me/guilds`);
+  if (g.status === 200 && Array.isArray(g.data) && g.data.length) return String(g.data[0].id);
+  throw new HttpError(503, "Ordering is unavailable right now. Please order in our Discord.");
+}
+async function openTicket(opts) {
+  const botId = await botUserId();
+  const extra = [
+    { id: opts.customerId, type: 1, allow: String(MEMBER_ALLOW), deny: "0" },
+    { id: botId, type: 1, allow: String(BOT_ALLOW), deny: "0" }
+  ];
+  if (opts.settings.staffRoleId) extra.push({ id: opts.settings.staffRoleId, type: 0, allow: String(MEMBER_ALLOW), deny: "0" });
+  const hideEveryone = { id: opts.guildId, type: 0, allow: "0", deny: String(VIEW) };
+  let inherited = [];
+  if (opts.settings.categoryId) {
+    const cat = await discordGet(`/channels/${opts.settings.categoryId}`);
+    if (cat.status === 200 && Array.isArray(cat.data?.permission_overwrites)) inherited = cat.data.permission_overwrites;
+  }
+  const mine = new Set(extra.map((o) => o.id));
+  const full = inherited.filter((o) => !mine.has(String(o.id))).map((o) => {
+    const ow = { id: String(o.id), type: Number(o.type), allow: String(o.allow || "0"), deny: String(o.deny || "0") };
+    if (ow.id === opts.guildId) {
+      ow.deny = String(BigInt(ow.deny) | VIEW);
+      ow.allow = String(BigInt(ow.allow) & ~VIEW);
+    }
+    return ow;
+  });
+  if (!full.some((o) => o.id === opts.guildId)) full.push(hideEveryone);
+  full.push(...extra);
+  const name = `order-${opts.customerName.toLowerCase().replace(/[^a-z0-9_-]+/g, "").slice(0, 40) || "web"}-${opts.ref.slice(0, 4).toLowerCase()}`;
+  const body = (overwrites) => ({
+    name,
+    type: 0,
+    topic: `Website order ${opts.ref}`,
+    ...opts.settings.categoryId ? { parent_id: opts.settings.categoryId } : {},
+    permission_overwrites: overwrites
+  });
+  let r = await discordSend("POST", `/guilds/${opts.guildId}/channels`, body(full));
+  if (!r.ok && r.status === 403 && inherited.length) r = await discordSend("POST", `/guilds/${opts.guildId}/channels`, body([hideEveryone, ...extra]));
+  if (!r.ok || !r.data?.id) {
+    console.error("checkout: ticket channel failed", r.status, r.data?.message);
+    return null;
+  }
+  return String(r.data.id);
+}
+function orderMessage(o) {
+  const items = o.lines.map((l) => `**${l.category} \u203A ${l.product}** \xB7 ${l.tier}
+Qty ${l.qty} \xD7 ${peso(l.unit)} = ${peso(l.line)}${l.discount ? ` (\u2212${peso(l.discount)} discount)` : ""}`);
+  const fields = [
+    { name: "Subtotal", value: peso(o.subtotal), inline: true },
+    { name: "Discount", value: o.discount ? `\u2212${peso(o.discount)}${o.code ? ` \xB7 \`${o.code}\`` : ""}` : "None", inline: true },
+    { name: "Total to pay", value: `**${peso(o.total)}**`, inline: true },
+    { name: "Customer", value: `<@${o.customerId}> \xB7 \`${o.customerId}\``, inline: true },
+    { name: "Order", value: `\`${o.ref}\``, inline: true }
+  ];
+  if (o.payment) fields.push({ name: "Pays with", value: o.payment, inline: true });
+  if (o.note) fields.push({ name: "Note", value: o.note.slice(0, 1e3) });
+  // One line of mentions: the customer, then every staff member (or the staff role when the list isn't available).
+  const staff = (o.staffIds || []).slice(0, 40), role = o.settings.staffRoleId;
+  const ping = [`<@${o.customerId}>`, ...staff.length ? staff.map((id) => `<@${id}>`) : role ? [`<@&${role}>`] : []].join(" ");
+  return {
+    content: ping,
+    allowed_mentions: { users: [o.customerId, ...staff], roles: !staff.length && role ? [role] : [] },
+    embeds: [{
+      title: "New order",
+      color: BRAND_COLOR,
+      description: [o.settings.welcome || "", "---", items.join("\n\n")].filter(Boolean).join("\n").slice(0, 3900),
+      fields,
+      footer: { text: o.source === "discord" ? "Placed in Discord" : "Placed on the website" },
+      timestamp: (/* @__PURE__ */ new Date()).toISOString()
+    }],
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Order status", url: `${siteUrl()}/track?id=${encodeURIComponent(o.ref)}` }, ...o.ticketId ? [{ type: 2, style: 3, label: "Mark complete", custom_id: `tk:done:${o.ticketId}` }] : [], { type: 2, style: 4, label: "Close ticket", custom_id: o.ticketId ? `tk:close:${o.ticketId}` : `ticket:close:${o.ref}` }] }]
+  };
+}
+async function freshRef() {
+  for (let i = 0; i < 5; i++) {
+    const ref = newOrderCode().slice(0, 9);
+    const [hit] = await db.select({ id: shopOrders.id }).from(shopOrders).where(eq4(shopOrders.ref, ref)).limit(1);
+    if (!hit) return ref;
+  }
+  throw new HttpError(500, "Couldn't create an order number. Please try again.");
+}
+async function handlePlaceOrder(req, context) {
+  const b = await req.json().catch(() => ({}));
+  if (b.website) throw new HttpError(400, "Couldn't place the order.");
+  const settings2 = await getCheckoutSettings();
+  if (!settings2.enabled) throw new HttpError(503, "Website ordering is paused right now. Please order in our Discord.");
+  needLogin(req);
+  if (!oauthReady()) str(b.discord, "Discord username", 40);
+  const note = str(b.note, "Note", 300, false);
+  const tos = await getSetting("tos_text");
+  if (tos && b.tos !== true) throw new HttpError(400, "Please read and accept the Terms of Service and warranty.");
+  const ipHash = createHash("sha256").update("checkout:" + (context.ip || "unknown")).digest("hex");
+  const [{ n }] = await db.select({ n: sql2`count(*)`.mapWith(Number) }).from(shopOrders).where(and2(eq4(shopOrders.ipHash, ipHash), gt(shopOrders.createdAt, new Date(Date.now() - 15 * 6e4))));
+  if (n >= ORDERS_PER_IP) throw new HttpError(429, "You've placed several orders in a few minutes. Please wait a little, or continue in your open ticket.");
+  await buildQuote(b.items, null); // checks the cart and stock before looking the member up
+  const guildId = await shopGuildId();
+  const member = await formCustomer(req, b.discord, guildId);
+  await assertNotBlocked(member);
+  const r = await placeOrder({ items: b.items, codeText: cleanCodeText(b.code), note, member, guildId, ipHash, settings: settings2 });
+  if (b.ref) await referralNote(String(b.ref), member, r.id).catch((e) => console.error("referral note", e));
+  return json({ ok: true, ref: r.ref, total: r.total, ticketUrl: r.ticketUrl });
+}
+// Creates an order and its private ticket. The website checkout and the Discord order panel both use this,
+// so codes, stock, Orders and Sales work the same wherever the order was placed.
+async function placeOrder({ items, codeText, note, payment, member, guildId, ipHash, settings: settings2, source, hereId }) {
+  const q = await buildQuote(items, codeText, member);
+  if (q.codeError) throw new HttpError(409, q.codeError);
+  if (q.code?.userId && q.code.userId !== member.id) throw new HttpError(409, `The code ${q.code.code} is a personal reward and only works for the Discord account it was given to.`);
+  if (q.code) {
+    const [used] = await db.update(discountCodes).set({ uses: sql2`${discountCodes.uses} + 1` }).where(and2(eq4(discountCodes.id, q.code.id), eq4(discountCodes.active, true), or(isNull(discountCodes.maxUses), lt(discountCodes.uses, discountCodes.maxUses)))).returning({ id: discountCodes.id });
+    if (!used) throw new HttpError(409, "This code has just been fully used.");
+  }
+  const ref = await freshRef();
+  // Save the order first, so it's in the Vault even if Discord is slow or the ticket step fails part-way.
+  const [saved] = await db.insert(shopOrders).values({
+    ref,
+    discordName: "@" + member.username,
+    discordUserId: member.id,
+    note: [payment ? `Pays with ${payment}` : "", note].filter(Boolean).join(" \xB7 "),
+    items: q.lines,
+    subtotal: q.subtotal.toFixed(2),
+    discount: q.discount.toFixed(2),
+    total: q.total.toFixed(2),
+    discountCode: q.code?.code || null,
+    ipHash
+  }).returning({ id: shopOrders.id });
+  const undoCode = async () => {
+    if (q.code) await db.update(discountCodes).set({ uses: sql2`max(${discountCodes.uses} - 1, 0)` }).where(eq4(discountCodes.id, q.code.id));
+    await db.delete(shopOrders).where(eq4(shopOrders.id, saved.id)).catch(() => {});
+  };
+  // A private thread in the checkout ticket channel when one is set; otherwise a ticket channel as before.
+  let channelId = null, ticketId = null;
+  try {
+    var staffIds = [];
+    const th = await openThreadTicket("checkout", member, `${source === "discord" ? "Discord" : "Website"} order ${ref}`, ref, hereId);
+    if (th) { channelId = th.threadId; ticketId = th.ticket.id; staffIds = th.cfg.staffIds || []; }
+  } catch (e) {
+    await undoCode();
+    throw e;
+  }
+  if (!channelId) channelId = await openTicket({ guildId, settings: settings2, customerId: member.id, customerName: member.username, ref }).catch(() => null);
+  if (!channelId) {
+    await undoCode();
+    throw new HttpError(502, "We couldn't open your ticket in Discord. Please open a ticket in our Discord instead.");
+  }
+  const post = await discordSend("POST", `/channels/${channelId}/messages`, orderMessage({
+    ref,
+    staffIds,
+    customerId: member.id,
+    customerName: member.username,
+    lines: q.lines,
+    subtotal: q.subtotal,
+    discount: q.discount,
+    total: q.total,
+    code: q.code?.code || null,
+    note,
+    payment,
+    source,
+    settings: settings2,
+    ticketId
+  }));
+  if (!post.ok) {
+    await discordSend("DELETE", `/channels/${channelId}`);
+    if (ticketId) await db.delete(tickets).where(eq4(tickets.id, ticketId));
+    await undoCode();
+    throw new HttpError(502, "We couldn't post your order in Discord. Please open a ticket in our Discord instead.");
+  }
+  await db.update(shopOrders).set({ channelId, ticketId }).where(eq4(shopOrders.id, saved.id));
+  if (ticketId) await syncOrderTicket(saved.id, null).catch(() => {});
+  return { id: saved.id, ref, total: q.total, channelId, ticketUrl: `https://discord.com/channels/${guildId}/${channelId}` };
+}
+async function handleTicketInteraction(i, context) {
+  const id = i.data?.custom_id || "";
+  if (i.type !== 3 || !id.startsWith("ticket:")) return null;
+  const eph = (content, components = []) => Response.json({ type: 4, data: { content, flags: 64, components, allowed_mentions: { parse: [] } } });
+  const perms = BigInt(i.member?.permissions || "0");
+  const settings2 = await getCheckoutSettings();
+  const roles = Array.isArray(i.member?.roles) ? i.member.roles : [];
+  const staff = (perms & ADMINISTRATOR) !== 0n || (perms & MANAGE_CHANNELS) !== 0n || !!settings2.staffRoleId && roles.includes(settings2.staffRoleId);
+  if (!staff) return eph("Only staff can close this ticket.");
+  const ref = id.split(":")[2] || "";
+  if (id.startsWith("ticket:close:"))
+    return eph("Close and delete this ticket channel? The order stays in the Vault.", [
+      { type: 1, components: [{ type: 2, style: 4, label: "Yes, close it", custom_id: `ticket:closeok:${ref}` }] }
+    ]);
+  if (id.startsWith("ticket:closeok:")) {
+    const channelId = String(i.channel_id || i.channel?.id || "");
+    context.waitUntil((async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      try {
+        const transcript = await fetchMessages(channelId);
+        const [o] = ref ? await db.select().from(shopOrders).where(eq4(shopOrders.ref, ref)).limit(1) : [];
+        await db.insert(tickets).values({ kind: "checkout", threadId: null, parentId: null, userId: o?.discordUserId || "", userName: (o?.discordName || "customer").replace(/^@/, ""), subject: ref ? `Website order ${ref}` : "Ticket", orderRef: ref || null, status: "closed", transcript, closedAt: /* @__PURE__ */ new Date(), closedBy: String(i.member?.user?.username || "staff") });
+      } catch (e) {
+        console.error("transcript", e);
+      }
+      await discordSend("DELETE", `/channels/${channelId}`);
+      if (ref) await db.update(shopOrders).set({ channelId: null }).where(and2(eq4(shopOrders.ref, ref), eq4(shopOrders.channelId, channelId)));
+    })());
+    return Response.json({ type: 4, data: { content: await tx("tk_closing"), allowed_mentions: { parse: [] } } });
+  }
+  return null;
+}
+var orderView = (o) => ({
+  id: o.id,
+  ref: o.ref,
+  discordName: o.discordName,
+  discordUserId: o.discordUserId,
+  note: o.note,
+  items: o.items,
+  subtotal: Number(o.subtotal),
+  discount: Number(o.discount),
+  total: Number(o.total),
+  discountCode: o.discountCode,
+  status: o.status,
+  channelId: o.channelId,
+  ticketId: o.ticketId || null,
+  time: manilaTime(o.createdAt)
+});
+var codeView = (c) => {
+  const problem = codeProblem(c);
+  return {
+    id: c.id,
+    code: c.code,
+    kind: c.kind,
+    value: Number(c.value),
+    minPurchase: c.minPurchase != null ? Number(c.minPurchase) : null,
+    maxDiscount: c.maxDiscount != null ? Number(c.maxDiscount) : null,
+    products: c.products,
+    startsAt: c.startsAt?.toISOString() || null,
+    expiresAt: c.expiresAt?.toISOString() || null,
+    startsText: c.startsAt ? manilaTime(c.startsAt) : null,
+    expiresText: c.expiresAt ? manilaTime(c.expiresAt) : null,
+    maxUses: c.maxUses,
+    uses: c.uses,
+    active: c.active,
+    userId: c.userId || null,
+    source: c.source || "manual",
+    label: codeLabel(c),
+    status: !c.active ? "off" : problem ? c.startsAt && c.startsAt > /* @__PURE__ */ new Date() ? "scheduled" : "ended" : "live",
+    createdBy: c.createdBy,
+    createdAt: manilaTime(c.createdAt)
+  };
+};
+async function vaultCheckout() {
+  const orders = await db.select().from(shopOrders).orderBy(desc2(shopOrders.id)).limit(300);
+  const codes = await db.select().from(discountCodes).orderBy(desc2(discountCodes.id));
+  const settings2 = await getCheckoutSettings();
+  const products = (await shopProducts()).map((p) => ({ category: p.category, product: p.product, tiers: p.tiers.map((t) => t.tier) }));
+  const guildId = await shopGuildId().catch(() => null);
+  return json({ orders: orders.map(orderView), codes: codes.map(codeView), settings: settings2, products, guildId });
+}
+async function vaultCheckoutOptions() {
+  const guildId = await shopGuildId();
+  const [ch, ro] = await Promise.all([discordGet(`/guilds/${guildId}/channels`), discordGet(`/guilds/${guildId}/roles`)]);
+  const categories = Array.isArray(ch.data) ? ch.data.filter((c) => c.type === 4).sort((a, b) => a.position - b.position).map((c) => ({ id: String(c.id), name: String(c.name) })) : [];
+  const roles = Array.isArray(ro.data) ? ro.data.filter((r) => r.id !== guildId && !r.managed).sort((a, b) => b.position - a.position).map((r) => ({ id: String(r.id), name: String(r.name) })) : [];
+  return json({ categories, roles });
+}
+async function saveCheckoutSettings(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const categoryId = typeof b.categoryId === "string" ? b.categoryId.trim() : "";
+  const staffRoleId = typeof b.staffRoleId === "string" ? b.staffRoleId.trim() : "";
+  if (categoryId && !isId2(categoryId)) throw new HttpError(400, "Choose a ticket category.");
+  if (staffRoleId && !isId2(staffRoleId)) throw new HttpError(400, "Choose a staff role.");
+  if (categoryId) {
+    const r = await discordGet(`/channels/${categoryId}`);
+    if (r.status !== 200 || r.data?.type !== 4) throw new HttpError(400, "The bot can't see that category.");
+  }
+  const welcome = str(b.welcome, "Ticket message", 600, false);
+  await setSetting("checkout_enabled", b.enabled ? "1" : "0");
+  await setSetting("checkout_category_id", categoryId);
+  await setSetting("checkout_staff_role_id", staffRoleId);
+  await setSetting("checkout_welcome", welcome);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Website checkout", admin: me, note: b.enabled ? "Checkout on, settings saved" : "Checkout paused, settings saved" });
+  return json({ ok: true, settings: await getCheckoutSettings() });
+}
+var money = (v, field, required = false) => {
+  if (v === null || v === void 0 || v === "") {
+    if (required) throw new HttpError(400, `${field} is required.`);
+    return null;
+  }
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 1e7) throw new HttpError(400, `${field} must be a valid amount.`);
+  return (Math.round(n * 100) / 100).toFixed(2);
+};
+var when = (v, field) => {
+  if (!v) return null;
+  const d = new Date(String(v));
+  if (Number.isNaN(d.getTime())) throw new HttpError(400, `${field} isn't a valid date.`);
+  return d;
+};
+async function saveCode(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const code = cleanCodeText(b.code);
+  if (!/^[A-Z0-9_-]{3,24}$/.test(code)) throw new HttpError(400, "Codes are 3\u201324 letters, numbers, - or _.");
+  const kind = b.kind === "amount" ? "amount" : "percent";
+  const value = money(b.value, "Discount", true);
+  if (Number(value) <= 0) throw new HttpError(400, "The discount must be more than 0.");
+  if (kind === "percent" && Number(value) > 100) throw new HttpError(400, "A percent discount can be at most 100%.");
+  const products = Array.isArray(b.products) ? [...new Set(b.products.filter((x) => typeof x === "string" && x.includes("\n")).map((x) => x.slice(0, 200)))].slice(0, 500) : [];
+  const maxUsesN = b.maxUses === null || b.maxUses === void 0 || b.maxUses === "" ? null : Math.floor(Number(b.maxUses));
+  if (maxUsesN !== null && (!Number.isFinite(maxUsesN) || maxUsesN < 1 || maxUsesN > 1e6)) throw new HttpError(400, "Usage limit must be 1 or more, or left empty.");
+  const startsAt = when(b.startsAt, "Start");
+  const expiresAt = when(b.expiresAt, "End");
+  if (startsAt && expiresAt && expiresAt <= startsAt) throw new HttpError(400, "The end must be after the start.");
+  const values = {
+    code,
+    kind,
+    value,
+    products,
+    startsAt,
+    expiresAt,
+    maxUses: maxUsesN,
+    active: b.active !== false,
+    minPurchase: money(b.minPurchase, "Minimum purchase"),
+    maxDiscount: kind === "percent" ? money(b.maxDiscount, "Discount cap") : null
+  };
+  const id = Number(b.id) || 0;
+  const [clash] = await db.select({ id: discountCodes.id }).from(discountCodes).where(eq4(discountCodes.code, code)).limit(1);
+  if (clash && clash.id !== id) throw new HttpError(409, `The code ${code} already exists.`);
+  if (id) {
+    const [old] = await db.select({ source: discountCodes.source }).from(discountCodes).where(eq4(discountCodes.id, id)).limit(1);
+    if (old?.source === "vouch" || old?.source === "boost") values.maxUses = 1;
+  }
+  let row;
+  if (id) {
+    [row] = await db.update(discountCodes).set(values).where(eq4(discountCodes.id, id)).returning();
+    if (!row) throw new HttpError(404, "That code no longer exists.");
+  } else {
+    [row] = await db.insert(discountCodes).values({ ...values, createdBy: me }).returning();
+  }
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Discount code ${code}`, admin: me, note: `${id ? "Updated" : "Created"}: ${codeLabel(row)}` });
+  return json({ ok: true, code: codeView(row) });
+}
+async function deleteCode(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const [row] = await db.delete(discountCodes).where(eq4(discountCodes.id, Number(b.id) || 0)).returning();
+  if (!row) throw new HttpError(404, "That code no longer exists.");
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Discount code ${row.code}`, admin: me, note: "Deleted" });
+  return json({ ok: true });
+}
+async function updateShopOrder(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const status = ["open", "completed", "cancelled", "refunded"].includes(b.status) ? b.status : null;
+  if (!status) throw new HttpError(400, "Unknown order status.");
+  const [prev] = await db.select().from(shopOrders).where(eq4(shopOrders.id, Number(b.id) || 0)).limit(1);
+  const [row] = await db.update(shopOrders).set({ status }).where(eq4(shopOrders.id, Number(b.id) || 0)).returning();
+  if (!row) throw new HttpError(404, "That order no longer exists.");
+  await syncOrderTicket(row.id, prev ? orderStatus(prev) : null).catch((e) => console.error("order ticket status", e));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Website order ${row.ref}`, admin: me, note: `Marked ${status}` });
+  if (status === "completed") await referralReward(row.id).catch((e) => console.error("referral", e));
+  return json({ ok: true });
+}
+async function markLineDelivered(orderId, line, code) {
+  const [o] = await db.select().from(shopOrders).where(eq4(shopOrders.id, orderId)).limit(1);
+  if (!o || !Array.isArray(o.items) || !o.items[line]) return;
+  const items = o.items.map((l, i) => i === line ? { ...l, delivered: true } : l);
+  const done = items.every((l) => l.delivered);
+  await db.update(shopOrders).set({ items, status: done ? "completed" : o.status }).where(eq4(shopOrders.id, orderId));
+  await syncOrderTicket(orderId, orderStatus(o), code).catch((e) => console.error("order ticket status", e));
+  if (done) await referralReward(orderId).catch((e) => console.error("referral", e));
+}
+async function checkoutOpen() {
+  return (await getCheckoutSettings()).enabled;
+}
+
+// server/public.ts
+// Which release is live: shown at /api/ping and in the Vault sidebar.
+var SITE_VERSION = "v87";
+// Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
+var PUBLIC_CACHE = {
+  "Cache-Control": "public, max-age=0, must-revalidate",
+  "Netlify-CDN-Cache-Control": "public, max-age=3, stale-while-revalidate=10"
+};
+// ---------- Category banners (one image per category, shown on the home page cards) ----------
+// The Vault crops and resizes uploads to 1200 × 600 before sending them, so each is small.
+var BANNER_MAX = 900 * 1024;
+// How the category name sits on its banner.
+var BANNER_LAYOUTS = ["bl", "c", "bc", "chip", "n"];
+var bannerLayout = (b) => BANNER_LAYOUTS.includes(b.layout) ? b.layout : b.showName === false ? "n" : "c";
+async function bannerIndex() {
+  try { return JSON.parse(await getSetting("cat_banners") || "{}") || {}; } catch { return {}; }
+}
+// Index keys: "Category" for a category, "Category\nProduct" for a product.
+var bannerKey = (cat, prod) => prod ? `${cat}\n${prod}` : cat;
+// Index value: "imageVersion|layout|logoVersion|logoShown(1/0)". The logo part is optional.
+var bannerParts = (raw) => { const [v, flag, lv, ls] = String(raw || "").split("|"); return { v, layout: BANNER_LAYOUTS.includes(flag) ? flag : "c", lv: lv || "", ls: ls !== "0" }; };
+var bannerJoin = (p) => [p.v, p.layout, p.lv || "", p.lv ? p.ls ? "1" : "0" : ""].join("|").replace(/\|+$/, "");
+async function bannerUrls() {
+  const idx = await bannerIndex(), out = {};
+  for (const [key, raw] of Object.entries(idx)) {
+    const p = bannerParts(raw), q = `/api/banner?c=${encodeURIComponent(key)}`;
+    out[key] = { url: `${q}&v=${p.v}`, name: p.layout !== "n", layout: p.layout, ...p.lv ? { logo: `${q}&logo=1&v=${p.lv}`, logoShow: p.ls } : {} };
+  }
+  return out;
+}
+async function moveBanner(from, to) {
+  if (from === to) return;
+  const idx = await bannerIndex();
+  if (!idx[from]) return;
+  await setSetting(`banner:${to}`, await getSetting(`banner:${from}`) || "");
+  await setSetting(`banner:${from}`, "");
+  await setSetting(`bannerlogo:${to}`, await getSetting(`bannerlogo:${from}`) || "");
+  await setSetting(`bannerlogo:${from}`, "");
+  idx[to] = idx[from]; delete idx[from];
+  await setSetting("cat_banners", JSON.stringify(idx));
+}
+async function handleBannerSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const cat = bannerKey(str(b.category, "Category", 60), b.product ? str(b.product, "Product", 80) : "");
+  const idx = await bannerIndex();
+  // Logo: a PNG/WebP (transparent kept), already trimmed and shrunk in the Vault. Shown or hidden with logoShow.
+  let logo = null;
+  if (typeof b.logo === "string") {
+    const lm = b.logo.match(/^data:image\/(webp|png);base64,([A-Za-z0-9+/=]+)$/);
+    if (!lm) throw new HttpError(400, "The logo must be a PNG or WebP image.");
+    if (lm[2].length * 0.75 > 300 * 1024) throw new HttpError(400, "That logo is too big. Try a smaller one.");
+    logo = { data: b.logo, v: createHash("sha256").update(lm[2]).digest("hex").slice(0, 10) };
+  }
+  const applyLogo = async (p) => {
+    if (logo) { await setSetting(`bannerlogo:${cat}`, logo.data); p.lv = logo.v; }
+    if (b.logoRemove) { await setSetting(`bannerlogo:${cat}`, ""); p.lv = ""; }
+    if (typeof b.logoShow === "boolean") p.ls = b.logoShow;
+    return p;
+  };
+  // Only the text layout or the logo changed (no new picture).
+  if (b.image === void 0 && !b.remove && (typeof b.showName === "boolean" || b.layout || logo || b.logoRemove || typeof b.logoShow === "boolean")) {
+    if (!idx[cat]) throw new HttpError(404, "Upload a banner first.");
+    const p = bannerParts(idx[cat]);
+    if (b.layout || typeof b.showName === "boolean") p.layout = bannerLayout(b);
+    idx[cat] = bannerJoin(await applyLogo(p));
+    await setSetting("cat_banners", JSON.stringify(idx));
+    return json({ ok: true, banners: await bannerUrls() });
+  }
+  if (b.remove) {
+    delete idx[cat];
+    await setSetting("cat_banners", JSON.stringify(idx));
+    await setSetting(`banner:${cat}`, "");
+    await setSetting(`bannerlogo:${cat}`, "");
+    await db.insert(auditLogs).values({ type: "CATALOG", item: cat.replace("\n", " / "), admin: me, note: "Banner removed" });
+    return json({ ok: true, banners: await bannerUrls() });
+  }
+  const m = typeof b.image === "string" && b.image.match(/^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) throw new HttpError(400, "Choose a JPG, PNG or WebP image.");
+  if (m[2].length * 0.75 > BANNER_MAX) throw new HttpError(400, "That image is too big. Try a smaller one.");
+  const v = createHash("sha256").update(m[2]).digest("hex").slice(0, 10);
+  await setSetting(`banner:${cat}`, b.image);
+  const old = idx[cat] ? bannerParts(idx[cat]) : { lv: "", ls: true };
+  idx[cat] = bannerJoin(await applyLogo({ v, layout: bannerLayout(b), lv: old.lv, ls: old.ls }));
+  await setSetting("cat_banners", JSON.stringify(idx));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: cat.replace("\n", " / "), admin: me, note: "Banner updated" });
+  return json({ ok: true, banners: await bannerUrls() });
+}
+async function handleBannerGet(req) {
+  const u = new URL(req.url), cat = u.searchParams.get("c") || "";
+  const data = cat ? await getSetting(`${u.searchParams.get("logo") ? "bannerlogo" : "banner"}:${cat}`) : "";
+  const m = typeof data === "string" && data.match(/^data:(image\/(?:webp|jpeg|png));base64,(.+)$/);
+  if (!m) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  return new Response(Buffer.from(m[2], "base64"), {
+    headers: { "Content-Type": m[1], "Cache-Control": u.searchParams.get("v") ? "public, max-age=31536000, immutable" : "public, max-age=300" }
+  });
+}
+async function publicShop() {
+  const { products, hidden } = await loadProducts();
+  const all = [...products, ...optimizationProducts()];
+  const wcfg = await warrantySettings();
+  return json(
+    {
+      warrantyCheckout: wcfg.atCheckout !== false,
+      warrantyNote: wcfg.note || "",
+      products: all.map(({ id, ...p }) => { const wf = warrantyFor(wcfg, p.category, p.product), tw = wf.hide && wcfg.atCheckout === false ? {} : tierWarranties(wcfg, p); return { ...p, warranty: wf.hide ? "" : p.warranty, warrantyLine: wf.hide ? null : warrantyLine(wf), warrantyHidden: wf.hide || undefined, warrantyBase: wcfg.atCheckout === false ? undefined : { line: warrantyLine(wf), text: warrantyText(wcfg, p), none: wf.none || !wf.days }, tierWarranty: Object.keys(tw).length ? tw : undefined, tiers: p.tiers.map(({ id: _id, showStock: _s, discordShow: _d, discordStatus: _ds, webStatus, webBuy, ...t }) => ({ ...t, inStock: webBuy ?? t.inStock, status: webStatus })) }; }),
+      hidden,
+      checkout: await checkoutOpen(),
+      discord: await getDiscordInvite(),
+      tos: await getSetting("tos_text") || "",
+      banners: await bannerUrls(),
+      ...await siteExtras()
+    },
+    200,
+    PUBLIC_CACHE
+  );
+}
+var EPHEMERAL2 = 64;
+var keyCache = null;
+async function verifySignature(req, body) {
+  const raw = (Netlify.env.get("DISCORD_PUBLIC_KEY") || "").trim();
+  const sig = req.headers.get("x-signature-ed25519") || "";
+  const ts = req.headers.get("x-signature-timestamp") || "";
+  if (!raw || !/^[0-9a-f]{64}$/i.test(raw) || !/^[0-9a-f]{128}$/i.test(sig) || !ts) return false;
+  try {
+    if (!keyCache || keyCache.raw !== raw) keyCache = { raw, key: await crypto.subtle.importKey("raw", Buffer.from(raw, "hex"), { name: "Ed25519" }, false, ["verify"]) };
+    return await crypto.subtle.verify({ name: "Ed25519" }, keyCache.key, Buffer.from(sig, "hex"), new TextEncoder().encode(ts + body));
+  } catch {
+    return false;
+  }
+}
+var reply = (content, extra = {}) => Response.json({ type: 4, data: { content, flags: EPHEMERAL2, allowed_mentions: { parse: [] }, ...extra } });
+var keyFromId = (part) => part && part !== "0" ? parseOrderRef(part) : null;
+var keyToId = (k) => !k ? "0" : "code" in k ? k.code : String(k.id);
+var RATING_WORDS = { 5: "Excellent", 4: "Good", 3: "Okay", 2: "Poor", 1: "Bad" };
+function vouchModal(orderId, picked = 0) {
+  const rows = [];
+  if (orderId === "0") {
+    rows.push({
+      type: 18,
+      label: "Transaction ID",
+      description: "The 12-character code on your receipt.",
+      component: { type: 4, custom_id: "receipt", style: 1, placeholder: "K7QM-4X2P-9HTA", min_length: 4, max_length: 20, required: true }
+    });
+  }
+  rows.push({
+    type: 18,
+    label: "Rating",
+    component: {
+      type: 3,
+      custom_id: "rating",
+      placeholder: "Choose a star rating",
+      min_values: 1,
+      max_values: 1,
+      required: true,
+      options: [5, 4, 3, 2, 1].map((n) => ({
+        label: `${stars(n)}  ${n} star${n === 1 ? "" : "s"}`,
+        value: String(n),
+        description: RATING_WORDS[n],
+        default: n === picked
+      }))
+    }
+  });
+  rows.push({
+    type: 18,
+    label: "Your review",
+    component: { type: 4, custom_id: "review", style: 2, placeholder: "How was the product and the service?", min_length: 3, max_length: 500, required: true }
+  });
+  return Response.json({ type: 9, data: { custom_id: `vouch:submit:0:${orderId}`, title: "Leave a vouch", components: rows } });
+}
+function modalValues(components) {
+  const out = {};
+  const walk = (c) => {
+    if (!c || typeof c !== "object") return;
+    if (typeof c.custom_id === "string" && typeof c.value === "string") out[c.custom_id] = c.value;
+    if (typeof c.custom_id === "string" && Array.isArray(c.values) && c.values.length) out[c.custom_id] = String(c.values[0]);
+    for (const k of ["components", "component"]) {
+      const v = c[k];
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (v) walk(v);
+    }
+  };
+  (components || []).forEach(walk);
+  return out;
+}
+async function checkOrder(key, userId) {
+  const [o] = await db.select({ id: auditLogs.id, code: auditLogs.code, item: auditLogs.item, qty: auditLogs.qty, recipient: auditLogs.recipient, createdAt: auditLogs.createdAt, type: auditLogs.type, webOrderId: auditLogs.webOrderId, vouchId: vouches.id }).from(auditLogs).leftJoin(vouches, eq5(vouches.orderLogId, auditLogs.id)).where("code" in key ? eq5(auditLogs.code, key.code) : eq5(auditLogs.id, key.id)).limit(1);
+  const shown = "code" in key ? key.code : "#" + String(key.id).padStart(5, "0");
+  if (!o || o.type !== "DISPENSE")
+    return { error: `There's no order with Transaction ID \`${shown}\`. Check the receipt in your ticket, or ask staff to look it up.` };
+  const buyer = recipientId(o.recipient);
+  if (buyer !== userId) return { error: "Only the customer who received this order can vouch for it." };
+  if (isOpti(o.item)) return { error: await tx("opti_review") };
+  if (o.vouchId != null) return { error: `You've already vouched for order \`${orderRef(o)}\`. Thank you!` };
+  return { order: o };
+}
+function avatarUrl(user) {
+  if (!user?.id) return null;
+  if (user.avatar) return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128`;
+  const idx = Number((BigInt(user.id) >> 22n) % 6n);
+  return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+}
+async function editOriginal(appId, token, content, components = []) {
+  try {
+    await fetch(`${DISCORD_API}/webhooks/${appId}/${token}/messages/@original`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(styleMsg({ content, components, allowed_mentions: { parse: [] } })),
+      signal: AbortSignal.timeout(8e3)
+    });
+  } catch {
+  }
+}
+async function submitVouch(i, n, fromButton) {
+  const user = i.member?.user || i.user;
+  const values = modalValues(i.data?.components);
+  const key = fromButton || parseOrderRef(values.receipt || "");
+  const done = (msg2, components = []) => editOriginal(i.application_id, i.token, msg2, components);
+  if (!key) return done("That Transaction ID doesn't look right. It's the 12-character code on your receipt, like `K7QM-4X2P-9HTA`.");
+  if (!(n >= 1 && n <= 5)) n = Number(values.rating);
+  if (!(n >= 1 && n <= 5)) return done("Please choose a star rating.");
+  const review = (values.review || "").trim().slice(0, 500);
+  const check = await checkOrder(key, String(user.id));
+  if ("error" in check) return done(check.error);
+  const order = check.order;
+  const name = String(user.global_name || user.username);
+  const avatar = avatarUrl(user);
+  let row;
+  try {
+    [row] = await db.insert(vouches).values({ orderLogId: order.id, discordUserId: String(user.id), customerName: name, avatarUrl: avatar, stars: n, review, item: order.item }).returning();
+  } catch {
+    return done(`You've already vouched for order \`${orderRef(order)}\`. Thank you!`);
+  }
+  const vouchChannel = await getVouchChannelId();
+  const msg = await discordSend("POST", `/channels/${vouchChannel}/messages`, {
+    allowed_mentions: { parse: [] },
+    embeds: [
+      {
+        // Review text first, then the rating and the customer side by side.
+        // Discord shows the footer as "Verified purchase • Today at 15:50".
+        title: "New Customer Review",
+        color: BRAND_COLOR,
+        description: review || "No written review.",
+        fields: [
+          { name: "Rating", value: stars(n), inline: true },
+          { name: "Customer", value: `<@${user.id}>`, inline: true }
+        ],
+        footer: { text: "Verified purchase" },
+        timestamp: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ]
+  });
+  if (!msg.ok) {
+    await db.delete(vouches).where(eq5(vouches.id, row.id));
+    return done("Sorry, the vouch couldn't be posted right now. Please try again in a minute or tell staff in your ticket.");
+  }
+  await db.update(vouches).set({ messageId: String(msg.data?.id || "") || null, channelId: vouchChannel }).where(eq5(vouches.id, row.id));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: order.item, admin: "Discord bot", recipient: `${name} (${user.id})`, note: `${n}-star vouch for ${orderRef(order)}` }).catch((e) => console.error("vouch log", e));
+  await restickChannel(vouchChannel).catch((e) => console.error("sticky after vouch", e));
+  const url = `https://discord.com/channels/${i.guild_id || "@me"}/${vouchChannel}/${msg.data?.id || ""}`;
+  const gotRole = await giveVouchRole(i.guild_id, String(user.id), order.item).catch((e) => { console.error("vouch role", e); return false; });
+  // Thank-you code: one per order (a website order with several deliveries counts once).
+  let gift = "";
+  try {
+    const r = await issueReward("vouch", String(user.id), order.webOrderId ? `web:${order.webOrderId}` : `log:${order.id}`);
+    if (r?.code) {
+      gift = `\n\n**Your thank-you code:** \`${r.code.code}\`\n-# ${rewardText(r.code)}. One use, only with your Discord account. We also sent it to your DMs.`;
+      await dmUser(String(user.id), { embeds: [{ title: "Thanks for your vouch", color: 3066993,
+        description: `Here's your thank-you code for your next order.\n---\n**Code:** \`${r.code.code}\`\n**Reward:** ${rewardText(r.code)}`,
+        footer: { text: "One use, only with your Discord account at checkout" } }] }).catch(() => false);
+    }
+  } catch (e) {
+    console.error("vouch reward", e);
+  }
+  const { customer } = await vouchRoles().catch(() => ({}));
+  const role = customer && gotRole ? `-# You now have the <@&${customer}> role, so you can join our exclusive giveaways.` : "";
+  return done(
+    `**Thanks for your ${n}-star vouch!** It's posted in <#${vouchChannel}>.
+` + role + gift,
+    msg.data?.id ? [{ type: 1, components: [{ type: 2, style: 5, label: "View your vouch", url }] }] : []
+  );
+}
+// Discord gives 3 seconds to answer a button, command or form. If the work (often a slow first database
+// call) takes longer than 2.3 s, we answer "thinking…" straight away and post the real answer when it's ready.
+async function handleInteraction(req, context) {
+  const body = await req.text();
+  if (!(await verifySignature(req, body))) return new Response("invalid request signature", { status: 401 });
+  const i = JSON.parse(body);
+  if (i.type === 1) return Response.json({ type: 1 });
+  const work = routeInteraction(i, context);
+  let timer;
+  const late = new Promise((r) => { timer = setTimeout(() => r("late"), 2300); });
+  const first = await Promise.race([work.then((res) => ({ res }), (err) => ({ err })), late]);
+  clearTimeout(timer);
+  if (first !== "late") {
+    if (!first.err) return await styleResponse(first.res, i);
+    console.error("interaction", i.data?.name || i.data?.custom_id, first.err);
+    return Response.json({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, content: first.err instanceof HttpError ? first.err.message : "Something went wrong on our side. Please try again in a minute." } });
+  }
+  context.waitUntil((async () => {
+    let data = { content: "Something went wrong. Please try again in a minute." };
+    try {
+      const res = await work.catch((e) => { console.error("late interaction", e); return Response.json({ type: 4, data: { content: e instanceof HttpError ? e.message : "Something went wrong on our side. Please try again in a minute." } }); });
+      const out = await res.clone().json().catch(() => null);
+      if (out?.type === 5) return; // the handler already answers by itself
+      if (out?.type === 9) data = { content: "Please press the button again." };
+      else if (out?.data) data = out.data;
+      else data = { content: "Done." };
+    } catch (e) { console.error("late interaction", e); }
+    const { flags, ...rest } = styleMsg(data);
+    await editOriginalData(i, { components: [], ...rest, ...flags & 32768 ? { flags: 32768 } : {} });
+  })());
+  return Response.json({ type: 5, data: { flags: 64 } });
+}
+async function styleResponse(res, i) {
+  try {
+    const out = await res.clone().json();
+    // New replies use the newer layout. An update (type 7) follows the message it replaces: an older classic message stays classic.
+    const v2 = out && (out.type === 4 || !!(out.data?.flags & COMPONENTS_V2) || !!(i?.message?.flags & COMPONENTS_V2));
+    if (out && (out.type === 4 || out.type === 7) && out.data) return Response.json({ ...out, data: styleMsg(out.data, { v2 }) });
+  } catch {}
+  return res;
+}
+// ---------- Terms of Service post: read the terms, view the roles, then "I agree" gives the member role ----------
+// A public button looks the same for everyone, so "I agree" checks per member: it only works once that member
+// has pressed "Roles" (remembered as tos_seen:<user id>); before that it privately asks them to view the roles.
+var VERIFY_DEFAULTS = { title: "Terms of Service", button: "I agree", text: "" };
+async function verifySettings() {
+  const [ch, role, title, text, button, msg, roles] = await Promise.all(["verify_channel_id", "verify_role_id", "verify_title", "verify_text", "verify_button", "verify_message_id", "verify_roles"].map((k) => getSetting(k)));
+  let list = []; try { list = JSON.parse(roles || "[]"); } catch {}
+  return { channelId: isId2(ch) ? ch : null, roleId: isId2(role) ? role : null, title: title || VERIFY_DEFAULTS.title, text: text || "", button: button || VERIFY_DEFAULTS.button, messageId: isId2(msg) ? msg : null,
+    roles: (Array.isArray(list) ? list : []).filter((r) => r && isId2(r.roleId)).map((r) => ({ roleId: String(r.roleId), text: String(r.text || "") })) };
+}
+// Discord's newer layout holds about 3,700 characters, so long terms are split over several posts (at a divider or line). The last one has the buttons.
+function tosParts(text) {
+  const max = 3400, out = []; let cur = "", lines = 0;
+  for (const raw of text.split("\n")) for (const line of raw.match(/[\s\S]{1,3000}/g) || [""]) {
+    const div = DIVIDER_RE.test(line);
+    if (cur && (cur.length + line.length + 1 > max || lines >= 14 || div && cur.length > max * .8)) { out.push(cur.trim()); cur = ""; lines = 0; if (div) continue; }
+    cur += (cur ? "\n" : "") + line; if (div) lines++;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out.length ? out : [text];
+}
+function verifyMessages(v, tosFallback) {
+  const parts = tosParts((v.text || tosFallback || "Please read our terms, then view the roles to agree.").slice(0, 6e3));
+  return parts.map((text, k) => {
+    const last = k === parts.length - 1;
+    return {
+      embeds: [{ ...k ? {} : { title: v.title.slice(0, 256) }, description: text, color: BRAND_COLOR, ...last ? { footer: { text: `View the roles first, then press "${v.button}" to unlock the server` } } : {} }],
+      components: last ? [{ type: 1, components: [
+        { type: 2, style: 3, label: v.button.slice(0, 80), custom_id: "tos:agree" },
+        { type: 2, style: 2, label: "Roles", custom_id: "tos:roles" }
+      ] }] : [],
+      allowed_mentions: { parse: [] }
+    };
+  });
+}
+function verifyRolesReply(v, done) {
+  const lines = v.roles.map((r) => `**<@&${r.roleId}>**\n${cut(r.text, 200) || "\u200B"}`);
+  return {
+    embeds: [{ title: "Server roles", description: [`-# How you get each role`, "", ...lines.length ? lines : ["No roles listed yet."]].join("\n").slice(0, 4e3), color: BRAND_COLOR, footer: { text: done ? "You already agreed to the terms" : `Now press "${v.button}" on the terms to unlock the server` } }],
+    flags: 64, allowed_mentions: { parse: [] }
+  };
+}
+async function saveVerify(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const channelId = String(b.channelId || "").trim(), roleId = String(b.roleId || "").trim();
+  if (!isId2(channelId)) throw new HttpError(400, "Choose the TOS channel.");
+  if (!isId2(roleId)) throw new HttpError(400, "Choose the member role to give.");
+  const title = str(b.title, "Title", 256, false) || VERIFY_DEFAULTS.title;
+  const text = str(b.text, "Terms text", 6e3, false);
+  const button = str(b.button, "Button text", 80, false) || VERIFY_DEFAULTS.button;
+  const roles = (Array.isArray(b.roles) ? b.roles : []).filter((r) => r && isId2(String(r.roleId || ""))).slice(0, 15).map((r) => ({ roleId: String(r.roleId), text: String(r.text || "").trim().slice(0, 200) }));
+  if (!roles.length) throw new HttpError(400, "Add at least one role to the roles list, so members have something to view before agreeing.");
+  const old = await verifySettings();
+  const v = { channelId, roleId, title, text, button, roles };
+  const msgs = verifyMessages(v, await getSetting("tos_text"));
+  const extra = String(await getSetting("verify_extra") || "").split(",").filter(isId2), oldIds = old.messageId ? [...extra, old.messageId] : [];
+  let ids = [];
+  // Same number of posts in the same channel: edit them. Otherwise post fresh ones in order and remove the old.
+  if (oldIds.length === msgs.length && old.channelId === channelId) {
+    for (let k = 0; k < msgs.length; k++) { const r = await discordSend("PATCH", `/channels/${channelId}/messages/${oldIds[k]}`, msgs[k]); if (!r.ok) { ids = []; break; } ids.push(oldIds[k]); }
+  }
+  if (!ids.length) {
+    for (const m of msgs) {
+      const r = await discordSend("POST", `/channels/${channelId}/messages`, m);
+      if (!r.ok) {
+        for (const x of ids) await discordSend("DELETE", `/channels/${channelId}/messages/${x}`).catch(() => {});
+        throw new HttpError(502, r.status === 403 ? "The bot can't post in that channel. Give it View Channel, Send Messages and Embed Links there." : "Discord didn't accept the TOS post. Try again.");
+      }
+      ids.push(String(r.data.id));
+    }
+    if (old.channelId) for (const x of oldIds) await discordSend("DELETE", `/channels/${old.channelId}/messages/${x}`).catch(() => {});
+  }
+  const messageId = ids[ids.length - 1];
+  await setSetting("verify_extra", ids.slice(0, -1).join(","));
+  for (const [k, val] of Object.entries({ verify_channel_id: channelId, verify_role_id: roleId, verify_title: title, verify_text: text, verify_button: button, verify_message_id: messageId, verify_roles: JSON.stringify(roles) })) await setSetting(k, val);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Terms of Service post", admin: me, note: old.messageId ? "Updated" : "Posted" });
+  return json({ ok: true, messageId, updated: !!(old.messageId && old.messageId === messageId) });
+}
+async function handleVerifyInteraction(i) {
+  const id = i.type === 3 ? i.data?.custom_id : "";
+  if (!["tos:roles", "tos:agree", "tos:locked"].includes(id)) return null;
+  const eph = (content) => Response.json({ type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] } } });
+  const user = i.member?.user;
+  if (!user || !i.guild_id) return eph("Please press this inside the server.");
+  const v = await verifySettings();
+  if (!v.roleId) return eph("This isn't set up yet. Please tell a staff member.");
+  const has = (i.member.roles || []).includes(v.roleId);
+  const seenKey = `tos_seen:${user.id}`;
+  if (id === "tos:roles" || id === "tos:locked") {
+    if (!has) await setSetting(seenKey, String(Date.now()));
+    return Response.json({ type: 4, data: verifyRolesReply(v, has) });
+  }
+  if (has) return eph(`You've already agreed, so you have <@&${v.roleId}> and can see the server.`);
+  if (!await getSetting(seenKey)) return eph(`Please press **Roles** and read the server roles first, then press **${v.button}**.`);
+  const r = await discordSend("PUT", `/guilds/${i.guild_id}/members/${user.id}/roles/${v.roleId}`);
+  if (!r.ok) {
+    console.error("verify role", r.status, r.data?.message);
+    return eph("I couldn't give you the role right now. Please tell a staff member.");
+  }
+  await db.delete(settings).where(eq(settings.key, seenKey)).catch(() => {});
+  return eph(`Thanks for agreeing! You now have <@&${v.roleId}>, so the rest of the server is unlocked.`);
+}
+async function routeInteraction(i, context) {
+  if (i.type === 2) return await handleCommand(i, context);
+  const user = i.member?.user || i.user;
+  const id = i.data?.custom_id || "";
+  const cart = await handleCartInteraction(i, context);
+  if (cart) return cart;
+  const support = await handleSupportInteraction(i, context);
+  if (support) return support;
+  const gw = await handleGiveawayInteraction(i, context);
+  if (gw) return gw;
+  const agree = await handleVerifyInteraction(i);
+  if (agree) return agree;
+  if (i.type === 3 && id.startsWith("key:copy:")) return await keyCopy(i, id.slice(9));
+  const shop = await handleShopInteraction(i);
+  if (shop) return shop;
+  const ticket = await handleTicketInteraction(i, context);
+  if (ticket) return ticket;
+  if (i.type === 3 && id.startsWith("vouch:open:")) {
+    const key = keyFromId(id.split(":")[2]);
+    const orderId = keyToId(key);
+    if (key && user) {
+      const check = await Promise.race([
+        checkOrder(key, String(user.id)),
+        new Promise((r) => setTimeout(() => r(null), 900))
+      ]).catch(() => null);
+      if (check && "error" in check) return reply(check.error);
+    }
+    return vouchModal(orderId);
+  }
+  if (i.type === 3 && (id.startsWith("vouch:pick:") || id.startsWith("vouch:star:"))) {
+    const [, , ns, os] = id.split(":");
+    const n = Math.min(5, Math.max(1, Number(ns) || 5));
+    return vouchModal(keyToId(keyFromId(os)), n);
+  }
+  if (i.type === 5 && id.startsWith("vouch:submit:")) {
+    const [, , ns, os] = id.split(":");
+    const n = Math.min(5, Math.max(0, Number(ns) || 0));
+    if (!user) return reply("Please vouch from inside the server.");
+    context.waitUntil(
+      submitVouch(i, n, keyFromId(os)).catch(async (e) => {
+        console.error("vouch error", e);
+        await editOriginal(i.application_id, i.token, "Something went wrong saving your vouch. Please try again.");
+      })
+    );
+    return Response.json({ type: 5, data: { flags: EPHEMERAL2 } });
+  }
+  return reply("This button isn't active anymore.");
+}
+
+// server/staff.ts
+import { randomBytes as randomBytes2, scrypt as scryptCb, timingSafeEqual, createHash as createHash2 } from "node:crypto";
+import { promisify } from "node:util";
+import { asc as asc2, eq as eq6 } from "./d1orm.mjs";
+var scrypt = promisify(scryptCb);
+var ADMIN_ROUTES = /* @__PURE__ */ new Set(["GET /api/state", "POST /api/dispense", "POST /api/restock"]);
+function ownerAccounts() {
+  const raw = Netlify.env.get("VAULT_STAFF") || "";
+  const map = /* @__PURE__ */ new Map();
+  for (const entry of raw.split(/[,\n]/)) {
+    const i = entry.indexOf(":");
+    if (i <= 0) continue;
+    const user = entry.slice(0, i).trim();
+    const pass = entry.slice(i + 1).trim();
+    if (user && pass) map.set(user.toLowerCase(), { name: user, pass });
+  }
+  return map;
+}
+function sameText(a, b) {
+  const ha = createHash2("sha256").update(a).digest();
+  const hb = createHash2("sha256").update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
+// "scrypt1k" uses N=1024 so a sign-in stays within Cloudflare's 10 ms free CPU limit; failed sign-ins are still locked out.
+var LIGHT_SCRYPT = { N: 1024, r: 8, p: 1 };
+async function hashPassword(pw) {
+  const salt = randomBytes2(16);
+  const hash = await scrypt(pw, salt, 32, LIGHT_SCRYPT);
+  return `scrypt1k$${salt.toString("base64")}$${hash.toString("base64")}`;
+}
+async function checkPassword(pw, stored) {
+  const [kind, salt, hash] = stored.split("$");
+  if (kind !== "scrypt" && kind !== "scrypt1k" || !salt || !hash) return false;
+  const want = Buffer.from(hash, "base64");
+  const got = await scrypt(pw, Buffer.from(salt, "base64"), want.length, kind === "scrypt1k" ? LIGHT_SCRYPT : void 0);
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+async function verifyLogin(username, password) {
+  const login = username.trim().toLowerCase();
+  const owner = ownerAccounts().get(login);
+  const ownerOk = sameText(password, owner ? owner.pass : "\0invalid");
+  if (owner) return ownerOk && !!password ? { name: owner.name, role: "owner", canRestock: true, perms: PERMS } : null;
+  const [admin] = login ? await db.select().from(staffUsers).where(eq6(staffUsers.login, login)).limit(1) : [];
+  const ok = await checkPassword(password, admin ? admin.passwordHash : "scrypt1k$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+  if (!admin || !ok || !password) return null;
+  return { name: admin.username, role: "admin", canRestock: permsOf(admin).includes("restock"), perms: permsOf(admin) };
+}
+function hasAnyOwner() {
+  return ownerAccounts().size > 0;
+}
+async function accountFor(username) {
+  const login = username.toLowerCase();
+  const owner = ownerAccounts().get(login);
+  if (owner) return { name: owner.name, role: "owner", canRestock: true, perms: PERMS };
+  const [admin] = await db.select().from(staffUsers).where(eq6(staffUsers.login, login)).limit(1);
+  return admin ? { name: admin.username, role: "admin", canRestock: permsOf(admin).includes("restock"), perms: permsOf(admin) } : null;
+}
+function checkAccess(staff, method, path) {
+  if (staff.role === "owner") return;
+  const key = `${method} ${path}`;
+  if (key === "GET /api/state" || key === "GET /api/pulse") return;
+  const need = ROUTE_PERMS[key];
+  if (!need) throw new HttpError(403, "Only the owner can do that.");
+  if (!(staff.perms || []).includes(need)) throw new HttpError(403, "Your account doesn't have access to this. Ask the owner.");
+}
+var view = (a) => ({
+  id: a.id,
+  username: a.username,
+  canRestock: permsOf(a).includes("restock"),
+  perms: permsOf(a),
+  createdBy: a.createdBy,
+  createdAt: manilaTime(a.createdAt)
+});
+async function listAdmins() {
+  const rows = await db.select().from(staffUsers).orderBy(asc2(staffUsers.id));
+  return json({ admins: rows.map(view) });
+}
+function cleanPassword(v) {
+  const pw = typeof v === "string" ? v : "";
+  if (pw.length < 8) throw new HttpError(400, "Passwords need at least 8 characters.");
+  if (pw.length > 200) throw new HttpError(400, "That password is too long.");
+  return pw;
+}
+async function saveAdmin(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const perms = Array.isArray(b.perms) ? [...new Set(b.perms.filter((p) => PERMS.includes(p)))] : !!b.canRestock ? ["dispense", "restock"] : ["dispense"];
+  if (!perms.length) throw new HttpError(400, "Give the admin at least one permission.");
+  const canRestock = perms.includes("restock");
+  if (b.id) {
+    const [old] = await db.select().from(staffUsers).where(eq6(staffUsers.id, Number(b.id))).limit(1);
+    if (!old) throw new HttpError(404, "That admin no longer exists.");
+    const set = { canRestock, perms };
+    const notes = [`Access: ${perms.join(", ")}`];
+    if (b.password) {
+      set.passwordHash = await hashPassword(cleanPassword(b.password));
+      notes.push("password changed");
+      await db.delete(sessions).where(eq6(sessions.username, old.username));
+    }
+    await db.update(staffUsers).set(set).where(eq6(staffUsers.id, old.id));
+    await db.insert(auditLogs).values({ type: "CATALOG", item: `Admin ${old.username}`, admin: me, note: notes.join(", ") });
+    return json({ ok: true });
+  }
+  const username = str(b.username, "Username", 40);
+  if (!/^[A-Za-z0-9._-]{3,40}$/.test(username)) throw new HttpError(400, "Usernames use 3-40 letters, numbers, dots, dashes or underscores.");
+  const login = username.toLowerCase();
+  if (ownerAccounts().has(login)) throw new HttpError(409, "That username belongs to an owner account.");
+  const [clash] = await db.select({ id: staffUsers.id }).from(staffUsers).where(eq6(staffUsers.login, login)).limit(1);
+  if (clash) throw new HttpError(409, "An admin with that username already exists.");
+  const passwordHash = await hashPassword(cleanPassword(b.password));
+  await db.insert(staffUsers).values({ username, login, passwordHash, canRestock, perms, createdBy: me });
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Admin ${username}`, admin: me, note: `Added (${perms.join(", ")})` });
+  return json({ ok: true });
+}
+async function deleteAdmin(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const [row] = await db.delete(staffUsers).where(eq6(staffUsers.id, Number(b.id))).returning();
+  if (!row) throw new HttpError(404, "That admin no longer exists.");
+  await db.delete(sessions).where(eq6(sessions.username, row.username));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Admin ${row.username}`, admin: me, note: "Removed" });
+  return json({ ok: true });
+}
+
+// server/source-zip.ts
+// On Cloudflare the site's code isn't readable as files, so the download points to the GitHub repository instead.
+async function handleSourceDownload() {
+  throw new HttpError(410, "On Cloudflare the code isn't packed into the site. Download it from your GitHub repository (Code \u2192 Download ZIP).");
+}
+
+// server/vault-messages.ts
+import { and as and3, asc as asc3, eq as eq7, ne } from "./d1orm.mjs";
+var view2 = (m) => ({
+  id: m.id,
+  name: m.name,
+  kind: m.kind,
+  channelId: m.channelId,
+  messageId: m.messageId,
+  data: m.data,
+  sticky: m.sticky,
+  postedAt: m.postedAt ? manilaTime(m.postedAt) : null,
+  updatedAt: manilaTime(m.updatedAt),
+  createdBy: m.createdBy
+});
+async function guildOfChannel(id) {
+  if (!/^\d{17,20}$/.test(id)) throw new HttpError(400, "Choose a channel.");
+  const r = await discordGet(`/channels/${id}`);
+  if (r.status !== 200 || !r.data?.guild_id) throw new HttpError(400, "The bot can't see that channel. Check the ID and the bot's access to it.");
+  return { guildId: String(r.data.guild_id), name: String(r.data.name || "") };
+}
+async function listMessages() {
+  const rows = await db.select().from(botMessages).orderBy(asc3(botMessages.id));
+  const live = (Netlify.env.get("CONTEXT") || "production") === "production";
+  const opti = optimizationProducts().map(({ id, ...p }) => p);
+  return json({ messages: rows.map(view2), orderChannelId: await getOrderChannelId(), live, opti });
+}
+async function listChannels() {
+  const guildId = await shopGuildId();
+  const [r, ro] = await Promise.all([discordGet(`/guilds/${guildId}/channels`), discordGet(`/guilds/${guildId}/roles`).catch(() => null)]);
+  if (r.status !== 200 || !Array.isArray(r.data)) throw new HttpError(502, "Couldn't load the server's channels.");
+  const roles = ro && Array.isArray(ro.data) ? ro.data.filter((x) => !x.managed && String(x.id) !== String(guildId)).sort((a, b) => b.position - a.position).map((x) => ({ id: String(x.id), name: String(x.name) })) : [];
+  const cats = /* @__PURE__ */ new Map();
+  const hidden = (c) => { const ow = (c.permission_overwrites || []).find((o) => String(o.id) === String(guildId)); return ow ? (BigInt(ow.deny || 0) & 1024n) !== 0n : null; };
+  for (const c of r.data) if (c.type === 4) cats.set(String(c.id), { name: String(c.name), position: Number(c.position) || 0, priv: hidden(c) === true });
+  const channels = r.data.filter((c) => [0, 5, 15].includes(c.type)).map((c) => {
+    const cat = c.parent_id ? cats.get(String(c.parent_id)) : void 0, own = hidden(c);
+    // Staff-only = @everyone can't see it (set on the channel, or on its category).
+    return { id: String(c.id), name: String(c.name), type: c.type, category: cat?.name || "", priv: own === null ? !!cat?.priv : own, catPos: cat ? cat.position : -1, position: Number(c.position) || 0 };
+  }).sort((a, b) => a.catPos - b.catPos || a.position - b.position).map(({ catPos, position, ...c }) => c);
+  return json({ guildId, channels, roles });
+}
+async function saveMessage(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const name = str(b.name, "Name", 80);
+  const kind = b.kind === "products" ? "products" : "card";
+  const channelId = str(b.channelId, "Channel", 20);
+  const data = kind === "products" ? cleanPanel(b.data) : cleanCard(b.data);
+  const sticky = !!b.sticky;
+  const { guildId } = await guildOfChannel(channelId);
+  let row;
+  if (b.id) {
+    const [old] = await db.select().from(botMessages).where(eq7(botMessages.id, Number(b.id))).limit(1);
+    if (!old) throw new HttpError(404, "That message no longer exists.");
+    const moved = old.channelId !== channelId;
+    if (moved && old.messageId) await discordSend("DELETE", `/channels/${old.channelId}/messages/${old.messageId}`);
+    [row] = await db.update(botMessages).set({ name, kind: old.kind, channelId, guildId, data, sticky, updatedAt: /* @__PURE__ */ new Date(), ...moved ? { messageId: null, postedAt: null } : {} }).where(eq7(botMessages.id, old.id)).returning();
+  } else {
+    [row] = await db.insert(botMessages).values({ name, kind, channelId, guildId, data, sticky, createdBy: me }).returning();
+  }
+  if (sticky) await db.update(botMessages).set({ sticky: false }).where(and3(eq7(botMessages.channelId, channelId), ne(botMessages.id, row.id)));
+  let posted = false;
+  if (b.publish) {
+    await publishMessage(row);
+    posted = true;
+    await db.insert(auditLogs).values({ type: "CATALOG", item: `Discord message: ${name}`, admin: me, note: row.messageId ? "Updated in Discord" : "Posted in Discord" });
+  }
+  const [fresh] = await db.select().from(botMessages).where(eq7(botMessages.id, row.id)).limit(1);
+  return json({ message: view2(fresh), posted });
+}
+async function repost(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const [row] = await db.select().from(botMessages).where(eq7(botMessages.id, Number(b.id))).limit(1);
+  if (!row) throw new HttpError(404, "That message no longer exists.");
+  await repostMessage(row);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Discord message: ${row.name}`, admin: me, note: "Re-posted at the bottom" });
+  return json({ ok: true });
+}
+async function deleteMessage(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const [row] = await db.delete(botMessages).where(eq7(botMessages.id, Number(b.id))).returning();
+  if (!row) throw new HttpError(404, "That message no longer exists.");
+  if (row.messageId && b.fromDiscord !== false) await discordSend("DELETE", `/channels/${row.channelId}/messages/${row.messageId}`);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Discord message: ${row.name}`, admin: me, note: "Deleted" });
+  return json({ ok: true });
+}
+async function saveOrderChannel(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const id = typeof b.channelId === "string" ? b.channelId.trim() : "";
+  if (!id) {
+    await setSetting("order_channel_id", "");
+    return json({ ok: true, channelId: null });
+  }
+  const ch = await guildOfChannel(id);
+  await setSetting("order_channel_id", id);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Order channel", admin: me, note: `Set to #${ch.name || id}` });
+  return json({ ok: true, channelId: id, name: ch.name });
+}
+
+// netlify/functions/vault-api.mts
+var CATALOG_CHANGES = /* @__PURE__ */ new Set(["/api/restock", "/api/dispense", "/api/catalog", "/api/product", "/api/tier", "/api/category", "/api/import", "/api/order", "/api/keys", "/api/keys/given"]);
+var SESSION_HOURS = 12;
+var MAX_QTY2 = 200;
+var MAX_KEYS_PER_REQUEST = 5e3;
+var MAX_KEY_LENGTH = 2e3;
+var LOCK_AFTER_FAILURES = 8;
+var LOCK_MINUTES = 15;
+var LOG_LIMIT = 500;
+var sha256 = (s2) => createHash3("sha256").update(s2).digest("hex");
+function keyList(v) {
+  if (!Array.isArray(v)) throw new HttpError(400, "Keys must be a list.");
+  const keys = v.map((k) => typeof k === "string" ? k.trim() : "").filter(Boolean);
+  if (keys.length > MAX_KEYS_PER_REQUEST) throw new HttpError(400, `Add at most ${MAX_KEYS_PER_REQUEST} keys at a time.`);
+  if (keys.some((k) => k.length > MAX_KEY_LENGTH)) throw new HttpError(400, `Each key must be under ${MAX_KEY_LENGTH} characters.`);
+  return keys;
+}
+async function requireStaff(req) {
+  const auth = req.headers.get("authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!token) throw new HttpError(401, "Please sign in.");
+  const [s2] = await db.select().from(sessions).where(and4(eq8(sessions.tokenHash, sha256(token)), gt2(sessions.expiresAt, /* @__PURE__ */ new Date()))).limit(1);
+  if (!s2) throw new HttpError(401, "Session expired. Please sign in again.");
+  const account = await accountFor(s2.username);
+  if (!account) throw new HttpError(401, "This account no longer has access.");
+  return account;
+}
+var botCache = null;
+async function botReady() {
+  const token = botToken();
+  if (!token) return false;
+  if (botCache && Date.now() - botCache.at < 6e4) return botCache.ok;
+  let ok = false;
+  try {
+    const r = await fetch("https://discord.com/api/v10/users/@me", {
+      headers: { Authorization: `Bot ${token}` },
+      signal: AbortSignal.timeout(4e3)
+    });
+    ok = r.ok;
+  } catch {
+    ok = false;
+  }
+  botCache = { ok, at: Date.now() };
+  return ok;
+}
+async function resolveTicket(channelId) {
+  const r = await discordGet(`/channels/${channelId}`);
+  if (r.status === 404 || r.status === 403 || r.status === 400)
+    throw new HttpError(400, "The bot can't see that ticket channel. Check the channel ID and the bot's access to it.");
+  if (r.status !== 200 || !r.data?.guild_id) throw new HttpError(400, "That channel ID isn't a server ticket channel.");
+  return { guildId: String(r.data.guild_id), name: String(r.data.name || "") };
+}
+// The receipt lines used in the ticket and in the customer's DM.
+function receiptFields(r) {
+  const f = [
+    { name: "Product", value: r.tier ? `${r.product} \xB7 ${r.tier}` : r.product, inline: true },
+    { name: "Quantity", value: String(r.qty), inline: true },
+    { name: "Price", value: peso(r.subtotal), inline: true }
+  ];
+  if (r.discount > 0) f.push({ name: "Discount", value: `\u2212${peso(r.discount)}${r.code ? ` \xB7 \`${r.code}\`` : ""}`, inline: true });
+  f.push({ name: "Total paid", value: `**${peso(r.total)}**`, inline: true }, { name: "Transaction ID", value: `\`${r.ref}\``, inline: true });
+  if (r.order) f.push({ name: "Order", value: `\`${r.order}\``, inline: true });
+  return f;
+}
+async function postToDiscord(opts) {
+  const token = botToken();
+  if (!token) return { ok: false, error: "Bot token is not configured" };
+  const mention = `<@${opts.member.id}>`;
+  const keysText = opts.keys.join("\n");
+  const asFile = keysText.length > 3500 || keysText.includes("```");
+  const keyLabel = opts.qty > 1 ? `Your ${opts.qty} keys` : "Your key";
+  const payload = {
+    content: `${mention} your order is ready.`,
+    allowed_mentions: { parse: [], users: [opts.member.id] },
+    embeds: [
+      {
+        title: opts.qty > 1 ? "Your keys" : "Your key",
+        color: BRAND_COLOR,
+        description: asFile ? `${keyLabel} ${opts.qty > 1 ? "are" : "is"} attached as a file below.` : `\`\`\`
+${keysText}
+\`\`\``,
+        fields: receiptFields({ product: opts.product, tier: opts.tier, qty: opts.qty, subtotal: opts.subtotal ?? opts.total, discount: opts.discount || 0, code: opts.code, total: opts.total, ref: opts.orderId, order: opts.order }),
+        footer: { text: "Keep your Transaction ID: you need it to vouch and for your warranty" },
+        timestamp: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ],
+    components: [
+      {
+        type: 1,
+        components: [
+          { type: 2, style: 2, label: opts.qty > 1 ? "Copy keys" : "Copy key", custom_id: `key:copy:${opts.orderId}` }
+        ]
+      }
+    ]
+  };
+  const url = `https://discord.com/api/v10/channels/${opts.channelId}/messages`;
+  // Keys sent as a file keep the classic look, so the attached file shows under the message.
+  const styled = styleMsg(payload, { v2: !asFile });
+  for (const k of Object.keys(payload)) delete payload[k];
+  Object.assign(payload, styled);
+  try {
+    let res;
+    if (asFile) {
+      const form = new FormData();
+      form.append("payload_json", JSON.stringify({ ...payload, attachments: [{ id: 0, filename: `order-${opts.orderId}.txt` }] }));
+      form.append("files[0]", new Blob([keysText], { type: "text/plain" }), `order-${opts.orderId}.txt`);
+      res = await fetch(url, { method: "POST", headers: { Authorization: `Bot ${token}` }, body: form, signal: AbortSignal.timeout(8e3) });
+    } else {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8e3)
+      });
+    }
+    if (res.ok) return { ok: true };
+    let msg = `HTTP ${res.status}`;
+    try {
+      const d = await res.json();
+      if (d && d.message) msg = d.message;
+    } catch {
+    }
+    if (res.status === 403) msg = "Bot can't send messages in that channel";
+    if (res.status === 404) msg = "Channel not found or bot can't see it";
+    return { ok: false, error: msg };
+  } catch {
+    return { ok: false, error: "Couldn't reach Discord" };
+  }
+}
+async function handleLogin(req, context) {
+  const body = await req.json().catch(() => ({}));
+  const username = typeof body.username === "string" ? body.username.trim() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const ip = context.ip || "unknown";
+  const now = /* @__PURE__ */ new Date();
+  const [attempt] = await db.select().from(loginAttempts).where(eq8(loginAttempts.ip, ip)).limit(1);
+  if (attempt?.lockedUntil && attempt.lockedUntil > now) {
+    const mins = Math.ceil((attempt.lockedUntil.getTime() - now.getTime()) / 6e4);
+    throw new HttpError(429, `Too many failed attempts. Try again in ${mins} minute(s).`);
+  }
+  if (!hasAnyOwner()) throw new HttpError(503, "No staff accounts are configured yet.");
+  const account = username && password ? await verifyLogin(username, password) : null;
+  const valid = !!account;
+  if (!valid) {
+    const failures = (attempt?.failures || 0) + 1;
+    const lockedUntil = failures >= LOCK_AFTER_FAILURES ? new Date(now.getTime() + LOCK_MINUTES * 6e4) : null;
+    await db.insert(loginAttempts).values({ ip, failures: lockedUntil ? 0 : failures, lockedUntil, updatedAt: now }).onConflictDoUpdate({
+      target: loginAttempts.ip,
+      set: { failures: lockedUntil ? 0 : failures, lockedUntil, updatedAt: now }
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    throw new HttpError(401, "Wrong username or password.");
+  }
+  if (attempt) await db.delete(loginAttempts).where(eq8(loginAttempts.ip, ip));
+  await db.delete(sessions).where(lt2(sessions.expiresAt, /* @__PURE__ */ new Date()));
+  const token = randomBytes3(32).toString("base64url");
+  const canonical = account.name;
+  await db.insert(sessions).values({
+    tokenHash: sha256(token),
+    username: canonical,
+    expiresAt: new Date(now.getTime() + SESSION_HOURS * 36e5)
+  });
+  return json({ token, username: canonical, role: account.role });
+}
+async function handleLogout(req) {
+  const auth = req.headers.get("authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (token) await db.delete(sessions).where(eq8(sessions.tokenHash, sha256(token)));
+  return json({ ok: true });
+}
+async function handleState(staff) {
+  await warrantySettings().catch(() => null);
+  const me = staff.name;
+  // Everything below runs at the same time instead of one after another.
+  const pBot = botReady().catch(() => false), pInfos = db.select().from(productInfo);
+  const items = await db.select({
+    id: catalogItems.id,
+    category: catalogItems.category,
+    product: catalogItems.product,
+    tier: catalogItems.tier,
+    price: catalogItems.price,
+    hidden: catalogItems.hidden,
+    stockMode: catalogItems.stockMode,
+    discordStock: catalogItems.discordStock,
+    webShow: catalogItems.webShow,
+    discordShow: catalogItems.discordShow,
+    bundleOf: catalogItems.bundleOf,
+    bundleQty: catalogItems.bundleQty,
+    available: sql3`count(${stockKeys.id}) filter (where ${stockKeys.dispensedLogId} is null and ${stockKeys.dispensedAt} is null)`.mapWith(Number),
+    ever: sql3`count(${stockKeys.id})`.mapWith(Number)
+  }).from(catalogItems).leftJoin(stockKeys, eq8(stockKeys.itemId, catalogItems.id)).groupBy(catalogItems.id).orderBy(asc4(catalogItems.sort), asc4(catalogItems.id));
+  applyBundles(items);
+  const infos = await pInfos;
+  const infoMap = new Map(infos.map((i) => [i.category + "\0" + i.product, i]));
+  const catalog = {};
+  const prices = {};
+  const summaryMap = /* @__PURE__ */ new Map();
+  for (const it of items) {
+    const price = it.price != null ? Number(it.price) : null;
+    ((catalog[it.category] ||= {})[it.product] ||= {})[it.tier] = it.available;
+    ((prices[it.category] ||= {})[it.product] ||= {})[it.tier] = price;
+    const k = it.category + "\0" + it.product;
+    let row = summaryMap.get(k);
+    if (!row) {
+      const info = infoMap.get(k);
+      summaryMap.set(k, row = {
+        cat: it.category,
+        prod: it.product,
+        tiers: {},
+        prices: {},
+        removable: [],
+        total: 0,
+        summary: info?.summary || "",
+        features: info?.features || "",
+        warranty: noVouchRule(info?.warranty),
+        hidden: !!info?.hidden,
+        tierList: []
+      });
+    }
+    row.tierList.push({
+      id: it.id,
+      tier: it.tier,
+      available: it.available,
+      ever: it.ever,
+      price,
+      hidden: it.hidden,
+      stockMode: it.stockMode,
+      discordStock: it.discordStock,
+      webShow: it.webShow,
+      discordShow: it.discordShow,
+      bundleOf: isBundle(it) ? it.bundleOf : null,
+      bundleQty: isBundle(it) ? Number(it.bundleQty) : null,
+      inStock: tierInStock(it.stockMode, it.available),
+      webStatus: stockLabel(it.webShow, it, tierInStock(it.stockMode, it.available)),
+      discordStatus: stockLabel(it.discordShow, it, tierInStock(it.stockMode, it.available)),
+      shared: it.shared ?? null
+    });
+    row.tiers[it.tier] = it.available;
+    row.prices[it.tier] = price;
+    if (!isBundle(it)) row.total += it.available;
+    if (it.ever === 0) row.removable.push(it.tier);
+  }
+  const live = (Netlify.env.get("CONTEXT") || "production") === "production";
+  const perms = staff.perms || [];
+  const full = staff.role === "owner" || perms.some((p) => ["inventory", "orders", "tickets", "vouches", "discord", "logs"].includes(p));
+  if (!full) {
+    return json({ me, role: staff.role, perms, live, canRestock: staff.canRestock, maxQty: MAX_QTY2, botReady: await pBot, catalog, prices });
+  }
+  const can = (p) => staff.role === "owner" || perms.includes(p);
+  const [logs, [sales], recentVouches, vouchChannelId, discordInvite] = await Promise.all([
+    can("logs") ? db.select({ log: auditLogs, stars: vouches.stars, vouchedAt: vouches.createdAt }).from(auditLogs).leftJoin(vouches, eq8(vouches.orderLogId, auditLogs.id)).where(sql3`not ${optiLog()}`).orderBy(desc3(auditLogs.id)).limit(LOG_LIMIT) : [],
+    can("logs") ? db.select({ total: sql3`coalesce(sum(${auditLogs.price}), 0)` }).from(auditLogs).where(salesOnly()) : [{ total: 0 }],
+    can("vouches") ? db.select({ v: vouches, code: auditLogs.code, recipient: auditLogs.recipient }).from(vouches).leftJoin(auditLogs, eq8(auditLogs.id, vouches.orderLogId)).orderBy(desc3(vouches.id)).limit(200) : [],
+    getVouchChannelId(),
+    getDiscordInvite()
+  ]);
+  const now = Date.now();
+  return json({
+    version: SITE_VERSION,
+    me,
+    role: staff.role,
+    perms: staff.role === "owner" ? PERMS : perms,
+    live,
+    canRestock: staff.role === "owner" || perms.includes("restock"),
+    maxQty: MAX_QTY2,
+    botReady: await pBot,
+    vouchChannelId,
+    discordInvite,
+    catalog,
+    prices,
+    summary: groupByCategory([...summaryMap.values()], (r) => r.cat),
+    totalSales: can("logs") ? Number(sales?.total || 0) : 0,
+    logs: (can("logs") ? logs : []).map(({ log: l, stars: stars2, vouchedAt }) => {
+      let vouch = null;
+      if (l.type === "DISPENSE") {
+        vouch = stars2 != null ? `ok:${stars2}` : "missing";
+      }
+      return {
+        id: l.id,
+        type: l.type,
+        item: l.item,
+        qty: l.qty,
+        recipient: l.recipient,
+        note: l.note,
+        admin: l.admin,
+        time: manilaTime(l.createdAt),
+        price: l.price != null ? Number(l.price) : null,
+        unit: l.unit != null ? Number(l.unit) : null,
+        receipt: l.type === "DISPENSE" ? orderRef(l) : null,
+        vouch
+      };
+    }),
+    vouches: (can("vouches") ? recentVouches : []).map(({ v, code, recipient }) => ({
+      id: v.id,
+      stars: v.stars,
+      review: v.review,
+      item: v.item,
+      customer: v.customerName,
+      // Saved with the vouch; older or imported vouches fall back to the order's customer.
+      userId: v.discordUserId || (recipient ? recipientId(recipient) : "") || "",
+      receipt: orderRef({ id: v.orderLogId, code }),
+      time: manilaTime(v.createdAt)
+    }))
+  });
+}
+async function findItem(cat, prod, tier) {
+  const [item] = await db.select().from(catalogItems).where(and4(eq8(catalogItems.category, cat), eq8(catalogItems.product, prod), eq8(catalogItems.tier, tier))).limit(1);
+  if (!item) throw new HttpError(404, "That product tier doesn't exist.");
+  return item;
+}
+async function addKeys(itemId, keys, me) {
+  const unique = [...new Set(keys)];
+  let added = 0;
+  for (let i = 0; i < unique.length; i += 500) {
+    const chunk = unique.slice(i, i + 500);
+    const rows = await db.insert(stockKeys).values(chunk.map((value) => ({ itemId, value, addedBy: me }))).onConflictDoNothing().returning({ id: stockKeys.id });
+    added += rows.length;
+  }
+  return { added, duplicates: keys.length - added };
+}
+// Restock alert in the restock channel (if one is set): what came back, how many, and Buy now buttons.
+async function announceRestock(cat, prod, tier, added) {
+  const ch = await getSetting("restock_channel_id");
+  if (!isId2(ch) || !(added > 0)) return;
+  const role = await getSetting("restock_role_id");
+  const { products } = await loadProducts();
+  const p = products.find((x) => x.category === cat && x.product === prod);
+  if (!p) return; // hidden products stay quiet
+  const tiers = p.tiers.filter((t) => t.tier === tier || t.bundleOf === tier);
+  const lines = tiers.map((t) => `**${md(t.tier)}**${t.price != null ? ` \xB7 ${pesoShort(t.price)}` : ""}${t.webStatus ? ` \xB7 ${t.webStatus}` : ""}`);
+  const open = await checkoutOpen();
+  const buy = open ? tiers.filter((t) => t.webBuy && t.price != null).slice(0, 5).map((t) => ({ type: 2, style: 5, label: cut(`Buy ${t.tier}`, 80), url: buyUrl(cat, prod, t.tier) })) : [];
+  const shop = { type: 2, style: 5, label: cut(await tx("rs_shop"), 80), url: `${siteUrl()}/shop?q=${encodeURIComponent(prod)}` };
+  const r = await discordSend("POST", `/channels/${ch}/messages`, {
+    content: isId2(role) ? `<@&${role}>` : void 0,
+    allowed_mentions: { roles: isId2(role) ? [role] : [] },
+    embeds: [{ title: cut(await tx("rs_title", { product: prod }), 256), color: 0x5cf0b5, description: [`-# ${md(cat)}`, await tx("rs_added", { count: added }), "", ...lines].join("\n"), timestamp: (/* @__PURE__ */ new Date()).toISOString() }],
+    components: [{ type: 1, components: [...buy, shop].slice(0, 5) }]
+  });
+  if (!r.ok) console.error("restock alert", r.status, JSON.stringify(r.data).slice(0, 300));
+}
+// Website checkout with just this one item (Buy now from Discord; the customer's cart isn't touched).
+var buyUrl = (cat, prod, tier) => `${siteUrl()}/checkout?buy=${encodeURIComponent(JSON.stringify([cat, prod, tier]))}`;
+async function handleRestock(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const cat = str(b.cat, "Category"), prod = str(b.prod, "Product"), tier = str(b.tier, "Tier");
+  const keys = keyList(b.keys);
+  if (!keys.length) throw new HttpError(400, "Paste at least one key or account.");
+  let item = await findItem(cat, prod, tier);
+  // Keys for a bundle go to its base tier (bundles sell from that stock).
+  if (isBundle(item)) item = await findItem(cat, prod, item.bundleOf);
+  const r = await addKeys(item.id, keys, me);
+  if (r.added > 0) {
+    await db.insert(auditLogs).values({
+      type: "RESTOCK",
+      item: itemLabel(cat, prod, item.tier),
+      qty: r.added,
+      admin: me,
+      note: r.duplicates ? `${r.duplicates} duplicate(s) blocked` : "None"
+    });
+    await announceRestock(cat, prod, item.tier, r.added).catch((e) => console.error("restock alert", e));
+  }
+  return json({ ...r, tier: item.tier });
+}
+function priceOf(v) {
+  if (v === void 0) return void 0;
+  if (v === null || v === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 1e7) throw new HttpError(400, "Prices must be a valid amount in PHP.");
+  return (Math.round(n * 100) / 100).toFixed(2);
+}
+async function upsertInfo(cat, prod, set) {
+  await db.insert(productInfo).values({ category: cat, product: prod, ...set }).onConflictDoUpdate({ target: [productInfo.category, productInfo.product], set: { ...set, updatedAt: /* @__PURE__ */ new Date() } });
+}
+async function handleProductUpdate(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const cat = str(b.cat, "Category"), prod = str(b.prod, "Product");
+  const newCat = b.newCat === void 0 ? cat : str(b.newCat, "Category", 60);
+  const newProd = b.newProd === void 0 ? prod : str(b.newProd, "Product name", 80);
+  const summary = str(b.summary, "Description", 300, false);
+  const features = str(b.features, "Features", 4e3, false);
+  const warranty = str(b.warranty, "Warranty", 1500, false);
+  const hidden = !!b.hidden;
+  const existing = await db.select().from(catalogItems).where(and4(eq8(catalogItems.category, cat), eq8(catalogItems.product, prod))).orderBy(asc4(catalogItems.sort), asc4(catalogItems.id));
+  if (!existing.length) throw new HttpError(404, "That product doesn't exist.");
+  const byName = new Map(existing.map((t) => [t.tier, t]));
+  if (!Array.isArray(b.tiers) || !b.tiers.length) throw new HttpError(400, "A product needs at least one tier. To remove the whole product, use Delete product.");
+  if (b.tiers.length > 50) throw new HttpError(400, "A product can have at most 50 tiers.");
+  const list = b.tiers.map((t, i) => {
+    const orig = typeof t?.orig === "string" && t.orig ? t.orig : null;
+    if (orig && !byName.has(orig)) throw new HttpError(409, `The tier ${orig} was changed by someone else. Reload and try again.`);
+    const price = priceOf(t?.price);
+    return {
+      orig,
+      tier: str(t?.tier, `Tier ${i + 1} name`, 40),
+      price: price === void 0 ? null : price,
+      hidden: !!t?.hidden,
+      stockMode: STOCK_MODES.includes(t?.stockMode) ? t.stockMode : "auto",
+      webShow: webShowOk(t?.webShow) ? t.webShow : "instock",
+      discordShow: SHOW_MODES.includes(t?.discordShow) ? t.discordShow : t?.discordStock === false ? "price" : "stock",
+      discordStock: SHOW_MODES.includes(t?.discordShow) ? t.discordShow !== "price" : t?.discordStock !== false,
+      bundleOf: typeof t?.bundleOf === "string" && t.bundleOf.trim() ? t.bundleOf.trim() : null,
+      bundleQty: Number.isInteger(Number(t?.bundleQty)) && Number(t.bundleQty) > 1 ? Number(t.bundleQty) : null
+    };
+  });
+  // Bundles must point at another, normal tier of this product.
+  for (const t of list) {
+    if (!t.bundleOf || !t.bundleQty) { t.bundleOf = null; t.bundleQty = null; continue; }
+    if (t.bundleQty > 1e4) throw new HttpError(400, `${t.tier}: a bundle can hold at most 10000.`);
+    const base = list.find((x) => x.tier.toLowerCase() === t.bundleOf.toLowerCase());
+    if (!base || base === t) throw new HttpError(400, `${t.tier}: choose which tier the bundle takes its keys from.`);
+    if (base.bundleOf && base.bundleQty) throw new HttpError(400, `${t.tier}: a bundle can't take keys from another bundle (${base.tier}).`);
+    t.bundleOf = base.tier;
+  }
+  const origs = list.map((t) => t.orig).filter(Boolean);
+  if (new Set(origs).size !== origs.length) throw new HttpError(400, "A tier is listed twice.");
+  const lower = list.map((t) => t.tier.toLowerCase());
+  if (new Set(lower).size !== lower.length) throw new HttpError(400, "Two tiers can't have the same name.");
+  const removed = existing.filter((t) => !origs.includes(t.tier));
+  if (removed.length) {
+    const counts = await db.select({ itemId: stockKeys.itemId, n: sql3`count(*) filter (where ${stockKeys.dispensedLogId} is null and ${stockKeys.dispensedAt} is null)`.mapWith(Number) }).from(stockKeys).where(inArray(stockKeys.itemId, removed.map((t) => t.id))).groupBy(stockKeys.itemId);
+    const inStock = counts.reduce((a, c) => a + c.n, 0);
+    if (inStock > 0 && !b.force) throw new HttpError(409, `The removed tiers still have ${inStock} key(s) in stock. Confirm to delete them too.`);
+  }
+  const moved = newCat !== cat || newProd !== prod;
+  if (moved) {
+    const clash = await db.select({ id: catalogItems.id }).from(catalogItems).where(and4(eq8(catalogItems.category, newCat), eq8(catalogItems.product, newProd))).limit(1);
+    if (clash.length) throw new HttpError(409, `${newCat} / ${newProd} already exists. Pick another name.`);
+  }
+  let base = Math.min(...existing.map((t) => t.sort));
+  if (newCat !== cat) {
+    const [{ maxSort }] = await db.select({ maxSort: sql3`coalesce(max(${catalogItems.sort}), 0)`.mapWith(Number) }).from(catalogItems);
+    base = maxSort + 1;
+  }
+  await db.transaction(async (tx) => {
+    if (removed.length) await tx.delete(catalogItems).where(inArray(catalogItems.id, removed.map((t) => t.id)));
+    for (const t of list) {
+      const old = t.orig ? byName.get(t.orig) : null;
+      if (old && old.tier !== t.tier) await tx.update(catalogItems).set({ tier: `__renaming_${old.id}_${Date.now()}` }).where(eq8(catalogItems.id, old.id));
+    }
+    for (const [i, t] of list.entries()) {
+      const values = { category: newCat, product: newProd, tier: t.tier, price: t.price, hidden: t.hidden, stockMode: t.stockMode, discordStock: t.discordStock, webShow: t.webShow, discordShow: t.discordShow, sort: base + i , bundleOf: t.bundleOf, bundleQty: t.bundleQty };
+      if (t.orig) await tx.update(catalogItems).set(values).where(eq8(catalogItems.id, byName.get(t.orig).id));
+      else await tx.insert(catalogItems).values(values);
+    }
+    if (moved) {
+      await tx.delete(productInfo).where(and4(eq8(productInfo.category, newCat), eq8(productInfo.product, newProd)));
+      await tx.update(productInfo).set({ category: newCat, product: newProd }).where(and4(eq8(productInfo.category, cat), eq8(productInfo.product, prod)));
+    }
+  });
+  await upsertInfo(newCat, newProd, { summary, features, warranty, hidden });
+  if (moved) await moveBanner(bannerKey(cat, prod), bannerKey(newCat, newProd));
+  if (moved) {
+    await renameInPanels({ category: cat, product: prod }, { category: newCat, product: newProd });
+    await upsertInfo(cat, prod, { hidden: true });
+  }
+  const notes = [hidden ? "Shop details updated (hidden)" : "Shop details updated"];
+  if (moved) notes.push(`renamed from ${cat} / ${prod}`);
+  const renamed = list.filter((t) => t.orig && t.orig !== t.tier).map((t) => `${t.orig} \u2192 ${t.tier}`);
+  if (renamed.length) notes.push(`tiers renamed: ${renamed.join(", ")}`);
+  const added = list.filter((t) => !t.orig).map((t) => t.tier);
+  if (added.length) notes.push(`tiers added: ${added.join(", ")}`);
+  if (removed.length) notes.push(`tiers removed: ${removed.map((t) => t.tier).join(", ")}`);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `${newCat} / ${newProd}`, admin: me, note: notes.join("; ").slice(0, 300) });
+  return json({ ok: true, cat: newCat, prod: newProd });
+}
+async function handleTierQuick(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id);
+  if (!Number.isInteger(id) || id < 1) throw new HttpError(400, "Missing tier.");
+  const [item] = await db.select().from(catalogItems).where(eq8(catalogItems.id, id)).limit(1);
+  if (!item) throw new HttpError(404, "That tier no longer exists. Reload the Inventory.");
+  const set = {};
+  const notes = [];
+  const price = priceOf(b.price);
+  if (price !== void 0) {
+    set.price = price;
+    notes.push(price == null ? "price cleared" : `price ${peso(Number(price))}`);
+  }
+  if (b.stockMode !== void 0) {
+    if (!STOCK_MODES.includes(b.stockMode)) throw new HttpError(400, "Unknown stock setting.");
+    set.stockMode = b.stockMode;
+    notes.push({ auto: "stock auto", in: "always in stock", out: "marked sold out" }[b.stockMode]);
+  }
+  if (typeof b.discordStock === "boolean") {
+    set.discordStock = b.discordStock;
+    notes.push(b.discordStock ? "stock shown on Discord" : "price only on Discord");
+  }
+  if (typeof b.hidden === "boolean") {
+    set.hidden = b.hidden;
+    notes.push(b.hidden ? "hidden" : "shown");
+  }
+  if (b.webShow !== void 0) {
+    if (!webShowOk(b.webShow)) throw new HttpError(400, "Unknown website display.");
+    set.webShow = b.webShow;
+    notes.push(`website shows ${b.webShow}`);
+  }
+  if (b.discordShow !== void 0) {
+    if (!SHOW_MODES.includes(b.discordShow)) throw new HttpError(400, "Unknown Discord display.");
+    set.discordShow = b.discordShow;
+    set.discordStock = b.discordShow !== "price";
+    notes.push(`Discord shows ${b.discordShow}`);
+  }
+  if (!notes.length) throw new HttpError(400, "Nothing to change.");
+  await db.update(catalogItems).set(set).where(eq8(catalogItems.id, id));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: itemLabel(item.category, item.product, item.tier), admin: me, note: `Tier updated: ${notes.join(", ")}` });
+  return json({ ok: true });
+}
+// One click: every tier that shows "In stock" (website, Discord or both) shows its stock count instead, or back.
+// Tiers set to Restocking, Unavailable, Out of stock or Price only keep their own status.
+async function handleShowAll(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const mode = b.mode === "count" ? "count" : "instock", where = ["web", "discord", "both"].includes(b.where) ? b.where : "both";
+  const plain = ["instock", "stock", "count", "restock"];
+  let n = 0;
+  if (where !== "discord") n += (await db.update(catalogItems).set({ webShow: mode }).where(inArray(catalogItems.webShow, plain)).returning({ id: catalogItems.id })).length;
+  if (where !== "web") n += (await db.update(catalogItems).set({ discordShow: mode, discordStock: true }).where(inArray(catalogItems.discordShow, plain)).returning({ id: catalogItems.id })).length;
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "All products", admin: me, note: `${{ web: "Website", discord: "Discord", both: "Website and Discord" }[where]} now show${where === "both" ? "" : "s"} ${mode === "count" ? "the stock count" : "In stock"}` });
+  return json({ ok: true, changed: n });
+}
+async function handleProductDelete(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const cat = str(b.cat, "Category"), prod = str(b.prod, "Product");
+  const tiers = await db.select().from(catalogItems).where(and4(eq8(catalogItems.category, cat), eq8(catalogItems.product, prod)));
+  if (!tiers.length) throw new HttpError(404, "That product doesn't exist.");
+  const [{ n }] = await db.select({ n: sql3`count(*)`.mapWith(Number) }).from(stockKeys).where(and4(inArray(stockKeys.itemId, tiers.map((t) => t.id)), isNull2(stockKeys.dispensedLogId), isNull2(stockKeys.dispensedAt)));
+  if (n > 0 && !b.force) throw new HttpError(409, `${prod} still has ${n} key(s) in stock. Confirm to delete them too.`);
+  await db.transaction(async (tx) => {
+    await tx.delete(catalogItems).where(inArray(catalogItems.id, tiers.map((t) => t.id)));
+  });
+  await upsertInfo(cat, prod, { hidden: true });
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `${cat} / ${prod}`, admin: me, note: n ? `Product deleted with ${n} unused key(s)` : "Product deleted" });
+  return json({ ok: true });
+}
+async function handleKeysList(req) {
+  const u = new URL(req.url);
+  const item = await findItem(str(u.searchParams.get("cat"), "Category"), str(u.searchParams.get("prod"), "Product"), str(u.searchParams.get("tier"), "Tier"));
+  const where = and4(eq8(stockKeys.itemId, item.id), isNull2(stockKeys.dispensedLogId), isNull2(stockKeys.dispensedAt));
+  const rows = await db.select().from(stockKeys).where(where).orderBy(asc4(stockKeys.id)).limit(1e3);
+  const [{ n }] = await db.select({ n: sql3`count(*)`.mapWith(Number) }).from(stockKeys).where(where);
+  return json({
+    total: n,
+    keys: rows.map((k) => ({ id: k.id, value: k.value, addedBy: k.addedBy, addedAt: manilaTime(k.createdAt) }))
+  });
+}
+// ---------- Owner: every unused key in stock, across all products ----------
+// ---------- Past sales saved at the full price although the website order had a discount (owner) ----------
+// A delivery belongs to a website order by its link (webOrderId) or by the "Website order REF" note the Vault writes.
+async function priceFixList() {
+  const logs = await db.select({ id: auditLogs.id, code: auditLogs.code, item: auditLogs.item, qty: auditLogs.qty, price: auditLogs.price, recipient: auditLogs.recipient, note: auditLogs.note, webOrderId: auditLogs.webOrderId, createdAt: auditLogs.createdAt })
+    .from(auditLogs).where(and4(eq8(auditLogs.type, "DISPENSE"), sql3`(${auditLogs.webOrderId} is not null or ${auditLogs.note} like '%Website order %')`)).orderBy(desc3(auditLogs.id)).limit(2e3);
+  if (!logs.length) return [];
+  const refs = [...new Set(logs.map((l) => (/Website order ([A-Z0-9-]{6,})/.exec(l.note || "") || [])[1]).filter(Boolean))];
+  const ids = [...new Set(logs.map((l) => l.webOrderId).filter(Boolean))];
+  const orders = [];
+  for (const part of chunks(ids, 90)) orders.push(...await db.select().from(shopOrders).where(inArray(shopOrders.id, part)));
+  for (const part of chunks(refs, 90)) orders.push(...await db.select().from(shopOrders).where(inArray(shopOrders.ref, part)));
+  const byId = new Map(orders.map((o) => [o.id, o])), byRef = new Map(orders.map((o) => [o.ref, o]));
+  const out = [];
+  for (const l of logs) {
+    const o = (l.webOrderId && byId.get(l.webOrderId)) || byRef.get((/Website order ([A-Z0-9-]{6,})/.exec(l.note || "") || [])[1]);
+    if (!o || !Array.isArray(o.items)) continue;
+    const [cat, prod, tier] = String(l.item || "").split(" / ");
+    const line = o.items.find((x) => x.category === cat && x.product === prod && x.tier === tier);
+    if (!line || !(Number(line.qty) > 0)) continue;
+    const paidUnit = Math.round((Number(line.line) - Number(line.discount || 0)) / Number(line.qty) * 100) / 100;
+    const paid = Math.round(paidUnit * Number(l.qty) * 100) / 100, saved = Number(l.price);
+    if (!Number.isFinite(saved) || Math.abs(saved - paid) < 0.01) continue;
+    out.push({ id: l.id, ref: l.code || orderRef(l), order: o.ref, item: l.item, qty: l.qty, customer: String(l.recipient || "").replace(/\s*\(\d{17,20}\)$/, ""), at: manilaTime(l.createdAt),
+      saved, paid, paidUnit, code: o.discountCode || "", why: Number(line.discount) > 0 && Math.abs(saved - Number(line.line) * Number(l.qty) / Number(line.qty)) < 0.01 ? "Discount not taken off" : "Saved price differs from the order" });
+  }
+  return out;
+}
+async function handlePriceFix(req, me) {
+  if (req.method === "GET") { const list = await priceFixList(); return json({ list, total: Math.round(list.reduce((a, x) => a + x.saved - x.paid, 0) * 100) / 100 }); }
+  const b = await req.json().catch(() => ({}));
+  const want = new Set((Array.isArray(b.ids) ? b.ids : []).map(Number));
+  const list = (await priceFixList()).filter((x) => want.has(x.id));
+  for (const x of list) await db.update(auditLogs).set({ price: x.paid.toFixed(2), unit: x.paidUnit.toFixed(2) }).where(eq8(auditLogs.id, x.id));
+  if (list.length) await db.insert(auditLogs).values({ type: "CATALOG", item: "Sales history", admin: me,
+    note: `Corrected ${list.length} sale(s) to the price paid after discount codes (${list.map((x) => `${x.ref} ${x.saved.toFixed(2)}\u2192${x.paid.toFixed(2)}`).join(", ").slice(0, 900)})` });
+  return json({ ok: true, fixed: list.length });
+}
+// ---------- Given-out keys (owner): every released key with its delivery, newest first ----------
+async function handleKeysGiven(req, me) {
+  const u = new URL(req.url), q = String(u.searchParams.get("q") || "").trim().slice(0, 100), cat = String(u.searchParams.get("cat") || "").slice(0, 100);
+  const all = u.searchParams.get("all") === "1", page = Math.max(0, Number(u.searchParams.get("page")) || 0), per = all ? 2e4 : 100;
+  const conds = [sql3`(${stockKeys.dispensedLogId} is not null or ${stockKeys.dispensedAt} is not null)`];
+  if (cat) conds.push(eq8(catalogItems.category, cat));
+  if (q) conds.push(sql3`(${stockKeys.value} like ${"%" + q + "%"} or ${catalogItems.product} like ${"%" + q + "%"} or ${catalogItems.tier} like ${"%" + q + "%"} or ${auditLogs.recipient} like ${"%" + q + "%"} or ${auditLogs.code} like ${"%" + q.toUpperCase() + "%"})`);
+  const where = and4(...conds);
+  const base = () => db.select({ id: stockKeys.id, value: stockKeys.value, dispensedAt: stockKeys.dispensedAt, cat: catalogItems.category, prod: catalogItems.product, tier: catalogItems.tier,
+    logId: auditLogs.id, code: auditLogs.code, recipient: auditLogs.recipient, admin: auditLogs.admin, logAt: auditLogs.createdAt })
+    .from(stockKeys).innerJoin(catalogItems, eq8(stockKeys.itemId, catalogItems.id)).leftJoin(auditLogs, eq8(stockKeys.dispensedLogId, auditLogs.id));
+  const rows = await base().where(where).orderBy(desc3(stockKeys.dispensedAt), desc3(stockKeys.id)).limit(per).offset(all ? 0 : page * per);
+  const [{ n }] = await db.select({ n: sql3`count(*)`.mapWith(Number) }).from(stockKeys).innerJoin(catalogItems, eq8(stockKeys.itemId, catalogItems.id)).leftJoin(auditLogs, eq8(stockKeys.dispensedLogId, auditLogs.id)).where(where);
+  const cats = (await db.selectDistinct({ c: catalogItems.category }).from(catalogItems)).map((r) => r.c).sort();
+  if (all) await db.insert(auditLogs).values({ type: "CATALOG", item: "Given-out keys", admin: me, note: `Exported ${rows.length} key(s)${cat ? ` from ${cat}` : ""}${q ? ` matching "${q}"` : ""}` });
+  return json({ total: n, page, per, cats, given: true, keys: rows.map((k) => ({ id: k.id, value: k.value, cat: k.cat, prod: k.prod, tier: k.tier,
+    customer: k.recipient || "", ref: k.code || (k.logId ? orderRef({ id: k.logId }) : ""), by: k.admin || "", givenAt: manilaTime(k.dispensedAt || k.logAt) })) });
+}
+// Fix a key that was sent by mistake: put it back in stock, or remove it for good (for example after resetting it with the supplier).
+async function handleKeyGivenFix(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id) || 0, action = String(b.action || "");
+  if (!["restock", "remove"].includes(action)) throw new HttpError(400, "Choose Return to stock or Remove.");
+  const [k] = await db.select().from(stockKeys).where(eq8(stockKeys.id, id)).limit(1);
+  if (!k || (k.dispensedLogId == null && k.dispensedAt == null)) throw new HttpError(404, "That key isn't in the given-out list anymore.");
+  const [item] = await db.select().from(catalogItems).where(eq8(catalogItems.id, k.itemId)).limit(1);
+  const [log] = k.dispensedLogId ? await db.select().from(auditLogs).where(eq8(auditLogs.id, k.dispensedLogId)).limit(1) : [];
+  const ref = log ? log.code || orderRef(log) : "";
+  if (action === "restock") await db.update(stockKeys).set({ dispensedLogId: null, dispensedAt: null }).where(eq8(stockKeys.id, id));
+  else await db.delete(stockKeys).where(eq8(stockKeys.id, id));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: item ? itemLabel(item.category, item.product, item.tier) : "Key", admin: me, recipient: log?.recipient || null,
+    note: `${action === "restock" ? "Given-out key returned to stock" : "Given-out key removed"}${ref ? ` (from ${ref})` : ""}` });
+  return json({ ok: true });
+}
+async function handleKeysAll(req, me) {
+  if (new URL(req.url).searchParams.get("given") === "1") return await handleKeysGiven(req, me);
+  const u = new URL(req.url), q = String(u.searchParams.get("q") || "").trim().slice(0, 100), cat = String(u.searchParams.get("cat") || "").slice(0, 100);
+  const all = u.searchParams.get("all") === "1", page = Math.max(0, Number(u.searchParams.get("page")) || 0), per = all ? 2e4 : 100;
+  const conds = [isNull2(stockKeys.dispensedLogId), isNull2(stockKeys.dispensedAt)];
+  if (cat) conds.push(eq8(catalogItems.category, cat));
+  if (q) conds.push(sql3`(${stockKeys.value} like ${"%" + q + "%"} or ${catalogItems.product} like ${"%" + q + "%"} or ${catalogItems.tier} like ${"%" + q + "%"})`);
+  const where = and4(...conds);
+  const rows = await db.select({ id: stockKeys.id, value: stockKeys.value, addedBy: stockKeys.addedBy, createdAt: stockKeys.createdAt, cat: catalogItems.category, prod: catalogItems.product, tier: catalogItems.tier })
+    .from(stockKeys).innerJoin(catalogItems, eq8(stockKeys.itemId, catalogItems.id)).where(where)
+    .orderBy(asc4(catalogItems.category), asc4(catalogItems.product), asc4(catalogItems.tier), asc4(stockKeys.id)).limit(per).offset(all ? 0 : page * per);
+  const [{ n }] = await db.select({ n: sql3`count(*)`.mapWith(Number) }).from(stockKeys).innerJoin(catalogItems, eq8(stockKeys.itemId, catalogItems.id)).where(where);
+  const cats = (await db.selectDistinct({ c: catalogItems.category }).from(catalogItems)).map((r) => r.c).sort();
+  if (all) await db.insert(auditLogs).values({ type: "CATALOG", item: "Stocked keys", admin: me, note: `Exported ${rows.length} key(s)${cat ? ` from ${cat}` : ""}${q ? ` matching "${q}"` : ""}` });
+  return json({ total: n, page, per, cats, keys: rows.map((k) => ({ id: k.id, value: k.value, cat: k.cat, prod: k.prod, tier: k.tier, addedBy: k.addedBy, addedAt: manilaTime(k.createdAt) })) });
+}
+async function handleKeyEdit(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const value = str(b.value, "Key", MAX_KEY_LENGTH);
+  const [key] = await db.select().from(stockKeys).where(eq8(stockKeys.id, Number(b.id))).limit(1);
+  if (!key || key.dispensedLogId != null || key.dispensedAt != null) throw new HttpError(404, "That key is no longer in stock.");
+  if (key.value === value) return json({ ok: true });
+  const [clash] = await db.select({ id: stockKeys.id }).from(stockKeys).where(and4(eq8(stockKeys.itemId, key.itemId), eq8(stockKeys.value, value))).limit(1);
+  if (clash) throw new HttpError(409, "That key is already in this tier (or was dispensed before).");
+  await db.update(stockKeys).set({ value }).where(eq8(stockKeys.id, key.id));
+  const [item] = await db.select().from(catalogItems).where(eq8(catalogItems.id, key.itemId)).limit(1);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: item ? itemLabel(item.category, item.product, item.tier) : "Key", admin: me, note: "Key edited" });
+  return json({ ok: true });
+}
+async function handleKeysDelete(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 5e3);
+  if (!ids.length) throw new HttpError(400, "Choose at least one key.");
+  const rows = await db.delete(stockKeys).where(and4(inArray(stockKeys.id, ids), isNull2(stockKeys.dispensedLogId), isNull2(stockKeys.dispensedAt))).returning({ itemId: stockKeys.itemId });
+  if (rows.length) {
+    const [item] = await db.select().from(catalogItems).where(eq8(catalogItems.id, rows[0].itemId)).limit(1);
+    await db.insert(auditLogs).values({
+      type: "CATALOG",
+      item: item ? itemLabel(item.category, item.product, item.tier) : "Keys",
+      qty: rows.length,
+      admin: me,
+      note: `${rows.length} key(s) removed from stock`
+    });
+  }
+  return json({ ok: true, removed: rows.length });
+}
+async function handleCategoryRename(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const cat = str(b.cat, "Category"), to = str(b.newCat, "New category name", 60);
+  if (to === cat) return json({ ok: true });
+  const [clash] = await db.select({ id: catalogItems.id }).from(catalogItems).where(eq8(catalogItems.category, to)).limit(1);
+  if (clash) throw new HttpError(409, `A category called ${to} already exists. Move products into it from Edit instead.`);
+  const r = await db.update(catalogItems).set({ category: to }).where(eq8(catalogItems.category, cat)).returning({ id: catalogItems.id });
+  if (!r.length) throw new HttpError(404, "That category doesn't exist.");
+  const prods = [...new Set((await db.select({ product: catalogItems.product }).from(catalogItems).where(eq8(catalogItems.category, to))).map((x) => x.product))];
+  await db.delete(productInfo).where(eq8(productInfo.category, to));
+  await db.update(productInfo).set({ category: to }).where(eq8(productInfo.category, cat));
+  await renameInPanels({ category: cat }, { category: to });
+  for (const p of prods) await upsertInfo(cat, p, { hidden: true });
+  await db.insert(auditLogs).values({ type: "CATALOG", item: to, admin: me, note: `Category renamed from ${cat}` });
+  // Banners follow the category (and its products) to the new name.
+  await moveBanner(cat, to);
+  for (const key of Object.keys(await bannerIndex())) if (key.startsWith(cat + "\n")) await moveBanner(key, to + key.slice(cat.length));
+  return json({ ok: true });
+}
+async function handleOrder(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const names = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : null;
+  const catOrder = names(b.cats);
+  const prodOrder = names(b.prods);
+  const cat = prodOrder ? str(b.cat, "Category") : null;
+  if (!catOrder && !prodOrder) throw new HttpError(400, "Nothing to reorder.");
+  const items = await db.select().from(catalogItems).orderBy(asc4(catalogItems.sort), asc4(catalogItems.id));
+  const ordered = groupByCategory(items, (x) => x.category);
+  const cats = [];
+  for (const it of ordered) {
+    let c = cats.find((x) => x.name === it.category);
+    if (!c) cats.push(c = { name: it.category, prods: [] });
+    let p = c.prods.find((x) => x.name === it.product);
+    if (!p) c.prods.push(p = { name: it.product, rows: [] });
+    p.rows.push(it);
+  }
+  const byOrder = (arr, order) => {
+    const rank = (n) => {
+      const i = order.indexOf(n);
+      return i < 0 ? order.length : i;
+    };
+    return arr.map((x, i) => ({ x, i })).sort((a, z) => rank(a.x.name) - rank(z.x.name) || a.i - z.i).map((r) => r.x);
+  };
+  let next = cats;
+  if (catOrder) next = byOrder(cats, catOrder);
+  if (prodOrder) {
+    const c = cats.find((x) => x.name === cat);
+    if (!c) throw new HttpError(404, "That category doesn't exist.");
+    c.prods = byOrder(c.prods, prodOrder);
+  }
+  const flat = next.flatMap((c) => c.prods.flatMap((p) => p.rows));
+  await db.transaction(async (tx) => {
+    for (const [i, it] of flat.entries()) if (it.sort !== i + 1) await tx.update(catalogItems).set({ sort: i + 1 }).where(eq8(catalogItems.id, it.id));
+  });
+  await db.insert(auditLogs).values({ type: "CATALOG", item: cat || "Categories", admin: me, note: cat ? "Products reordered" : "Categories reordered" });
+  return json({ ok: true });
+}
+async function handleVouchChannel(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const id = str(b.channelId, "Vouch channel ID", 20);
+  if (!/^\d{17,20}$/.test(id)) throw new HttpError(400, "Vouch channel ID should be 17-20 digits.");
+  const r = await discordGet(`/channels/${id}`);
+  if (r.status !== 200 || !r.data?.guild_id) throw new HttpError(400, "The bot can't see that channel. Check the ID and the bot's access to it.");
+  await setVouchChannelId(id);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Vouch channel", admin: me, note: `Set to #${r.data.name || id}` });
+  return json({ ok: true, channelId: id, name: r.data.name || "" });
+}
+async function handleVouchPanel(me) {
+  const vouchChannel = await getVouchChannelId();
+  const r = await discordSend("POST", `/channels/${vouchChannel}/messages`, await vouchPanelMessage());
+  if (!r.ok) {
+    const msg = r.status === 403 ? "The bot can't send messages in the vouch channel." : r.status === 404 ? "The bot can't see the vouch channel." : r.data && r.data.message || "Couldn't post to Discord.";
+    throw new HttpError(502, msg);
+  }
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Vouch button", admin: me, note: "Posted in vouch channel" });
+  return json({ ok: true });
+}
+async function handleVouchDelete(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id);
+  if (!Number.isInteger(id)) throw new HttpError(400, "Missing vouch.");
+  const [v] = await db.delete(vouches).where(eq8(vouches.id, id)).returning();
+  if (!v) throw new HttpError(404, "That vouch no longer exists.");
+  if (v.messageId) await discordSend("DELETE", `/channels/${v.channelId || await getVouchChannelId()}/messages/${v.messageId}`);
+  const [o] = await db.select({ id: auditLogs.id, code: auditLogs.code }).from(auditLogs).where(eq8(auditLogs.id, v.orderLogId)).limit(1);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: v.item, admin: me, recipient: v.discordUserId ? `${v.customerName} (${v.discordUserId})` : v.customerName, note: `Vouch for ${orderRef(o || { id: v.orderLogId, code: null })} removed` });
+  return json({ ok: true });
+}
+async function handleCatalogAdd(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const cat = str(b.cat, "Category", 60), prod = str(b.prod, "Product", 80), tier = str(b.tier, "Tier", 40);
+  const keys = b.keys === void 0 ? [] : keyList(b.keys);
+  const price = priceOf(b.price);
+  const summary = str(b.summary, "Description", 300, false);
+  const features = str(b.features, "Features", 4e3, false);
+  const [existing] = await db.select().from(catalogItems).where(and4(eq8(catalogItems.category, cat), eq8(catalogItems.product, prod), eq8(catalogItems.tier, tier))).limit(1);
+  let item = existing;
+  const [sibling] = await db.select({ id: catalogItems.id }).from(catalogItems).where(and4(eq8(catalogItems.category, cat), eq8(catalogItems.product, prod))).limit(1);
+  if (!sibling) await upsertInfo(cat, prod, { hidden: false });
+  if (!item) {
+    const [{ maxSort }] = await db.select({ maxSort: sql3`coalesce(max(${catalogItems.sort}), 0)`.mapWith(Number) }).from(catalogItems);
+    [item] = await db.insert(catalogItems).values({ category: cat, product: prod, tier, sort: maxSort + 1, price: price ?? null }).returning();
+    await db.insert(auditLogs).values({ type: "CATALOG", item: itemLabel(cat, prod, tier), admin: me, note: "Added to catalog" });
+  } else if (price !== void 0) {
+    await db.update(catalogItems).set({ price }).where(eq8(catalogItems.id, item.id));
+  }
+  if (summary || features) await upsertInfo(cat, prod, { ...summary ? { summary } : {}, ...features ? { features } : {} });
+  if (keys.length && isBundle(item)) item = await findItem(cat, prod, item.bundleOf);
+  const r = keys.length ? await addKeys(item.id, keys, me) : { added: 0, duplicates: 0 };
+  if (r.added > 0) {
+    await db.insert(auditLogs).values({
+      type: "RESTOCK",
+      item: itemLabel(cat, prod, item.tier),
+      qty: r.added,
+      admin: me,
+      note: r.duplicates ? `${r.duplicates} duplicate(s) blocked` : "None"
+    });
+    await announceRestock(cat, prod, item.tier, r.added).catch((e) => console.error("restock alert", e));
+  }
+  return json({ created: !existing, ...r });
+}
+async function handleCatalogRemove(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const cat = str(b.cat, "Category"), prod = str(b.prod, "Product"), tier = str(b.tier, "Tier");
+  const item = await findItem(cat, prod, tier);
+  const [{ n }] = await db.select({ n: sql3`count(*)`.mapWith(Number) }).from(stockKeys).where(eq8(stockKeys.itemId, item.id));
+  if (n > 0) throw new HttpError(409, "Only tiers that never had stock can be removed.");
+  await db.delete(catalogItems).where(eq8(catalogItems.id, item.id));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: itemLabel(cat, prod, tier), admin: me, note: "Removed from catalog" });
+  return json({ ok: true });
+}
+async function freshOrderCode() {
+  for (let i = 0; i < 5; i++) {
+    const code = newOrderCode();
+    const [hit] = await db.select({ id: auditLogs.id }).from(auditLogs).where(eq8(auditLogs.code, code)).limit(1);
+    if (!hit) return code;
+  }
+  throw new HttpError(500, "Couldn't create a Transaction ID. Try again.");
+}
+async function handleDispense(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const cat = str(b.cat, "Category"), prod = str(b.prod, "Product"), tier = str(b.tier, "Tier");
+  const customerInput = str(b.customer, "Customer", 80);
+  const qty = Number(b.qty);
+  if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY2) throw new HttpError(400, `Quantity must be between 1 and ${MAX_QTY2}.`);
+  const unit = Number(b.unit);
+  if (!Number.isFinite(unit) || unit < 0 || unit > 1e7) throw new HttpError(400, "Enter a valid price in PHP.");
+  const note = str(b.note, "Note", 300, false) || "None";
+  const channelId = str(b.channelId, "Ticket channel ID", 20);
+  if (!/^\d{17,20}$/.test(channelId)) throw new HttpError(400, "Ticket channel ID should be 17-20 digits.");
+  const item = await findItem(cat, prod, tier);
+  // A bundle takes bundleQty keys per unit from its base tier.
+  const per = isBundle(item) ? Number(item.bundleQty) : 1;
+  const keyItem = per > 1 ? await findItem(cat, prod, item.bundleOf) : item;
+  const ticket = await resolveTicket(channelId);
+  const member = await resolveCustomer(customerInput, ticket.guildId);
+  const customer = "@" + member.username;
+  let total = Math.round(unit * qty * 100) / 100;
+  let unitR = Math.round(unit * 100) / 100;
+  const code = await freshOrderCode();
+  // Delivering in a website order's ticket marks that order's matching item delivered, even from the Dispense page.
+  let web = b.webOrder && typeof b.webOrder === "object" && Number.isInteger(b.webOrder.id) && Number.isInteger(b.webOrder.line) ? b.webOrder : null;
+  if (!web) web = await autoWebLine(channelId, cat, prod, tier).catch(() => null);
+  const webIn = web ? web.id : null;
+  // A website order's item is saved at what the customer actually paid (after any discount code), whatever price was typed.
+  if (web) {
+    const [wo0] = await db.select({ items: shopOrders.items }).from(shopOrders).where(eq8(shopOrders.id, web.id)).limit(1).catch(() => []);
+    const wl0 = wo0 && Array.isArray(wo0.items) ? wo0.items[web.line] : null;
+    if (wl0 && wl0.category === cat && wl0.product === prod && wl0.tier === tier && Number(wl0.qty) > 0 && Number(wl0.line) >= 0) {
+      unitR = Math.round((Number(wl0.line) - Number(wl0.discount || 0)) / Number(wl0.qty) * 100) / 100;
+      total = Math.round(unitR * qty * 100) / 100;
+    }
+  }
+  const result = await db.transaction(async (tx) => {
+    const [log] = await tx.insert(auditLogs).values({
+      type: "DISPENSE",
+      code,
+      item: itemLabel(cat, prod, tier),
+      qty,
+      recipient: `${customer} (${member.id})`,
+      note,
+      admin: me,
+      unit: unitR.toFixed(2),
+      price: total.toFixed(2),
+      channelId,
+      webOrderId: webIn
+    }).returning();
+    const picked = await tx.select({ id: stockKeys.id, value: stockKeys.value }).from(stockKeys).where(and4(eq8(stockKeys.itemId, keyItem.id), isNull2(stockKeys.dispensedLogId), isNull2(stockKeys.dispensedAt))).orderBy(asc4(stockKeys.id)).limit(qty * per).for("update", { skipLocked: true });
+    if (picked.length < qty * per) throw new HttpError(409, per > 1 ? `Only ${Math.floor(picked.length / per)} bundle(s) of ${per} in stock (${picked.length} ${keyItem.tier} keys).` : `Only ${picked.length} in stock.`);
+    // D1 has no locks, so a key is only marked if it's still free; if another delivery took one first, this one is undone.
+    const got = await tx.update(stockKeys).set({ dispensedLogId: log.id, dispensedAt: /* @__PURE__ */ new Date() }).where(and4(inArray(stockKeys.id, picked.map((p) => p.id)), isNull2(stockKeys.dispensedLogId), isNull2(stockKeys.dispensedAt))).returning({ id: stockKeys.id });
+    if (got.length < picked.length) {
+      await tx.update(stockKeys).set({ dispensedLogId: null, dispensedAt: null }).where(eq8(stockKeys.dispensedLogId, log.id));
+      await tx.delete(auditLogs).where(eq8(auditLogs.id, log.id));
+      throw new HttpError(409, "Someone else delivered from this stock at the same moment. Please try again.");
+    }
+    return { log, keys: picked.map((p) => p.value) };
+  });
+  const orderId = code;
+  let rc = { subtotal: total, discount: 0, code: null, order: null };
+  if (web) {
+    const [wo] = await db.select().from(shopOrders).where(eq8(shopOrders.id, web.id)).limit(1).catch(() => []);
+    const wl = wo && Array.isArray(wo.items) ? wo.items[web.line] : null;
+    if (wl && Number(wl.discount) > 0) rc = { subtotal: Math.round((total + Number(wl.discount)) * 100) / 100, discount: Number(wl.discount), code: wo.discountCode || null, order: wo.ref };
+    else if (wo) rc.order = wo.ref;
+  }
+  const discord = await postToDiscord({ channelId, member, product: prod, tier, qty, unit: unitR, total, orderId, keys: result.keys, ...rc });
+  if (web) await markLineDelivered(web.id, web.line, orderId).catch((e) => console.error("web order", e));
+  else if (discord.ok) await discordSend("POST", `/channels/${channelId}/messages`, await orderCompleteMessage({ userId: String(member.id), items: [{ category: cat, product: prod, tier, qty }], total, subtotal: rc.subtotal, discount: rc.discount, code: orderId, ref: orderId })).catch((e) => console.error("order complete", e));
+  await db.update(auditLogs).set({ discordOk: discord.ok }).where(eq8(auditLogs.id, result.log.id));
+  const dm = await deliveryDm({ member, item: `${prod} \xB7 ${tier}`, qty, ref: orderRef(result.log), guildId: ticket.guildId, channelId, cat, prod, tier, total, keys: result.keys, ...rc }).catch((e) => { console.error("delivery dm", e); return false; });
+  return json({
+    keys: result.keys,
+    customer,
+    customerName: member.display,
+    ticket: ticket.name,
+    qty,
+    unit: unitR,
+    total,
+    orderId,
+    time: manilaTime(result.log.createdAt),
+    discord,
+    dm
+  });
+}
+async function autoWebLine(channelId, cat, prod, tier) {
+  const rows = await db.select().from(shopOrders).where(and4(eq8(shopOrders.channelId, channelId), eq8(shopOrders.status, "open"))).orderBy(desc3(shopOrders.id)).limit(5);
+  for (const o of rows) {
+    const line = (o.items || []).findIndex((l) => !l.delivered && l.category === cat && l.product === prod && l.tier === tier);
+    if (line >= 0) return { id: o.id, line };
+  }
+  return null;
+}
+async function handleExport() {
+  const items = await db.select().from(catalogItems).orderBy(asc4(catalogItems.id));
+  const keys = await db.select().from(stockKeys).orderBy(asc4(stockKeys.id));
+  const logs = await db.select().from(auditLogs).orderBy(asc4(auditLogs.id));
+  const infos = await db.select().from(productInfo).orderBy(asc4(productInfo.id));
+  const vs = await db.select().from(vouches).orderBy(asc4(vouches.id));
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const body = {
+    format: "seershop-vault-backup",
+    version: 2,
+    exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    catalog: items.map((i) => ({ category: i.category, product: i.product, tier: i.tier, sort: i.sort, price: i.price, hidden: i.hidden, stockMode: i.stockMode, discordStock: i.discordStock, webShow: i.webShow, discordShow: i.discordShow, bundleOf: i.bundleOf, bundleQty: i.bundleQty })),
+    productInfo: infos.map((i) => ({ category: i.category, product: i.product, summary: i.summary, features: i.features, warranty: i.warranty, hidden: i.hidden })),
+    vouches: vs.map((v) => ({ ...v })),
+    keys: keys.map((k) => {
+      const i = byId.get(k.itemId);
+      return {
+        category: i.category,
+        product: i.product,
+        tier: i.tier,
+        value: k.value,
+        addedBy: k.addedBy,
+        dispensedLogId: k.dispensedLogId,
+        dispensedAt: k.dispensedAt,
+        createdAt: k.createdAt
+      };
+    }),
+    logs: logs.map((l) => ({ ...l }))
+  };
+  return new Response(JSON.stringify(body, null, 2), {
+    headers: {
+      "Content-Type": "application/json",
+      "Content-Disposition": `attachment; filename="seershop-vault-backup.json"`,
+      "Cache-Control": "no-store"
+    }
+  });
+}
+function chunks(arr, n) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
+  return out;
+}
+var date = (v) => v ? new Date(String(v)) : null;
+async function handleImport(req, me) {
+  const b = await req.json().catch(() => null);
+  if (!b || b.format !== "seershop-vault-backup" || !Array.isArray(b.catalog) || !Array.isArray(b.keys) || !Array.isArray(b.logs)) {
+    throw new HttpError(400, "That isn't a Vault backup file.");
+  }
+  const catalog = b.catalog.map((c) => ({
+    category: str(c.category, "Category", 60),
+    product: str(c.product, "Product", 80),
+    tier: str(c.tier, "Tier", 40),
+    sort: Number.isInteger(c.sort) ? c.sort : 0,
+    price: priceOf(c.price) ?? null,
+    hidden: !!c.hidden,
+    stockMode: STOCK_MODES.includes(c.stockMode) ? c.stockMode : "auto",
+    discordStock: c.discordStock !== false,
+    webShow: webShowOk(c.webShow) ? c.webShow : "instock",
+    discordShow: SHOW_MODES.includes(c.discordShow) ? c.discordShow : c.discordStock === false ? "price" : "stock",
+    bundleOf: typeof c.bundleOf === "string" && c.bundleOf ? c.bundleOf : null,
+    bundleQty: Number.isInteger(c.bundleQty) && c.bundleQty > 1 ? c.bundleQty : null
+  }));
+  const infos = (Array.isArray(b.productInfo) ? b.productInfo : []).map((i) => ({
+    category: str(i.category, "Category", 60),
+    product: str(i.product, "Product", 80),
+    summary: String(i.summary || "").slice(0, 300),
+    features: String(i.features || "").slice(0, 4e3),
+    warranty: String(i.warranty || "").slice(0, 1500),
+    hidden: !!i.hidden
+  }));
+  const logs = b.logs.map((l) => {
+    if (!Number.isInteger(l.id)) throw new HttpError(400, "Backup has a log entry without an id.");
+    return {
+      id: l.id,
+      type: String(l.type || "RESTOCK"),
+      item: String(l.item || ""),
+      qty: Number(l.qty) || 0,
+      recipient: String(l.recipient ?? "\u2014"),
+      note: String(l.note ?? "None"),
+      admin: String(l.admin || "unknown"),
+      unit: l.unit != null ? String(l.unit) : null,
+      price: l.price != null ? String(l.price) : null,
+      channelId: l.channelId ?? null,
+      discordOk: l.discordOk ?? null,
+      code: typeof l.code === "string" && /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(l.code) ? l.code : null,
+      createdAt: date(l.createdAt) || /* @__PURE__ */ new Date()
+    };
+  });
+  const logIds = new Set(logs.map((l) => l.id));
+  const vouchRows = (Array.isArray(b.vouches) ? b.vouches : []).filter((v) => logIds.has(v.orderLogId) && Number.isInteger(v.stars)).map((v) => ({
+    orderLogId: v.orderLogId,
+    discordUserId: String(v.discordUserId || ""),
+    customerName: String(v.customerName || "Customer"),
+    avatarUrl: v.avatarUrl ?? null,
+    stars: Math.min(5, Math.max(1, v.stars)),
+    review: String(v.review || ""),
+    item: String(v.item || ""),
+    messageId: v.messageId ?? null,
+    createdAt: date(v.createdAt) || /* @__PURE__ */ new Date()
+  }));
+  await db.transaction(async (tx) => {
+    await tx.delete(vouches);
+    await tx.delete(stockKeys);
+    await tx.delete(auditLogs);
+    await tx.delete(catalogItems);
+    await tx.delete(productInfo);
+    for (const part of chunks(infos, 500)) await tx.insert(productInfo).values(part).onConflictDoNothing();
+    const idByKey = /* @__PURE__ */ new Map();
+    for (const part of chunks(catalog, 500)) {
+      const rows = await tx.insert(catalogItems).values(part).onConflictDoNothing().returning();
+      for (const r of rows) idByKey.set(`${r.category}\0${r.product}\0${r.tier}`, r.id);
+    }
+    for (const part of chunks(logs, 500)) await tx.insert(auditLogs).values(part);
+    const keyRows = b.keys.map((k) => {
+      const itemId = idByKey.get(`${k.category}\0${k.product}\0${k.tier}`);
+      if (!itemId) throw new HttpError(400, "Backup has a key for a product that isn't in its catalog.");
+      const value = typeof k.value === "string" ? k.value : "";
+      if (!value) throw new HttpError(400, "Backup has an empty key.");
+      return {
+        itemId,
+        value,
+        addedBy: String(k.addedBy || "import"),
+        dispensedLogId: Number.isInteger(k.dispensedLogId) && logIds.has(k.dispensedLogId) ? k.dispensedLogId : null,
+        dispensedAt: date(k.dispensedAt),
+        createdAt: date(k.createdAt) || /* @__PURE__ */ new Date()
+      };
+    });
+    for (const part of chunks(keyRows, 500)) await tx.insert(stockKeys).values(part).onConflictDoNothing();
+    for (const part of chunks(vouchRows, 500)) await tx.insert(vouches).values(part).onConflictDoNothing();
+    await tx.insert(auditLogs).values({ type: "IMPORT", item: "Backup restored", admin: me, note: `${catalog.length} tiers, ${keyRows.length} keys` });
+  });
+  return json({ ok: true });
+}
+
+// ============================================================================
+// Added Dec 2026: ticket threads, transcripts, reward codes, website/Discord
+// settings, per-admin permissions.
+// ============================================================================
+
+// ---------- Settings stored as JSON ----------
+async function getJsonSetting(key, fallback) {
+  const raw = await getSetting(key);
+  if (!raw) return fallback;
+  try { return { ...fallback, ...JSON.parse(raw) }; } catch { return fallback; }
+}
+
+// ---------- How a tier's stock shows on the website and in Discord ----------
+// What a tier shows. "In stock" and "Available" switch to "Out of stock" / "Unavailable" by themselves
+// when the tier runs out; the other three are fixed and stop website orders. "Price only" is Discord only.
+// The older values (count, stock, restock, avail) still read correctly.
+var SHOW_MODES = ["instock", "outofstock", "restocking", "available", "unavailable", "price", "count", "stock", "restock", "avail"];
+var SHOW_FIXED = { outofstock: "Out of stock", restocking: "Restocking", unavailable: "Unavailable" };
+var showBlocks = (mode) => !!SHOW_FIXED[mode];
+var webShowOk = (mode) => SHOW_MODES.includes(mode) && mode !== "price";
+function showLabel(mode, inStock, available, stockMode) {
+  if (mode === "price") return null;
+  if (SHOW_FIXED[mode]) return SHOW_FIXED[mode];
+  if (mode === "available" || mode === "avail") return inStock ? "Available" : "Unavailable";
+  if (mode === "restock") return inStock ? "In stock" : "Restocking";
+  if (mode === "count") return inStock ? (stockMode === "in" ? "In stock" : `${available} in stock`) : "Out of stock";
+  return inStock ? "In stock" : "Out of stock";
+}
+
+// ---------- Tickets: private threads in a text channel per kind ----------
+var TICKET_KINDS = { checkout: "Checkout", inquiry: "Inquiries", concern: "Concerns", giveaway: "Giveaways", warranty: "Warranty", reseller: "Reseller deals" };
+var TICKET_WELCOME = {
+  checkout: DEFAULT_WELCOME,
+  inquiry: "Thanks for reaching out! Tell us what you need and a staff member will reply here.",
+  concern: "Sorry you're having trouble. Describe the problem (and your Transaction ID if it's about an order), and staff will help you here.",
+  giveaway: "Congratulations! The bot checked the winner list, so there's nothing to prove. Staff will hand out your prize here.",
+  warranty: "Sorry it stopped working. Send a screenshot of the problem here and staff will check your warranty and replace it if it's covered.",
+  reseller: "Thanks for your offer! A staff member will go through your package with you here. Counter-offers, payment and delivery are all arranged in this thread."
+};
+async function ticketSettings() {
+  const kinds = Object.keys(TICKET_KINDS);
+  const [role, ...vals] = await Promise.all([
+    getSetting("checkout_staff_role_id"),
+    ...kinds.map((k) => getSetting(`ticket_channel_${k}`)),
+    ...kinds.map((k) => getSetting(k === "checkout" ? "checkout_welcome" : `ticket_welcome_${k}`))
+  ]);
+  const channels = {}, welcome = {};
+  kinds.forEach((k, i) => {
+    channels[k] = isId2(vals[i]) ? vals[i] : null;
+    welcome[k] = vals[kinds.length + i] || TICKET_WELCOME[k];
+  });
+  return { staffRoleId: isId2(role) ? role : null, channels, welcome };
+}
+var KIND_SLUG = { checkout: "checkout", reseller: "reseller", inquiry: "question", concern: "concern", warranty: "warranty", giveaway: "giveaway" };
+var threadName = (kind, username, status = "pending") =>
+  cut(`${STATUS_DOT[status] || STATUS_DOT.pending} ${KIND_SLUG[kind] || kind}-${String(username).toLowerCase().replace(/[^a-z0-9_.-]+/g, "-")}`, 95);
+// Creates a private thread only the customer and staff can see. Returns null when no channel is set for this kind.
+async function openThreadTicket(kind, member, subject, orderRef, hereId) {
+  const cfg = await ticketSettings();
+  // The ticket channel for this kind; if none is set, the channel the ticket button was pressed in,
+  // then the website-orders channel or any other ticket channel. Tickets are always private threads.
+  let parent = cfg.channels[kind];
+  if (!parent && hereId) {
+    const ch = await discordGet(`/channels/${hereId}`).catch(() => null);
+    if (ch?.status === 200) parent = [10, 11, 12].includes(ch.data?.type) ? String(ch.data.parent_id || "") : ch.data?.type === 0 ? hereId : null;
+  }
+  if (!parent) parent = await getOrderChannelId() || Object.values(cfg.channels).find(Boolean) || null;
+  if (!parent) return null;
+  const r = await discordSend("POST", `/channels/${parent}/threads`, {
+    name: threadName(kind, member.username, "pending"),
+    type: 12,
+    invitable: false,
+    auto_archive_duration: 10080
+  });
+  if (!r.ok || !r.data?.id) {
+    console.error("ticket thread failed", r.status, r.data?.message);
+    throw new HttpError(502, r.status === 403
+      ? "The bot can't create private threads in the ticket channel. Give it Create Private Threads, Send Messages in Threads and Manage Threads there."
+      : "We couldn't open your ticket in Discord. Please try again in a minute.");
+  }
+  const threadId = String(r.data.id);
+  const add = await discordSend("PUT", `/channels/${threadId}/thread-members/${member.id}`);
+  if (!add.ok) console.error("ticket: couldn't add member", add.status, add.data?.message);
+  const [row] = await db.insert(tickets).values({
+    kind, threadId, parentId: parent, userId: member.id, userName: member.username, subject: (subject || "").slice(0, 400), orderRef: orderRef || null
+  }).returning();
+  await ticketOpenDm(row).catch((e) => console.error("ticket dm", e));
+  // Staff are mentioned by name in the opening message (a role ping can't pull them into a private thread).
+  const staffIds = (await staffMemberIds(cfg.staffRoleId).catch(() => [])).filter((id) => id !== String(member.id));
+  await notifyStaff(row, threadId, cfg).catch((e) => console.error("ticket staff notify", e));
+  return { threadId, ticket: row, cfg: { ...cfg, staffIds } };
+}
+// Members with the staff role (cached 10 minutes). Needs "Server Members Intent" on in the Developer Portal → Bot.
+async function staffMemberIds(roleId) {
+  if (!roleId) return [];
+  const cached = await getJsonSetting("staff_ids_cache", null).catch(() => null);
+  if (cached && cached.role === roleId && Date.now() - cached.at < 10 * 6e4) return cached.ids || [];
+  const guild = await shopGuildId().catch(() => null);
+  if (!guild) return [];
+  const r = await discordGet(`/guilds/${guild}/members?limit=1000`);
+  if (r.status !== 200 || !Array.isArray(r.data)) { console.error("staff list", r.status, r.data?.message); return cached?.role === roleId ? cached.ids || [] : []; }
+  const ids = r.data.filter((m) => !m.user?.bot && (m.roles || []).includes(roleId)).map((m) => String(m.user.id)).slice(0, 40);
+  await setSetting("staff_ids_cache", JSON.stringify({ role: roleId, at: Date.now(), ids }));
+  return ids;
+}
+// Private threads don't let a role ping pull staff in, so staff are mentioned by name (which adds them),
+// and the ticket is also announced in the staff alerts channel when one is set.
+async function notifyStaff(t, threadId, cfg) {
+  const alertCh = await getSetting("ticket_alert_channel_id");
+  if (!isId2(alertCh)) return;
+  const guild = await shopGuildId().catch(() => null);
+  const role = cfg.staffRoleId;
+  await discordSend("POST", `/channels/${alertCh}/messages`, {
+    content: role ? `<@&${role}>` : "",
+    allowed_mentions: role ? { roles: [role] } : { parse: [] },
+    embeds: [{ title: `New ${KIND_SLUG[t.kind] || "support"} ticket`, color: BRAND_COLOR,
+      description: [`**Member:** <@${t.userId}> (@${t.userName})`, t.orderRef ? `**Order:** \`${t.orderRef}\`` : t.subject ? `**${t.kind === "giveaway" ? "Prize" : "Subject"}:** ${cut(t.subject, 300)}` : "", `**Ticket:** <#${threadId}>`].filter(Boolean).join("\n"),
+      timestamp: (/* @__PURE__ */ new Date()).toISOString() }],
+    components: guild ? [{ type: 1, components: [{ type: 2, style: 5, label: "Open ticket", url: `https://discord.com/channels/${guild}/${threadId}` }] }] : []
+  });
+}
+// The customer gets a DM with the ticket's details and a button to it (Discord settings → Tickets can turn this off).
+async function ticketOpenDm(t) {
+  if (!(await opsSettings()).dmTicket) return;
+  const guild = await shopGuildId();
+  const fields = [{ name: "Type", value: TICKET_KINDS[t.kind] || "Support", inline: true }];
+  if (t.orderRef) {
+    const [o] = await db.select().from(shopOrders).where(eq8(shopOrders.ref, t.orderRef)).limit(1);
+    if (o) {
+      fields.push({ name: "Order", value: `\`${o.ref}\``, inline: true }, { name: "Status", value: orderStatusLabel(o).replace(EMOJI_RE, ""), inline: true });
+      const items = (o.items || []).slice(0, 10).map((l) => `- ${l.product} \xB7 ${l.tier}${l.qty > 1 ? ` \xD7 ${l.qty}` : ""}`).join("\n");
+      if (items) fields.push({ name: "Items", value: cut(items, 1024), inline: false });
+      fields.push({ name: "Total", value: pesoShort(Number(o.total)), inline: true });
+    }
+  } else if (t.subject) fields.push({ name: t.kind === "giveaway" ? "Prize" : "Subject", value: cut(t.subject, 1024), inline: false });
+  await dmUser(t.userId, {
+    embeds: [{ title: await tx("dm_ticket_title"), description: await tx("dm_ticket_text"), color: BRAND_COLOR, fields, timestamp: (/* @__PURE__ */ new Date()).toISOString() }],
+    components: guild ? [{ type: 1, components: [{ type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${guild}/${t.threadId}` }] }] : []
+  });
+}
+// Order tickets show where the order is: Pending until everything is delivered, then Delivered (or Cancelled).
+function orderStatus(o) {
+  if (o.status === "cancelled") return "cancelled";
+  if (o.status === "refunded") return "refunded";
+  const items = Array.isArray(o.items) ? o.items : [];
+  return o.status === "completed" || items.length && items.every((l) => l.delivered) ? "delivered" : "pending";
+}
+function orderStatusLabel(o) {
+  const st = orderStatus(o), items = Array.isArray(o.items) ? o.items : [], done = items.filter((l) => l.delivered).length;
+  return st === "delivered" ? "\u{1F7E2} Delivered" : st === "cancelled" ? "\u26AA Cancelled" : st === "refunded" ? "\u{1F535} Refunded" : `\u{1F7E1} Pending${done && items.length > 1 ? ` (${done} of ${items.length} delivered)` : ""}`;
+}
+var STATUS_DOT = { pending: "\u{1F7E1}", delivered: "\u{1F7E2}", cancelled: "\u26AA", refunded: "\u{1F535}", open: "\u{1F7E1}", done: "\u{1F7E2}", declined: "\u26AA" };
+// The warranty rule shown in completed messages and delivery DMs.
+async function warrantyNotice(items) {
+  const cfg = await warrantySettings();
+  const ws = items.map((l) => warrantyFor(cfg, l.category, l.product, l.tier)).filter((w) => !w.none && w.days);
+  return ws.length ? await tx("warranty_line", { days: Math.min(...ws.map((w) => w.days)) }) : "";
+}
+async function orderCompleteMessage({ userId, items, total, subtotal, discount, code, ref, orderRef: oref }) {
+  const w = await warrantyNotice(items);
+  const opti = items.some((l) => l.category === OPTI_CATEGORY), others = items.some((l) => l.category !== OPTI_CATEGORY);
+  const list = items.slice(0, 15).map((l) => `- ${l.product}${l.tier ? ` \xB7 ${l.tier}` : ""}${l.qty > 1 ? ` \xD7 ${l.qty}` : ""}`).join("\n");
+  const fields = [{ name: "Items", value: cut(list || "-", 1024), inline: false }];
+  if (Number(discount) > 0) fields.push({ name: "Subtotal", value: peso(subtotal), inline: true }, { name: "Discount", value: `\u2212${peso(discount)}`, inline: true });
+  fields.push({ name: "Total paid", value: `**${peso(total)}**`, inline: true }, { name: "Transaction ID", value: `\`${ref}\``, inline: true });
+  if (oref) fields.push({ name: "Order", value: `\`${oref}\``, inline: true });
+  return {
+    content: `<@${userId}>`,
+    allowed_mentions: { users: [userId] },
+    embeds: [{
+      title: await tx("done_title"), color: 3066993,
+      description: [await tx("st_delivered"), ...w ? ["---", "### Warranty", w] : [], "---", ...others ? [await tx("vouch_note")] : [], ...opti ? [await tx("opti_review")] : []].join("\n"),
+      fields
+    }],
+    components: others ? [{ type: 1, components: [{ type: 2, style: 1, label: "Leave a vouch", custom_id: `vouch:open:${code}` }] }] : []
+  };
+}
+async function syncOrderTicket(orderId, before, code) {
+  const [o] = await db.select().from(shopOrders).where(eq8(shopOrders.id, orderId)).limit(1);
+  if (!o || !o.ticketId) return;
+  const [t] = await db.select().from(tickets).where(eq8(tickets.id, o.ticketId)).limit(1);
+  if (!t?.threadId) return;
+  const st = orderStatus(o);
+  // Discord allows only 2 renames per 10 minutes, so the name changes only when the status does.
+  if (before ? before !== st : st !== "pending") await discordSend("PATCH", `/channels/${t.threadId}`, { name: threadName(t.kind, t.userName, st) }).catch(() => {});
+  if (before && before !== st && st === "delivered") {
+    const items = Array.isArray(o.items) ? o.items : [];
+    // In a mixed order the vouch button must open a product's delivery, not the PC Optimization one.
+    let vcode = code || o.ref;
+    if (items.some((l) => l.category === OPTI_CATEGORY)) {
+      const [d] = await db.select({ code: auditLogs.code }).from(auditLogs).where(and4(eq8(auditLogs.webOrderId, o.id), salesOnly())).orderBy(desc3(auditLogs.id)).limit(1);
+      if (d?.code) vcode = d.code;
+    }
+    await discordSend("POST", `/channels/${t.threadId}/messages`, await orderCompleteMessage({ userId: o.discordUserId || t.userId, items, total: Number(o.total), subtotal: Number(o.subtotal ?? o.total), discount: Number(o.discount || 0), code: vcode, ref: code || o.ref, orderRef: o.ref }));
+    return;
+  }
+  if (before && before !== st && st !== "pending") await discordSend("POST", `/channels/${t.threadId}/messages`, { embeds: [{ title: orderStatusLabel(o), description: await tx(st === "delivered" ? "st_delivered" : st === "refunded" ? "st_refunded" : "st_cancelled"), color: st === "delivered" ? 3066993 : st === "refunded" ? 3447003 : 9807270, fields: [{ name: "Order", value: `\`${o.ref}\``, inline: true }] }], allowed_mentions: { parse: [] } }).catch(() => {});
+}
+// One embed per ticket: Subject, Details (when given) and Customer.
+function ticketEmbed(t, details, title, form) {
+  const fields = [];
+  // A filled-in form shows each answer under its own label; other tickets show their subject.
+  if (form) fields.push(...form);
+  else if (t.subject) fields.push({ name: t.kind === "giveaway" ? "Giveaway" : t.kind === "warranty" ? "Problem" : "Subject", value: cut(t.subject, 1024), inline: false });
+  if (details) fields.push({ name: "Details", value: cut(details, 1024), inline: false });
+  fields.push({ name: "Customer", value: `<@${t.userId}>`, inline: false });
+  return {
+    title: title || `${TICKET_KINDS[t.kind] || "Support"} ticket`,
+    color: BRAND_COLOR,
+    fields,
+    footer: { text: `Ticket #${t.id} \xB7 only you and staff can see this thread` },
+    timestamp: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function ticketOpenMessage(t, cfg, details, form) {
+  const role = cfg.staffRoleId, staff = (cfg.staffIds || []).slice(0, 40);
+  // One line of mentions: the customer, then every staff member (or the staff role when the list isn't available).
+  const pings = [`<@${t.userId}>`, ...staff.length ? staff.map((id) => `<@${id}>`) : role ? [`<@&${role}>`] : []].join(" ");
+  const e = ticketEmbed(t, details, form ? t.kind === "concern" ? "New concern" : "New question" : void 0, form);
+  let welcome = cfg.welcome[t.kind] || "";
+  // They already explained it in the form, so the standard first line doesn't ask again.
+  if (form && welcome === TICKET_WELCOME[t.kind]) welcome = t.kind === "concern" ? "Sorry you're having trouble. Staff will help you here. You can add screenshots below." : "Thanks for asking! A staff member will reply here.";
+  return {
+    content: pings,
+    allowed_mentions: { users: [t.userId, ...staff], roles: !staff.length && role ? [role] : [] },
+    embeds: [welcome ? { ...e, description: welcome } : e],
+    components: [{ type: 1, components: [
+      { type: 2, style: 3, label: "Mark complete", custom_id: `tk:done:${t.id}` },
+      { type: 2, style: 4, label: "Close ticket", custom_id: `tk:close:${t.id}` }
+    ] }]
+  };
+}
+// Messages in the newer layout have no embeds; read their boxes back as one embed each (dividers become "---").
+function v2AsEmbeds(m) {
+  const texts = (list) => (list || []).flatMap((c) => c.type === 10 ? [c.content] : c.type === 14 ? ["---"] : c.type === 9 ? texts(c.components) : []);
+  return (m.components || []).filter((c) => c.type === 17).map((c) => ({ description: texts(c.components).join("\n").replace(/\n?---\n?/g, "\n---\n"), color: c.accent_color }));
+}
+var msgView = (m) => ({
+  id: String(m.id),
+  at: m.timestamp,
+  time: manilaTime(new Date(m.timestamp)),
+  author: { id: String(m.author?.id || ""), name: String(m.author?.global_name || m.author?.username || "Unknown"), bot: !!m.author?.bot, avatar: avatarUrl(m.author) },
+  content: String(m.content || ""),
+  embeds: (m.embeds && m.embeds.length ? m.embeds : v2AsEmbeds(m)).map((e) => { const h = !e.title && /^#{1,3} [^\n]+/.exec(e.description || ""); return { ...e, title: h ? h[0].replace(/^#{1,3} /, "") : e.title, description: h ? (e.description || "").slice(h[0].length).replace(/^\n/, "") : e.description }; }).map((e) => ({ title: e.title || "", description: e.description || "", color: e.color != null ? "#" + Number(e.color).toString(16).padStart(6, "0") : null, image: e.image?.url || null, footer: e.footer?.text || "", fields: (e.fields || []).map((f) => ({ name: f.name, value: f.value })) })),
+  attachments: (m.attachments || []).map((a) => ({ name: a.filename, url: a.url })),
+  system: m.type !== 0 && m.type !== 19
+});
+// Up to 1,000 messages, oldest first.
+// Discord sends bots blank text for members' messages unless Message Content Intent is on.
+function chatIssue(msgs) {
+  const people = msgs.filter((m) => !m.author?.bot && !m.system);
+  if (people.length && people.every((m) => !m.content && !(m.embeds || []).length && !(m.attachments || m.files || []).length))
+    return "Customer messages show up blank because Discord is hiding them from the bot. Turn on Message Content Intent: Discord Developer Portal, your app, Bot, Privileged Gateway Intents, then save. New messages show straight away.";
+  return null;
+}
+async function fetchMessages(channelId, pages = 10) {
+  const out = [];
+  let before = "";
+  for (let p = 0; p < pages; p++) {
+    const r = await discordGet(`/channels/${channelId}/messages?limit=100${before ? `&before=${before}` : ""}`);
+    if (r.status !== 200 || !Array.isArray(r.data) || !r.data.length) break;
+    out.push(...r.data);
+    if (r.data.length < 100) break;
+    before = r.data[r.data.length - 1].id;
+  }
+  return out.reverse().map(msgView);
+}
+async function closeTicket(id, by) {
+  const [t] = await db.select().from(tickets).where(eq8(tickets.id, id)).limit(1);
+  if (!t) throw new HttpError(404, "That ticket no longer exists.");
+  if (t.status === "closed") return t;
+  let transcript = t.threadId ? await fetchMessages(t.threadId).catch(() => []) : [];
+  transcript = await keepFiles(t.id, transcript).catch(() => transcript);
+  const [row] = await db.update(tickets).set({ status: "closed", closedAt: /* @__PURE__ */ new Date(), closedBy: by, transcript }).where(eq8(tickets.id, id)).returning();
+  await db.update(shopOrders).set({ channelId: null }).where(eq8(shopOrders.ticketId, t.id));
+  // The transcript is saved, so the thread is removed from Discord. If the bot can't delete it, it's locked instead.
+  if (t.threadId) {
+    const del = await discordSend("DELETE", `/channels/${t.threadId}`);
+    if (!del.ok && del.status !== 404) await discordSend("PATCH", `/channels/${t.threadId}`, { archived: true, locked: true });
+  }
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Ticket #${t.id} (${TICKET_KINDS[t.kind] || t.kind})`, admin: by, note: `Closed, transcript of ${transcript.length} message(s) saved` });
+  await ticketClosedDm(t, by).catch((e) => console.error("ticket closed dm", e));
+  return row;
+}
+async function ticketClosedDm(t, by) {
+  if (!(await opsSettings()).dmTicket) return;
+  const lines = [await tx("dm_closed_text"), "---", `**Ticket:** ${TICKET_KINDS[t.kind] || "Support"} #${t.id}`];
+  if (t.orderRef) lines.push(`**Order:** \`${t.orderRef}\``);
+  lines.push(`**Opened:** <t:${Math.floor(new Date(t.createdAt).getTime() / 1e3)}:f>`, `**Closed by:** ${by}`);
+  await dmUser(t.userId, {
+    embeds: [{ title: await tx("dm_closed_title"), color: BRAND_COLOR, description: lines.join("\n"), ...oauthReady() ? { footer: { text: await tx("dm_account") } } : {} }],
+    ...oauthReady() ? { components: [{ type: 1, components: [{ type: 2, style: 5, label: "My account", url: `${siteUrl()}/account` }] }] } : {}
+  });
+}
+function isStaffMember(i, staffRoleId) {
+  const perms = BigInt(i.member?.permissions || "0");
+  const roles = Array.isArray(i.member?.roles) ? i.member.roles : [];
+  return (perms & ADMINISTRATOR) !== 0n || (perms & MANAGE_CHANNELS) !== 0n || (1n << 34n & perms) !== 0n || !!staffRoleId && roles.includes(staffRoleId);
+}
+
+// ---------- Reward codes: one per order after a vouch, one per 30 days of boosting ----------
+var REWARD_DEFAULT = { on: false, kind: "percent", value: 10, cap: null, min: 200, days: 14, noOpti: false };
+// Boost codes: 25% off, capped at P300, not for PC Optimization.
+var BOOST_DEFAULT = { ...REWARD_DEFAULT, value: 25, cap: 300, noOpti: true };
+var BOOST_PERIOD = 30 * 864e5;
+var rewardSettings = async (kind) => ({ ...kind === "boost" ? BOOST_DEFAULT : REWARD_DEFAULT, ...await getJsonSetting(`reward_${kind}`, {}) || {} });
+function rewardText(c) {
+  const bits = [codeLabel(c)];
+  if (c.expiresAt) bits.push(`valid until ${manilaTime(c.expiresAt)}`);
+  return bits.join(" \xB7 ");
+}
+// Gives the user a one-time code, once per (kind, user, sourceKey). Returns { code } or { already } or null when turned off.
+async function issueReward(kind, userId, sourceKey) {
+  const cfg = await rewardSettings(kind);
+  if (!cfg.on || !(Number(cfg.value) > 0)) return null;
+  const prefix = kind === "vouch" ? "THANKS-" : "BOOST-";
+  let code = "";
+  for (let t = 0; t < 5 && !code; t++) {
+    const c = prefix + newOrderCode().replace(/-/g, "").slice(0, 6);
+    const [hit] = await db.select({ id: discountCodes.id }).from(discountCodes).where(eq8(discountCodes.code, c)).limit(1);
+    if (!hit) code = c;
+  }
+  if (!code) throw new Error("no free code");
+  try {
+    await db.insert(rewards).values({ kind, userId, sourceKey, code });
+  } catch {
+    return { already: true };
+  }
+  const value = Math.min(cfg.kind === "amount" ? 1e7 : 100, Math.max(0, Number(cfg.value)));
+  const [row] = await db.insert(discountCodes).values({
+    code,
+    kind: cfg.kind === "amount" ? "amount" : "percent",
+    value: value.toFixed(2),
+    minPurchase: Number(cfg.min) > 0 ? Number(cfg.min).toFixed(2) : null,
+    maxDiscount: cfg.kind !== "amount" && Number(cfg.cap) > 0 ? Number(cfg.cap).toFixed(2) : null,
+    products: cfg.noOpti ? [`!${OPTI_CATEGORY}\n*`] : [],
+    expiresAt: Number(cfg.days) > 0 ? new Date(Date.now() + Number(cfg.days) * 864e5) : null,
+    maxUses: 1,
+    active: true,
+    createdBy: "Discord bot",
+    userId,
+    source: kind
+  }).returning();
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Discount code ${code}`, admin: "Discord bot", note: `${kind === "vouch" ? "Vouch" : "Boost"} reward for user ${userId}` });
+  return { code: row };
+}
+async function dmUser(userId, payload) {
+  let raw = JSON.stringify(payload);
+  if (raw.includes("<@&")) {
+    const r = await shopGuildId().then((g) => discordGet(`/guilds/${g}/roles`)).catch(() => null);
+    const names = new Map((Array.isArray(r?.data) ? r.data : []).map((x) => [String(x.id), x.name]));
+    raw = raw.replace(/<@&(\d+)>/g, (m, id) => `**${JSON.stringify(names.get(id) || "member").slice(1, -1)}**`);
+    payload = JSON.parse(raw);
+  }
+  const ch = await discordSend("POST", "/users/@me/channels", { recipient_id: userId });
+  if (!ch.ok || !ch.data?.id) return false;
+  const r = await discordSend("POST", `/channels/${ch.data.id}/messages`, { allowed_mentions: { parse: [] }, ...payload });
+  return r.ok;
+}
+// ---------- Server boosts: 1 code per boost, one more every 30 days of continuous boosting ----------
+// Boosts are read from Discord's "X just boosted the server" messages in the boosts channel
+// (the message says how many boosts were given). Someone who boosted before the bot was watching
+// counts as 1 boost from the day they started. Stopping and boosting again restarts the 30 days.
+var BOOST_MSG_TYPES = /* @__PURE__ */ new Set([8, 9, 10, 11]);
+async function boostChannelId() {
+  const v = await getSetting("boost_channel_id");
+  if (isId2(v)) return v;
+  try {
+    const g = await discordGet(`/guilds/${await shopGuildId()}`);
+    return isId2(g.data?.system_channel_id) ? String(g.data.system_channel_id) : null;
+  } catch { return null; }
+}
+async function boostLog() {
+  try { return { last: null, users: {}, told: {}, ...JSON.parse(await getSetting("boost_state") || "{}") }; } catch { return { last: null, users: {}, told: {} }; }
+}
+var saveBoostLog = (st) => setSetting("boost_state", JSON.stringify(st));
+// The codes a member can claim now. prev = their boost rows from the rewards table.
+function boostSlots(userId, sinceIso, st, prev, now = Date.now()) {
+  const S = Date.parse(sinceIso);
+  if (!S) return { open: [], next: null };
+  let ev = (st.users[userId] || []).map(([mid, n]) => [snowflakeMs(mid), Math.max(1, Number(n) || 1)]).filter(([at]) => at >= S - 6e5);
+  if (!ev.length) ev = [[S, 1]];
+  ev.sort((a, b) => a[0] - b[0]);
+  const claimed = new Set(prev.map((r) => r.sourceKey));
+  // A new streak can't hand out codes sooner than 30 days after the last one claimed (stops unboost/reboost farming).
+  const older = prev.filter((r) => !r.sourceKey.startsWith(S + ":")).map((r) => r.createdAt.getTime());
+  const gate = older.length ? Math.max(...older) + BOOST_PERIOD : 0;
+  const open = []; let next = null;
+  ev.forEach(([at, n], ei) => {
+    for (let u = 0; u < n; u++) for (let k = 0; k < 120; k++) {
+      const unlock = Math.max(at + k * BOOST_PERIOD, gate);
+      if (unlock > now) { next = next == null ? unlock : Math.min(next, unlock); break; }
+      const key = `${S}:${at}:${u}:${k}`, legacy = ei === 0 && u === 0 ? `${S}:${k}` : null;
+      if (!claimed.has(key) && !(legacy && claimed.has(legacy))) open.push(key);
+    }
+  });
+  return { open, next };
+}
+var boostRows = (userId) => db.select({ sourceKey: rewards.sourceKey, createdAt: rewards.createdAt }).from(rewards).where(and4(eq8(rewards.kind, "boost"), eq8(rewards.userId, userId)));
+async function boostClaim(i) {
+  const user = i.member?.user || i.user;
+  const done = (msg) => editOriginal(i.application_id, i.token, msg);
+  if (!i.member || !user) return done("Please claim this inside the server.");
+  const cfg = await rewardSettings("boost");
+  if (!cfg.on) return done(await tx("bc_off"));
+  const since = i.member.premium_since;
+  if (!since) return done(await tx("bc_not_boosting"));
+  const uid = String(user.id), st = await boostLog();
+  const { open, next } = boostSlots(uid, since, st, await boostRows(uid));
+  const nextTxt = next ? `Keep boosting and your next code unlocks on **${manilaTime(new Date(next))}**.` : "";
+  if (!open.length) return done(`You have no codes to claim right now. ${nextTxt}`.trim());
+  const got = [];
+  for (const key of open.slice(0, 10)) {
+    const r = await issueReward("boost", uid, key);
+    if (!r) return done(await tx("bc_off"));
+    if (r.code) got.push(r.code);
+  }
+  if (!got.length) return done(await tx("bc_claimed"));
+  if (st.told[uid]) { delete st.told[uid]; await saveBoostLog(st).catch(() => {}); }
+  const list = got.map((c) => `\`${c.code}\``).join("\n"), more = open.length > got.length ? `\n-# You have ${open.length - got.length} more. Use \`/claim\` again.` : "";
+  await dmUser(uid, { content: `Thanks for boosting! Your one-time code${got.length > 1 ? "s" : ""}:\n${list}\n(${rewardText(got[0])}. Each works once, only with your Discord account at checkout.)` }).catch(() => false);
+  return done(`**Thanks for boosting!** Your one-time code${got.length > 1 ? "s" : ""}:\n${list}\n-# ${rewardText(got[0])}. Each code works once, only with your Discord account. We also sent ${got.length > 1 ? "them" : "it"} to your DMs.${more}${nextTxt ? "\n-# " + nextTxt : ""}`);
+}
+// Cron: read new boost messages, thank new boosters, and remind members with unclaimed codes.
+async function boostUpkeep() {
+  const cfg = await rewardSettings("boost");
+  if (!cfg.on) return 0;
+  const ch = await boostChannelId();
+  const st = await boostLog();
+  const fresh = [];
+  if (ch) {
+    for (let page = 0; page < 5; page++) {
+      const r = await discordGet(`/channels/${ch}/messages?limit=100${st.last ? `&after=${st.last}` : ""}`).catch(() => null);
+      if (!r || r.status !== 200 || !Array.isArray(r.data) || !r.data.length) break;
+      const msgs = [...r.data].sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1);
+      for (const m of msgs) {
+        if (!BOOST_MSG_TYPES.has(m.type) || !m.author?.id) continue;
+        const uid = String(m.author.id), list = st.users[uid] || (st.users[uid] = []);
+        if (list.some(([id]) => id === m.id)) continue;
+        list.push([m.id, Math.max(1, parseInt(m.content, 10) || 1)]);
+        if (list.length > 60) list.splice(0, list.length - 60);
+        if (st.last && Date.now() - snowflakeMs(m.id) < 36e5) fresh.push(uid);
+      }
+      st.last = msgs[msgs.length - 1].id;
+      if (r.data.length < 100) break;
+    }
+  }
+  const guild = await shopGuildId().catch(() => null);
+  if (!guild) { await saveBoostLog(st); return 0; }
+  // Who to check: new boosters now, everyone boosting once an hour.
+  let members = [];
+  const hourly = Date.now() - (Number(st.scan) || 0) > 36e5;
+  if (hourly) {
+    let after = "0";
+    for (let page = 0; page < 10; page++) {
+      const r = await discordGet(`/guilds/${guild}/members?limit=1000&after=${after}`).catch(() => null);
+      if (!r || r.status !== 200 || !Array.isArray(r.data) || !r.data.length) break;
+      members.push(...r.data.filter((m) => m.premium_since));
+      after = r.data[r.data.length - 1].user.id;
+      if (r.data.length < 1e3) break;
+    }
+    st.scan = Date.now();
+    const boosting = new Set(members.map((m) => String(m.user.id)));
+    for (const uid of Object.keys(st.told)) if (!boosting.has(uid)) delete st.told[uid];
+  } else {
+    for (const uid of [...new Set(fresh)]) {
+      const r = await discordGet(`/guilds/${guild}/members/${uid}`).catch(() => null);
+      if (r?.status === 200 && r.data?.premium_since) members.push(r.data);
+    }
+  }
+  let told = 0;
+  const where = ch ? ` in <#${ch}>` : "";
+  for (const m of members.slice(0, 200)) {
+    const uid = String(m.user.id);
+    const { open } = boostSlots(uid, m.premium_since, st, await boostRows(uid));
+    if (!open.length) { delete st.told[uid]; continue; }
+    if (open.length <= (st.told[uid] || 0)) continue;
+    const isNew = fresh.includes(uid);
+    const text = isNew
+      ? `Thanks for boosting, <@${uid}>! You have **${open.length}** reward code${open.length > 1 ? "s" : ""} waiting. Type \`/claim\`${where} to get ${open.length > 1 ? "them" : "it"}.`
+      : `You have **${open.length}** unclaimed boost reward code${open.length > 1 ? "s" : ""}. Type \`/claim\`${where} to get ${open.length > 1 ? "them" : "it"}.`;
+    let sent = false;
+    if (isNew && ch) sent = (await discordSend("POST", `/channels/${ch}/messages`, { content: text, allowed_mentions: { users: [uid] } })).ok;
+    else sent = await dmUser(uid, { content: text }).catch(() => false);
+    if (!sent && ch && !isNew) sent = (await discordSend("POST", `/channels/${ch}/messages`, { content: `<@${uid}> ` + text, allowed_mentions: { users: [uid] } })).ok;
+    if (sent) { st.told[uid] = open.length; told++; }
+  }
+  await saveBoostLog(st);
+  return told;
+}
+
+// ---------- Slash commands ----------
+// Staff commands are hidden from members who can't Manage Messages. Server owners can also allow
+// other roles in Discord: Server Settings, Integrations, the bot. The bot checks again when used.
+var STAFF_PERMS = String(1 << 13);
+var STAFF_CMDS = /* @__PURE__ */ new Set(["orders", "lowstock", "customer", "close"]);
+var COMMANDS = [
+  { name: "claim", description: "Claim your server boost reward codes" },
+  { name: "codes", description: "See your unused reward codes" },
+  { name: "shop", description: "Open the shop" },
+  { name: "stock", description: "See what's in stock right now" },
+  { name: "order", description: "Look up one of your orders", options: [{ type: 3, name: "transaction_id", description: "The 12-character code on your receipt, like K7QM-4X2P-9HTA", required: true, max_length: 20 }] },
+  { name: "ticket", description: "Open a support ticket" },
+  { name: "help", description: "See everything the bot can do" },
+  // Staff only
+  { name: "orders", description: "Staff: open website orders", staff: true },
+  { name: "lowstock", description: "Staff: products running low", staff: true },
+  { name: "customer", description: "Staff: a member's orders, vouches, codes and tickets", staff: true, options: [{ type: 6, name: "member", description: "The member", required: true }] },
+  { name: "close", description: "Staff: close the ticket you're in (the transcript is saved)", staff: true }
+].map(({ staff, ...c }) => ({ type: 1, contexts: [0], ...c, ...staff ? { default_member_permissions: STAFF_PERMS } : {} }));
+// ---------- Bot messages: every customer-facing reply has a default here and can be reworded in the Vault ----------
+// [group, key, where it shows, default text, placeholders]
+var BOT_TEXTS = [
+  ["Tickets", "tk_opened", "After someone opens a ticket", "Your ticket is open: {ticket}", "{ticket}"],
+  ["Tickets", "tk_already", "They already have an open ticket of that kind", "You already have an open {kind} ticket: {ticket}", "{kind} {ticket}"],
+  ["Tickets", "tk_off", "That ticket type has no channel yet", "Tickets for this aren't set up yet. Please message a staff member.", ""],
+  ["Tickets", "tk_blocked", "A blocked account presses a ticket button", "You can't open tickets with this account. If you think this is a mistake, message a staff member.", ""],
+  ["Tickets", "tk_close_ask", "Someone presses Close", "Close this ticket? A transcript is saved and the thread is deleted.", ""],
+  ["Tickets", "tk_close_who", "Someone else's ticket: Close pressed", "Only staff or the person who opened this ticket can close it.", ""],
+  ["Tickets", "tk_closing", "While the ticket closes", "Closing this ticket…", ""],
+  ["Giveaways", "gw_win", "Winners announcement", "Congratulations! You won **{prize}**.", "{winners} {prize}"],
+  ["Giveaways", "gw_steps", "Winners announcement: how to claim", "1. Press **Claim prize**\n2. A private ticket opens for you\n3. Staff hand out your prize there", ""],
+  ["Giveaways", "gw_after", "Small line under the claim deadline", "After that, the prize goes to someone else.", ""],
+  ["Giveaways", "gw_all", "Ended post, once every winner has claimed", "All prizes have been claimed. Thanks for joining!", ""],
+  ["Giveaways", "gw_none", "Ended post, when nobody joined", "Nobody joined this time.", ""],
+  ["Giveaways", "gw_late", "A winner tries to claim after their time ran out", "Your claim time for {prizes} ended ({hours} hours), so the prize was rerolled.", "{prizes} {hours}"],
+  ["Giveaways", "gw_opened", "A winner's claim ticket opened", "You're a verified winner of {prizes}. Your ticket is open: {ticket}", "{prizes} {ticket}"],
+  ["Giveaways", "gw_not_winner", "Someone who didn't win presses Claim or Giveaway", "Only giveaway winners can open a giveaway ticket. When you win, the bot tags you in the winners announcement, and then this button works for you.", ""],
+  ["Giveaways", "gw_claimed", "The prize was already claimed", "You've already claimed {prizes}. If something's wrong with your prize, open a Concern ticket.", "{prizes}"],
+  ["Warranty", "wa_not_found", "Transaction ID not found", "We couldn't find that Transaction ID. Check your receipt and try again.", ""],
+  ["Warranty", "wa_not_yours", "Transaction ID from another account", "That Transaction ID belongs to a different Discord account.", ""],
+  ["Warranty", "wa_off", "Warranty claims have no channel yet", "Warranty claims aren't set up yet. Please message a staff member.", ""],
+  ["Tickets", "dm_ticket_title", "DM when a ticket opens: title", "Your ticket is open", ""],
+  ["Tickets", "dm_ticket_text", "DM when a ticket opens: text", "Staff will reply in your ticket. Tap **Go to my ticket** to open it.", ""],
+  ["Orders", "done_title", "Last message in the ticket when the whole order is delivered: title", "Order completed", ""],
+  ["Orders", "st_delivered", "Last message in the ticket when the whole order is delivered: text", "Everything in this order has been delivered. Thank you for buying from seershop!", ""],
+  ["Orders", "warranty_line", "Warranty line in the completed message and delivery DM", "Your **{days}-day warranty** starts from delivery.", "{days}"],
+  ["Orders", "vouch_note", "Note about vouching: completed message, delivery DM and vouch panel", "Vouching gives you the {customer} role, which lets you join exclusive giveaways.", "{customer}"],
+  ["Orders", "st_cancelled", "Posted in the ticket when an order is cancelled", "This order was cancelled.", ""],
+  ["Orders", "dm_title", "Delivery DM: title", "Your order is complete", ""],
+  ["Orders", "dm_account", "Delivery and ticket-closed DMs: where to find everything", "Your purchase history, keys, account details and codes are always on your **seershop account**.", ""],
+  ["Tickets", "dm_closed_title", "DM when a ticket is closed: title", "Your ticket is closed", ""],
+  ["Tickets", "dm_closed_text", "DM when a ticket is closed: text", "Thanks for reaching out to seershop. Need anything else? Open a new ticket in our server anytime.", ""],
+  ["Orders", "dm_thanks", "Delivery DM: last line", "Press **Leave a vouch** in your ticket. Thanks for buying from seershop!", ""],
+  ["Orders", "opti_review", "PC Optimization orders: asks for a review instead of a vouch", "Happy with your PC? Post your review in {reviews}. Thank you for trusting seershop!", "{reviews}"],
+  ["Orders", "st_refunded", "Ticket message when an order is refunded", "Your payment for this order has been refunded.", ""],
+  ["Orders", "order_bad", "/order with a Transaction ID in the wrong format", "That Transaction ID doesn't look right. It's the 12-character code on your receipt, like `K7QM-4X2P-9HTA`.", ""],
+  ["Orders", "order_none", "/order finds nothing for them", "No order of yours has that Transaction ID. Check the receipt in your ticket.", ""],
+  ["Stock", "stock_title", "/stock: title", "Stock right now", ""],
+  ["Stock", "stock_legend", "/stock: the line under the list", "\u{1F7E2} more than 5 · \u{1F7E1} 5 or fewer · \u{1F534} out of stock", ""],
+  ["Stock", "stock_empty", "/stock when nothing is listed", "Nothing is listed right now.", ""],
+  ["Stock", "rs_title", "Restock alert: title", "Restocked: {product}", "{product}"],
+  ["Stock", "rs_added", "Restock alert: amount line", "**+{count}** added", "{count}"],
+  ["Stock", "rs_shop", "Restock alert: shop button", "View in shop", ""],
+  ["Rewards", "bc_not_boosting", "/claim from someone who isn't boosting", "You're not boosting the server right now. Boost it, then use `/claim` to get your code.", ""],
+  ["Rewards", "bc_claimed", "/claim when they already have their codes", "You've already claimed these codes.", ""],
+  ["Rewards", "bc_off", "/claim while boost rewards are off", "Boost rewards aren't running right now.", ""]
+];
+var BOT_TEXT_DEFAULT = Object.fromEntries(BOT_TEXTS.map((x) => [x[1], x[3]]));
+var botTextCache = { at: 0, v: {} };
+async function botTexts() {
+  if (Date.now() - botTextCache.at < 3e4) return botTextCache.v;
+  const v = await Promise.race([getSetting("bot_texts").then((r) => { try { return JSON.parse(r || "{}") || {}; } catch { return {}; } }), new Promise((r) => setTimeout(() => r(null), 600))]).catch(() => null);
+  if (v) botTextCache = { at: Date.now(), v };
+  return v || botTextCache.v;
+}
+// {customer} = the role chosen for product vouches, {reviews} = the server's reviews channel. Both work in any bot text.
+var reviewsChannel = { at: 0, id: null };
+async function reviewsTag() {
+  if (Date.now() - reviewsChannel.at > 6e5) {
+    const r = await shopGuildId().then((g) => discordGet(`/guilds/${g}/channels`)).catch(() => null);
+    if (r?.status === 200 && Array.isArray(r.data)) reviewsChannel = { at: Date.now(), id: r.data.find((c) => [0, 5, 15].includes(c.type) && /review/i.test(c.name))?.id || null };
+  }
+  return reviewsChannel.id ? `<#${reviewsChannel.id}>` : "our reviews channel";
+}
+async function tx(key, vars = {}) {
+  const own = (await botTexts())[key];
+  // A saved wording that still ties the warranty to a vouch is skipped, so the new default is used.
+  const old = typeof own === "string" && /vouch/i.test(own) && /warrant/i.test(own);
+  const t = typeof own === "string" && own.trim() && !old ? own : BOT_TEXT_DEFAULT[key] || "";
+  if (t.includes("{customer}") && vars.customer == null) { const { customer } = await vouchRoles().catch(() => ({})); vars = { ...vars, customer: customer ? `<@&${customer}>` : "**Customer**" }; }
+  if (t.includes("{reviews}") && vars.reviews == null) vars = { ...vars, reviews: await reviewsTag() };
+  return t.replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? String(vars[k]) : m);
+}
+async function handleBotTextsGet() {
+  return json({ place: await getSetting("logo_place") === "top" ? "top" : "bottom", texts: await getSetting("bot_texts").then((r) => { try { return JSON.parse(r || "{}") || {}; } catch { return {}; } }), list: BOT_TEXTS.map(([group, key, where, def, vars]) => ({ group, key, where, def, vars })) });
+}
+async function handleBotTextsSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  if (b.place) {
+    logoPlace = b.place === "top" ? "top" : "bottom";
+    await setSetting("logo_place", logoPlace);
+    await db.insert(auditLogs).values({ type: "CATALOG", item: "Logo line in bot posts", admin: me, note: logoPlace === "top" ? "At the top" : "At the bottom" });
+    return json({ ok: true, place: logoPlace });
+  }
+  const out = {};
+  for (const [, key] of BOT_TEXTS) { const v = typeof b.texts?.[key] === "string" ? b.texts[key].trim().slice(0, 1500) : ""; if (v && v !== BOT_TEXT_DEFAULT[key]) out[key] = v; }
+  await setSetting("bot_texts", JSON.stringify(out));
+  botTextCache = { at: Date.now(), v: out };
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Bot messages", admin: me, note: `${Object.keys(out).length} reworded` });
+  return json({ ok: true, texts: out });
+}
+// ---------- Pictures for posts and commands: uploaded in the Vault, served from the site so Discord can show them ----------
+async function handleMediaUpload(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const m = typeof b.image === "string" && b.image.match(/^data:image\/(webp|jpeg|png|gif);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) throw new HttpError(400, "Choose a JPG, PNG, WebP or GIF picture.");
+  if (m[2].length * 0.75 > 1.5 * 1024 * 1024) throw new HttpError(400, "That picture is too big (max 1.5 MB after resizing). Try a smaller one.");
+  const id = createHash("sha256").update(m[2]).digest("hex").slice(0, 16);
+  if (!await getSetting(`media:${id}`)) {
+    await setSetting(`media:${id}`, b.image);
+    await db.insert(auditLogs).values({ type: "CATALOG", item: "Picture uploaded", admin: me, note: `For a Discord post (${Math.round(m[2].length * 0.75 / 1024)} KB)` });
+  }
+  return json({ ok: true, url: `${siteUrl()}/api/media/${id}.${m[1] === "jpeg" ? "jpg" : m[1]}` });
+}
+async function handleMediaGet(path) {
+  const id = (path.match(/^\/api\/media\/([a-f0-9]{16})(?:\.\w+)?$/) || [])[1];
+  const data = id ? await getSetting(`media:${id}`) : "";
+  const m = typeof data === "string" && data.match(/^data:(image\/(?:webp|jpeg|png|gif));base64,(.+)$/);
+  if (!m) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  return new Response(Buffer.from(m[2], "base64"), { headers: { "Content-Type": m[1], "Cache-Control": "public, max-age=31536000, immutable" } });
+}
+// ---------- Background music for the website: songs uploaded in the Vault, played by visitors ----------
+// A song is stored in pieces of 768 KB (Netlify functions answer at most 6 MB) and streamed with HTTP ranges.
+var SONG_PIECE = 768 * 1024, SONG_MAX = 15 * 1024 * 1024;
+var MUSIC_DEFAULT = { on: false, start: "tap", volume: 35, shuffle: false, songs: [] };
+var musicSettings = () => getJsonSetting("site_music", MUSIC_DEFAULT);
+var songId = (v) => /^[a-f0-9]{16}$/.test(String(v || "")) ? String(v) : null;
+// A link is a YouTube video, a Spotify track/album/playlist/episode, or a direct audio file.
+function songLink(url) {
+  url = String(url || "").trim();
+  let m = url.match(/^https:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i);
+  if (m) return { kind: "yt", ref: m[1], url: `https://www.youtube.com/watch?v=${m[1]}` };
+  m = url.match(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]{10,32})/i);
+  if (m) return { kind: "sp", ref: `spotify:${m[1].toLowerCase()}:${m[2]}`, url: `https://open.spotify.com/${m[1].toLowerCase()}/${m[2]}` };
+  if (/^https:\/\/\S+$/i.test(url)) return { kind: "url", ref: null, url: url.slice(0, 500) };
+  return null;
+}
+async function handleMusicLookup(req) {
+  const b = await req.json().catch(() => ({}));
+  const l = songLink(b.url);
+  if (!l) throw new HttpError(400, "Paste a YouTube, Spotify or https:// audio link.");
+  let title = "", artist = "", art = null;
+  if (l.kind !== "url") {
+    const o = l.kind === "yt" ? `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(l.url)}` : `https://open.spotify.com/oembed?url=${encodeURIComponent(l.url)}`;
+    try {
+      const r = await fetch(o, { signal: AbortSignal.timeout(5e3) });
+      if (r.ok) { const j = await r.json(); title = String(j.title || ""); artist = String(j.author_name || ""); art = /^https:\/\//.test(j.thumbnail_url || "") ? j.thumbnail_url : null; }
+      else if (l.kind === "yt" && (r.status === 401 || r.status === 403)) throw new HttpError(400, "That YouTube video doesn't allow playing on other websites. Try another upload of the song.");
+      else if (r.status === 404) throw new HttpError(400, "That link doesn't open anything. Check it and try again.");
+    } catch (x) { if (x instanceof HttpError) throw x; }
+    if (l.kind === "yt" && !art) art = `https://i.ytimg.com/vi/${l.ref}/hqdefault.jpg`;
+  }
+  return json({ ...l, title: title.slice(0, 80), artist: artist.slice(0, 60), art });
+}
+async function handleSongPiece(req) {
+  const b = await req.json().catch(() => ({}));
+  const id = songId(b.id), n = Number(b.n), data = typeof b.data === "string" ? b.data : "";
+  if (!id || !Number.isInteger(n) || n < 0 || n >= Math.ceil(SONG_MAX / SONG_PIECE)) throw new HttpError(400, "Bad upload piece.");
+  if (!/^[A-Za-z0-9+/=]+$/.test(data) || data.length * 0.75 > SONG_PIECE + 8) throw new HttpError(400, "That piece is too big.");
+  await setSetting(`song:${id}:${n}`, data);
+  return json({ ok: true });
+}
+async function handleMusicSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const old = await musicSettings();
+  const songs = (Array.isArray(b.songs) ? b.songs : []).slice(0, 40).map((x) => {
+    const link = x?.url ? songLink(x.url) : null, url = link ? link.url : null, id = songId(x?.id);
+    if (!id) return null;
+    const size = Math.min(SONG_MAX, Math.max(0, Number(x.size) || 0));
+    if (!url && !size) return null;
+    const art = typeof x.art === "string" && /^https:\/\/\S+$/.test(x.art) ? x.art.slice(0, 500) : null;
+    return { id, kind: link ? link.kind : "file", ref: link ? link.ref : null, art, title: String(x.title || "Untitled").trim().slice(0, 80) || "Untitled", artist: String(x.artist || "").trim().slice(0, 60), url, size: url ? 0 : size, type: url ? null : (/^audio\/[\w.+-]+$/.test(String(x.type || "")) ? x.type : "audio/mpeg") };
+  }).filter(Boolean);
+  const cfg = { on: !!b.on, start: b.start === "button" ? "button" : "tap", volume: Math.min(100, Math.max(0, Math.round(Number(b.volume) || 0))), shuffle: !!b.shuffle, songs };
+  await setSetting("site_music", JSON.stringify(cfg));
+  const kept = new Set(songs.map((x) => x.id));
+  for (const x of old.songs || []) if (!kept.has(x.id) && !x.url) await db.delete(settings).where(sql3`${settings.key} like ${"song:" + x.id + ":%"}`);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Website music", admin: me, note: `${cfg.on ? "On" : "Off"} · ${songs.length} song(s)` });
+  return json({ ok: true, settings: cfg });
+}
+async function handleSongGet(req, path) {
+  const id = songId((path.match(/^\/api\/music\/([a-f0-9]{16})/) || [])[1]);
+  const song = id ? ((await musicSettings()).songs || []).find((x) => x.id === id && !x.url) : null;
+  if (!song) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  const size = song.size, m = (req.headers.get("range") || "").match(/bytes=(\d*)-(\d*)/);
+  let start = m && m[1] !== "" ? Number(m[1]) : 0;
+  if (m && m[1] === "" && m[2] !== "") start = Math.max(0, size - Number(m[2]));
+  if (start >= size) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  const piece = Math.floor(start / SONG_PIECE), data = await getSetting(`song:${id}:${piece}`);
+  if (!data) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  const buf = Buffer.from(data, "base64"), from = start - piece * SONG_PIECE;
+  let end = piece * SONG_PIECE + buf.length - 1;
+  if (m && m[2] !== "" && m[1] !== "") end = Math.min(end, Number(m[2]));
+  const body = buf.subarray(from, end - piece * SONG_PIECE + 1);
+  return new Response(body, { status: 206, headers: { "Content-Type": song.type || "audio/mpeg", "Content-Length": String(body.length), "Content-Range": `bytes ${start}-${end}/${size}`, "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=31536000, immutable" } });
+}
+var musicPublic = (cfg) => cfg && cfg.on && cfg.songs && cfg.songs.length ? { start: cfg.start, volume: cfg.volume, shuffle: cfg.shuffle, songs: cfg.songs.map((x) => ({ id: x.id, kind: x.kind || (x.url ? "url" : "file"), ref: x.ref || null, art: x.art || null, title: x.title, artist: x.artist, src: x.kind === "yt" || x.kind === "sp" ? null : x.url || `/api/music/${x.id}` })) } : null;
+// ---------- Blocklist: these Discord accounts can't check out, send questions or open tickets ----------
+async function blockList() {
+  try { const v = JSON.parse(await getSetting("blocklist") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function blockedEntry(list, member) {
+  if (!member) return null;
+  const name = String(member.username || "").toLowerCase();
+  return list.find((x) => (x.id && x.id === String(member.id)) || (x.name && x.name.toLowerCase() === name)) || null;
+}
+async function assertNotBlocked(member) {
+  if (blockedEntry(await blockList(), member)) throw new HttpError(403, "We can't take orders or requests from this account. If you think this is a mistake, message our staff in Discord.");
+}
+async function handleBlocklistSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const list = (Array.isArray(b.list) ? b.list : []).slice(0, 1e3).map((x) => {
+    const raw = String(x?.who || x?.name || x?.id || "").trim().replace(/^@+/, "").replace(/^<@!?(\d+)>$/, "$1");
+    if (!raw) return null;
+    return { id: /^\d{17,20}$/.test(raw) ? raw : (isId2(String(x?.id || "")) ? String(x.id) : null), name: /^\d{17,20}$/.test(raw) ? (x?.name && !/^\d+$/.test(x.name) ? String(x.name).slice(0, 40) : null) : raw.slice(0, 40), note: String(x?.note || "").trim().slice(0, 200), at: x?.at || (/* @__PURE__ */ new Date()).toISOString() };
+  }).filter(Boolean);
+  await setSetting("blocklist", JSON.stringify(list));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Blocklist", admin: me, note: `${list.length} account(s)` });
+  return json({ ok: true, list });
+}
+
+// ---------- Reseller applications (website form → Vault → approve adds them as a reseller) ----------
+async function resellerApps() {
+  try { const v = JSON.parse(await getSetting("reseller_apps") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+var applyHits = /* @__PURE__ */ new Map();
+async function handleResellerApply(req, context) {
+  const b = await req.json().catch(() => ({}));
+  if (b.website) throw new HttpError(400, "Couldn't send your application.");
+  const key = createHash("sha256").update("apply:" + (context.ip || "x")).digest("hex"), now = Date.now();
+  const hits = (applyHits.get(key) || []).filter((t) => now - t < 60 * 6e4);
+  if (hits.length >= 3) throw new HttpError(429, "You've sent a few applications already. Please wait a bit.");
+  needLogin(req);
+  const where = str(b.where, "Where you sell", 300), volume = str(b.volume, "How much you expect to buy", 100), message = str(b.message, "Message", 800, false);
+  const member = await formCustomer(req, b.discord, shopGuildId());
+  await assertNotBlocked(member);
+  const rc = await resellerSettings();
+  if (isReseller(member, rc)) return json({ ok: true, already: true });
+  const apps = await resellerApps();
+  if (apps.some((a) => a.userId === member.id && a.status === "pending")) return json({ ok: true, pending: true });
+  apps.unshift({ id: randomBytes3(6).toString("hex"), userId: member.id, username: member.username, display: member.display, where, volume, message, at: (/* @__PURE__ */ new Date()).toISOString(), status: "pending" });
+  await setSetting("reseller_apps", JSON.stringify(apps.slice(0, 300)));
+  hits.push(now); applyHits.set(key, hits);
+  const staffCh = await getSetting("report_channel_id");
+  if (isId2(staffCh)) await discordSend("POST", `/channels/${staffCh}/messages`, { allowed_mentions: { parse: [] }, embeds: [{ title: "New reseller application", color: BRAND_COLOR, fields: [{ name: "Member", value: `<@${member.id}> (${member.username})` }, { name: "Where they sell", value: cut(where, 1024) }, { name: "Expected volume", value: cut(volume, 1024) }, ...message ? [{ name: "Message", value: cut(message, 1024) }] : []], footer: { text: "Approve or decline in the Vault: Resellers" } }] }).catch(() => {});
+  return json({ ok: true });
+}
+async function handleResellerAppAction(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const apps = await resellerApps(), a = apps.find((x) => x.id === b.id);
+  if (!a) throw new HttpError(404, "That application no longer exists.");
+  if (b.action === "delete") { await setSetting("reseller_apps", JSON.stringify(apps.filter((x) => x.id !== a.id))); return json({ ok: true, apps: apps.filter((x) => x.id !== a.id) }); }
+  if (!["approve", "decline"].includes(b.action)) throw new HttpError(400, "Unknown action.");
+  a.status = b.action === "approve" ? "approved" : "declined"; a.by = me; a.decidedAt = (/* @__PURE__ */ new Date()).toISOString();
+  if (b.action === "approve") {
+    const rc = await resellerSettings();
+    const users = new Set((rc.users || []).map(String));
+    users.add(a.username);
+    await setSetting("resellers", JSON.stringify({ ...rc, users: [...users] }));
+  }
+  await setSetting("reseller_apps", JSON.stringify(apps));
+  await dmUser(a.userId, { content: b.action === "approve"
+    ? `You're approved as a **seershop reseller**! Your reseller prices show automatically at checkout on ${siteUrl()} after you enter your Discord username.`
+    : "Thanks for applying to be a seershop reseller. We can't approve it right now. You can still order normally, and you're welcome to apply again later." }).catch(() => false);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Reseller application", admin: me, recipient: `${a.username} (${a.userId})`, note: a.status === "approved" ? "Approved" : "Declined" });
+  return json({ ok: true, apps, settings: await resellerSettings() });
+}
+
+// ---------- Order status: customers look up an order by its order number or Transaction ID ----------
+var trackHits = /* @__PURE__ */ new Map();
+async function handleTrack(req, context) {
+  await warrantySettings().catch(() => null);
+  const key = createHash("sha256").update("track:" + (context.ip || "x")).digest("hex"), now = Date.now();
+  const hits = (trackHits.get(key) || []).filter((t) => now - t < 10 * 6e4);
+  if (hits.length >= 30) throw new HttpError(429, "Too many lookups. Please wait a few minutes.");
+  hits.push(now); trackHits.set(key, hits); if (trackHits.size > 5e3) trackHits.clear();
+  let raw = String(new URL(req.url).searchParams.get("id") || "").trim().toUpperCase().replace(/[\s#]+/g, "");
+  if (/^[A-Z0-9]{8}$/.test(raw)) raw = raw.slice(0, 4) + "-" + raw.slice(4);
+  if (raw.length < 6) throw new HttpError(400, "Enter your order number or Transaction ID.");
+  const guild = await shopGuildId().catch(() => null);
+  const ticketUrl = (ch) => ch && guild ? `https://discord.com/channels/${guild}/${ch}` : null;
+  const deliveries = async (where) => (await db.select({ id: auditLogs.id, code: auditLogs.code, item: auditLogs.item, qty: auditLogs.qty, createdAt: auditLogs.createdAt, vouchId: vouches.id }).from(auditLogs).leftJoin(vouches, eq8(vouches.orderLogId, auditLogs.id)).where(where).orderBy(asc4(auditLogs.id)).limit(30))
+    .map((d) => ({ ref: orderRef(d), item: d.item, qty: d.qty, at: manilaTime(d.createdAt), noVouch: isOpti(d.item) || void 0, vouched: d.vouchId != null }));
+  const [o] = await db.select().from(shopOrders).where(eq8(shopOrders.ref, raw)).limit(1);
+  if (o) {
+    const dl = await deliveries(and4(eq8(auditLogs.type, "DISPENSE"), eq8(auditLogs.webOrderId, o.id)));
+    const status = orderStatus(o);
+    return json({ kind: "order", ref: o.ref, status, placed: manilaTime(o.createdAt), total: Number(o.total), items: (o.items || []).map((l) => ({ product: l.product, tier: l.tier, qty: l.qty })), deliveries: dl, ticket: o.status === "open" ? ticketUrl(o.channelId) : null });
+  }
+  const key2 = parseOrderRef(raw);
+  if (key2 && "code" in key2) {
+    const dl = await deliveries(and4(eq8(auditLogs.type, "DISPENSE"), "code" in key2 ? eq8(auditLogs.code, key2.code) : eq8(auditLogs.id, key2.id)));
+    if (dl.length) return json({ kind: "delivery", status: "delivered", deliveries: dl });
+  }
+  throw new HttpError(404, "We couldn't find that order. Check the number in your ticket: website orders look like 8ZQ3-6W9R, Transaction IDs like K7QM-4X2P-9HTA.");
+}
+
+
+
+// ---------- Warranty: rules by category and product, and claims from the website or Discord ----------
+// A product's rule wins over its category's, which wins over the default. "none" means no warranty.
+var VOUCH_NOTE = "Vouching gives you the **Customer** role, which lets you join exclusive giveaways.";
+var WARRANTY_DEFAULT = { days: 7, note: VOUCH_NOTE, text: "We replace it if it stops working during the warranty.", cats: {}, prods: {} };
+async function warrantySettings() {
+  const v = await getJsonSetting("warranty_cfg", null).catch(() => null);
+  const cfg = { ...WARRANTY_DEFAULT, ...v && typeof v === "object" ? v : {}, cats: v?.cats || {}, prods: v?.prods || {} };
+  if (typeof cfg.note !== "string" || /vouch/i.test(cfg.note) && /warrant|hour/i.test(cfg.note)) cfg.note = WARRANTY_DEFAULT.note;
+  cfg.text = noVouchRule(cfg.text);
+  for (const k of ["cats", "prods"]) cfg[k] = Object.fromEntries(Object.entries(cfg[k]).map(([n, r]) => [n, r && r.text ? { ...r, text: noVouchRule(r.text) } : r]));
+  return cfg;
+}
+// A tier's rule wins over its product's, which wins over its category's, which wins over the default.
+function warrantyFor(cfg, cat, prod, tier) {
+  const t = tier ? cfg.prods[`${cat}\n${prod}\n${tier}`] : null, p = cfg.prods[`${cat}\n${prod}`], c = cfg.cats[cat];
+  const has = (r, k) => r && r[k] !== undefined && r[k] !== null && r[k] !== "";
+  const pick = (k) => has(t, k) ? t[k] : has(p, k) ? p[k] : has(c, k) ? c[k] : cfg[k];
+  const none = t && (t.none || has(t, "days")) ? !!t.none : p?.none ?? c?.none ?? false;
+  // Hidden = left out of the product details (website and Discord). The warranty itself still applies to claims.
+  const hide = typeof p?.hide === "boolean" ? p.hide : typeof c?.hide === "boolean" ? c.hide : cfg.showOnSite === false;
+  const opti = cat === OPTI_CATEGORY, ruled = has(t, "days") || has(p, "days") || has(c, "days");
+  return { none: !!none, hide: !!hide, days: opti && !ruled && optiDays(prod) || Number(pick("days")) || 0, text: String(pick("text") || "") };
+}
+// What the warranty covers, most specific first: tier rule, product rule, the product's own Warranty text
+// (Inventory → Edit product), category rule, then the default from the Warranty page.
+function warrantyText(cfg, p, tier) {
+  const k = `${p.category}\n${p.product}`, t = tier ? cfg.prods[`${k}\n${tier}`] : null, pr = cfg.prods[k], c = cfg.cats[p.category];
+  return String(t?.text || pr?.text || p.warranty || c?.text || cfg.text || "").trim();
+}
+// Per-tier warranty for the website: only sent when a tier differs from its product.
+function tierWarranties(cfg, p) {
+  const base = warrantyFor(cfg, p.category, p.product), bt = warrantyText(cfg, p), key = (w, t) => `${w.none}|${w.days}|${t}`;
+  const out = {};
+  for (const t of p.tiers || []) { const w = warrantyFor(cfg, p.category, p.product, t.tier), tt = warrantyText(cfg, p, t.tier); if (key(w, tt) !== key(base, bt)) out[t.tier] = { line: warrantyLine(w), text: tt, none: w.none || !w.days }; }
+  return out;
+}
+var warrantyLine = (w) => w.none || !w.days ? null : `${w.days}-day warranty from delivery`;
+// Whether one delivery is still under warranty.
+async function warrantyStatus(log, cfg) {
+  cfg = cfg || await warrantySettings();
+  const [cat, prod, tier] = String(log.item || "").split(" / ");
+  const w = warrantyFor(cfg, cat, prod, tier);
+  const deliveredAt = new Date(log.createdAt).getTime();
+  const ends = deliveredAt + w.days * 864e5;
+  let state = "active", why = `Covered until ${manilaTime(new Date(ends))}.`;
+  if (w.none || !w.days) { state = "none"; why = "This product has no warranty."; }
+  else if (Date.now() > ends) { state = "ended"; why = `The ${w.days}-day warranty ended on ${manilaTime(new Date(ends))}.`; }
+  return { state, why, days: w.days, endsAt: w.days ? manilaTime(new Date(ends)) : null, text: w.text };
+}
+async function findDeliveryFor(ref, userId) {
+  const key = parseOrderRef(String(ref || "").trim().toUpperCase().replace(/[\s#]+/g, ""));
+  if (!key) return null;
+  const [d] = await db.select({ id: auditLogs.id, code: auditLogs.code, item: auditLogs.item, qty: auditLogs.qty, recipient: auditLogs.recipient, createdAt: auditLogs.createdAt, vouchId: vouches.id })
+    .from(auditLogs).leftJoin(vouches, eq8(vouches.orderLogId, auditLogs.id))
+    .where(and4(eq8(auditLogs.type, "DISPENSE"), "code" in key ? eq8(auditLogs.code, key.code) : eq8(auditLogs.id, key.id))).limit(1);
+  if (!d) return null;
+  if (userId && !String(d.recipient || "").endsWith(`(${userId})`)) return { notYours: true };
+  return d;
+}
+// Opens (or adds to) the customer's warranty ticket with the order details and whether it's covered.
+async function openWarrantyClaim(member, d, problem, hereId) {
+  const ws = await warrantyStatus(d);
+  const label = { active: "✅ Covered", ended: "⏰ Warranty ended", none: "✖ No warranty" }[ws.state];
+  const embed = {
+    title: "Warranty claim", color: ws.state === "active" ? 3066993 : 15105570,
+    fields: [
+      { name: "Item", value: cut(`${d.item}${d.qty > 1 ? " \xD7 " + d.qty : ""}`, 1024), inline: false },
+      { name: "Transaction ID", value: "`" + orderRef(d) + "`", inline: true },
+      { name: "Delivered", value: manilaTime(d.createdAt), inline: true },
+      { name: "Warranty", value: `${label}\n${ws.why}`, inline: false },
+      { name: "Problem", value: cut(problem || "Not described yet.", 1024), inline: false },
+      { name: "Customer", value: `<@${member.id}>`, inline: false }
+    ],
+    timestamp: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  const [open] = await db.select({ id: tickets.id, threadId: tickets.threadId }).from(tickets).where(and4(eq8(tickets.userId, String(member.id)), eq8(tickets.kind, "warranty"), eq8(tickets.status, "open"))).limit(1);
+  if (open?.threadId) {
+    await discordSend("POST", `/channels/${open.threadId}/messages`, { allowed_mentions: { parse: [] }, embeds: [{ ...embed, footer: { text: `Ticket #${open.id}` } }] });
+    return { threadId: open.threadId, existing: true, ws };
+  }
+  const th = await openThreadTicket("warranty", { id: String(member.id), username: String(member.username) }, `${orderRef(d)} \xB7 ${cut(problem || d.item, 300)}`, null, hereId);
+  if (!th) return null;
+  const msg = ticketOpenMessage(th.ticket, th.cfg);
+  msg.embeds = [{ ...embed, footer: { text: `Ticket #${th.ticket.id} \xB7 only you and staff can see this thread` } }];
+  await discordSend("POST", `/channels/${th.threadId}/messages`, msg);
+  return { threadId: th.threadId, ws };
+}
+// Website: My account → Report a problem.
+var claimHits = /* @__PURE__ */ new Map();
+async function handleWarrantyClaim(req, context) {
+  needLogin(req);
+  const b = await req.json().catch(() => ({}));
+  const key = createHash("sha256").update("claim:" + (context.ip || "x")).digest("hex"), now = Date.now();
+  const hits = (claimHits.get(key) || []).filter((t) => now - t < 30 * 6e4);
+  if (hits.length >= 5) throw new HttpError(429, "You've sent a few claims already. Please wait a bit, or continue in your open ticket.");
+  const problem = str(b.problem, "What's wrong", 1000);
+  if (problem.length < 5) throw new HttpError(400, "Tell us what's wrong.");
+  const guild = await shopGuildId();
+  const member = await formCustomer(req, b.discord, guild);
+  await assertNotBlocked(member);
+  const d = await findDeliveryFor(b.ref, member.id);
+  if (!d) throw new HttpError(404, "We couldn't find that Transaction ID.");
+  if (d.notYours) throw new HttpError(403, "That Transaction ID belongs to a different Discord account.");
+  const r = await openWarrantyClaim(member, d, problem);
+  if (!r) throw new HttpError(503, "Warranty claims aren't set up in Discord yet. Please message our staff.");
+  hits.push(now); claimHits.set(key, hits); if (claimHits.size > 5e3) claimHits.clear();
+  return json({ ok: true, existing: !!r.existing, state: r.ws.state, why: r.ws.why, url: `https://discord.com/channels/${guild}/${r.threadId}` });
+}
+// Vault: Discord → Warranty.
+async function handleWarrantyGet() {
+  const [cfg, ch, welcome] = await Promise.all([warrantySettings(), getSetting("ticket_channel_warranty"), getSetting("ticket_welcome_warranty")]);
+  const { products } = await loadProducts();
+  return json({ settings: cfg, channelId: isId2(ch) ? ch : null, welcome: welcome || TICKET_WELCOME.warranty, products: [...products, ...optimizationProducts()].map((p) => ({ category: p.category, product: p.product, tiers: (p.tiers || []).map((t) => t.tier) })) });
+}
+async function handleWarrantySave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const days = (v, f) => { if (v === "" || v == null) return null; const n = Math.floor(Number(v)); if (!(n >= 0 && n <= 3650)) throw new HttpError(400, `${f}: days must be between 0 and 3650.`); return n; };
+  const rule = (r, f) => { if (!r || typeof r !== "object") return null; const o = { days: days(r.days, f), text: str(r.text, `${f} text`, 600, false) || null, none: !!r.none, ...typeof r.hide === "boolean" ? { hide: r.hide } : {} }; return o.days == null && !o.text && !o.none && o.hide === undefined ? null : o; };
+  const cats = {}, prods = {};
+  for (const [k, r] of Object.entries(b.cats || {})) { const o = rule(r, k); if (o) cats[String(k).slice(0, 60)] = o; }
+  for (const [k, r] of Object.entries(b.prods || {})) { const o = rule(r, k.split("\n").join(" / ")); if (o) prods[String(k).slice(0, 200)] = o; }
+  const cfg = { days: days(b.days, "Default") ?? 7, note: str(b.note ?? "", "Note", 300, false), showOnSite: b.showOnSite !== false, atCheckout: b.atCheckout !== false, text: str(b.text, "Default text", 600, false), cats, prods };
+  await setSetting("warranty_cfg", JSON.stringify(cfg));
+  if (b.channelId !== undefined) {
+    const ch = String(b.channelId || "");
+    if (ch && !isId2(ch)) throw new HttpError(400, "Pick a channel.");
+    await setSetting("ticket_channel_warranty", ch);
+  }
+  if (typeof b.welcome === "string") await setSetting("ticket_welcome_warranty", str(b.welcome, "First message", 600, false));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Warranty", admin: me, note: `Default ${cfg.days} days, ${Object.keys(cats).length} category and ${Object.keys(prods).length} product rule(s)` });
+  return json({ ok: true, settings: cfg });
+}
+
+
+
+// ---------- Personal codes made by the shop (wheel, referrals, points) ----------
+async function makePersonalCode(userId, prize, prefix, source, by) {
+  let code = null;
+  for (let t = 0; t < 6 && !code; t++) {
+    const c = prefix + newOrderCode().replace(/-/g, "").slice(0, 6);
+    const [hit] = await db.select({ id: discountCodes.id }).from(discountCodes).where(eq8(discountCodes.code, c)).limit(1);
+    if (!hit) code = c;
+  }
+  if (!code) throw new Error("no free code");
+  const amount = prize.kind === "amount";
+  const [row] = await db.insert(discountCodes).values({
+    code, kind: amount ? "amount" : "percent", value: Math.min(amount ? 1e7 : 100, Number(prize.value) || 0).toFixed(2),
+    minPurchase: Number(prize.min) > 0 ? Number(prize.min).toFixed(2) : null, maxDiscount: !amount && Number(prize.cap) > 0 ? Number(prize.cap).toFixed(2) : null,
+    products: [], expiresAt: Number(prize.days) > 0 ? new Date(Date.now() + Number(prize.days) * 864e5) : null,
+    maxUses: 1, active: true, createdBy: by, userId, source
+  }).returning();
+  return row;
+}
+var prizeOk = (p) => p && ["percent", "amount"].includes(p.kind) && Number(p.value) > 0 && (p.kind === "amount" || Number(p.value) <= 100);
+var prizeLabel = (p) => p ? (p.kind === "amount" ? `₱${Number(p.value)} off` : `${Number(p.value)}% off${Number(p.cap) > 0 ? ` (up to ₱${Number(p.cap)})` : ""}`) + (Number(p.min) > 0 ? ` on orders of ₱${Number(p.min)}+` : "") : "";
+function cleanPrize(p, f) {
+  p = p || {};
+  const o = { kind: p.kind === "amount" ? "amount" : "percent", value: Number(p.value) || 0, min: Math.max(0, Number(p.min) || 0), cap: Math.max(0, Number(p.cap) || 0), days: Math.min(365, Math.max(0, Math.floor(Number(p.days) || 0))) };
+  if (!prizeOk(o)) throw new HttpError(400, `${f}: enter ${o.kind === "amount" ? "pesos off above 0" : "a percent from 1 to 100"}.`);
+  return o;
+}
+
+// ---------- Referrals: a personal link; both get a code once the friend's first order is delivered ----------
+var REFERRAL_DEFAULT = { on: false, referrer: { kind: "percent", value: 10, min: 0, cap: 150, days: 30 }, friend: { kind: "percent", value: 10, min: 0, cap: 150, days: 30 } };
+async function referralSettings() { const v = await getJsonSetting("referral_cfg", null).catch(() => null); return { ...REFERRAL_DEFAULT, ...v || {} }; }
+async function refCodeFor(userId, create = true) {
+  const [r] = await db.select({ code: rewards.code }).from(rewards).where(and4(eq8(rewards.kind, "refcode"), eq8(rewards.userId, userId))).limit(1);
+  if (r || !create) return r?.code || null;
+  for (let t = 0; t < 6; t++) {
+    const c = newOrderCode().replace(/-/g, "").slice(0, 7);
+    const [hit] = await db.select({ id: rewards.id }).from(rewards).where(and4(eq8(rewards.kind, "refcode"), eq8(rewards.code, c))).limit(1);
+    if (hit) continue;
+    try { await db.insert(rewards).values({ kind: "refcode", userId, sourceKey: "code", code: c }); return c; }
+    catch { const [again] = await db.select({ code: rewards.code }).from(rewards).where(and4(eq8(rewards.kind, "refcode"), eq8(rewards.userId, userId))).limit(1); if (again) return again.code; }
+  }
+  throw new Error("no free referral code");
+}
+// At checkout: remember who invited this buyer, only for a first-time customer.
+async function referralNote(ref, member, orderId) {
+  const cfg = await referralSettings();
+  if (!cfg.on) return;
+  const code = ref.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+  const [owner] = await db.select({ userId: rewards.userId }).from(rewards).where(and4(eq8(rewards.kind, "refcode"), eq8(rewards.code, code))).limit(1);
+  if (!owner || owner.userId === member.id) return;
+  const [[prev], [dl]] = await Promise.all([
+    db.select({ n: sql3`count(*)`.mapWith(Number) }).from(shopOrders).where(and4(eq8(shopOrders.discordUserId, member.id), sql3`${shopOrders.id} <> ${orderId}`)),
+    db.select({ n: sql3`count(*)`.mapWith(Number) }).from(auditLogs).where(and4(eq8(auditLogs.type, "DISPENSE"), sql3`${auditLogs.recipient} like ${"%(" + member.id + ")"}`))
+  ]);
+  if (prev.n > 0 || dl.n > 0) return;
+  await db.insert(rewards).values({ kind: "referral", userId: owner.userId, sourceKey: "f:" + member.id, code: "o:" + orderId }).catch(() => {});
+}
+// When that first order is delivered: a code for the friend and one for the person who invited them.
+async function referralReward(orderId) {
+  const [r] = await db.select().from(rewards).where(and4(eq8(rewards.kind, "referral"), eq8(rewards.code, "o:" + orderId))).limit(1);
+  if (!r) return;
+  const cfg = await referralSettings();
+  if (!cfg.on) return;
+  const friendId = r.sourceKey.slice(2);
+  const [done] = await db.update(rewards).set({ code: "done:" + orderId }).where(and4(eq8(rewards.id, r.id), eq8(rewards.code, "o:" + orderId))).returning({ id: rewards.id });
+  if (!done) return; // already rewarded
+  const [a, f] = await Promise.all([makePersonalCode(r.userId, cfg.referrer, "REF-", "referral", "Referrals"), makePersonalCode(friendId, cfg.friend, "WELCOME-", "referral", "Referrals")]);
+  await db.update(rewards).set({ code: `done:${orderId}:${a.code}:${f.code}` }).where(eq8(rewards.id, r.id));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Referral reward", admin: "Referrals", recipient: `(${r.userId})`, note: `Friend ${friendId}'s first order delivered: ${a.code} and ${f.code}` });
+  const msg = (code, text) => ({ embeds: [{ title: "You got a reward", color: 3066993, description: `${text}\n\nYour code: \`${code.code}\`\n${codeLabel(code)}${code.expiresAt ? `\nUse it by ${manilaTime(code.expiresAt)}` : ""}` }], components: oauthReady() ? [{ type: 1, components: [{ type: 2, style: 5, label: "My account", url: `${siteUrl()}/account#rewards` }] }] : [] });
+  await Promise.all([dmUser(r.userId, msg(a, "A friend you invited just got their first order. Thanks for sharing us!")).catch(() => {}), dmUser(friendId, msg(f, "Welcome! Here's a thank-you for your first order.")).catch(() => {})]);
+}
+async function referralView(userId) {
+  const cfg = await referralSettings();
+  if (!cfg.on) return { on: false };
+  const [code, rows] = await Promise.all([refCodeFor(userId), db.select().from(rewards).where(and4(eq8(rewards.kind, "referral"), eq8(rewards.userId, userId))).orderBy(desc3(rewards.id)).limit(50)]);
+  return { on: true, code, link: `${siteUrl()}/?ref=${code}`, you: prizeLabel(cfg.referrer), friend: prizeLabel(cfg.friend),
+    friends: rows.map((x) => ({ at: manilaTime(x.createdAt), done: x.code.startsWith("done:") })) };
+}
+
+// ---------- Points: earned on delivered purchases and vouches, swapped for codes ----------
+var POINTS_DEFAULT = { on: false, perHundred: 1, vouch: 5, rewards: [{ points: 100, kind: "amount", value: 20, min: 0, cap: 0, days: 30 }, { points: 250, kind: "percent", value: 10, min: 300, cap: 150, days: 30 }, { points: 500, kind: "amount", value: 120, min: 500, cap: 0, days: 30 }] };
+async function pointsSettings() { const v = await getJsonSetting("points_cfg", null).catch(() => null); return { ...POINTS_DEFAULT, ...v || {} }; }
+async function pointsFor(userId, cfg) {
+  cfg = cfg || await pointsSettings();
+  const [[sp], [vs], used] = await Promise.all([
+    db.select({ total: sql3`coalesce(sum(${auditLogs.price}), 0)`.mapWith(Number) }).from(auditLogs).where(and4(eq8(auditLogs.type, "DISPENSE"), sql3`${auditLogs.recipient} like ${"%(" + userId + ")"}`)),
+    db.select({ n: sql3`count(*)`.mapWith(Number) }).from(vouches).where(eq8(vouches.discordUserId, userId)),
+    db.select({ sourceKey: rewards.sourceKey, code: rewards.code, at: rewards.createdAt }).from(rewards).where(and4(eq8(rewards.kind, "points"), eq8(rewards.userId, userId))).orderBy(desc3(rewards.id)).limit(200)
+  ]);
+  const earned = Math.floor(sp.total / 100 * Number(cfg.perHundred || 0)) + vs.n * Number(cfg.vouch || 0);
+  const spent = used.reduce((a, x) => a + (Number(x.sourceKey.split(":")[2]) || 0), 0);
+  return { earned, spent, balance: Math.max(0, earned - spent), history: used.map((x) => ({ at: manilaTime(x.at), points: Number(x.sourceKey.split(":")[2]) || 0, code: x.code })) };
+}
+async function pointsView(userId) {
+  const cfg = await pointsSettings();
+  if (!cfg.on) return { on: false };
+  const p = await pointsFor(userId, cfg);
+  return { on: true, ...p, perHundred: cfg.perHundred, vouch: cfg.vouch, rewards: cfg.rewards.map((r, i) => ({ i, points: r.points, label: prizeLabel(r), days: r.days })) };
+}
+var redeemLock = /* @__PURE__ */ new Set();
+async function handlePointsRedeem(req) {
+  needLogin(req);
+  const w = readWho(req), cfg = await pointsSettings();
+  if (!cfg.on) throw new HttpError(404, "Points aren't on right now.");
+  const b = await req.json().catch(() => ({}));
+  const r = cfg.rewards[Number(b.i)];
+  if (!r) throw new HttpError(400, "Pick a reward.");
+  if (redeemLock.has(w.id)) throw new HttpError(429, "One moment, your last swap is still going through.");
+  redeemLock.add(w.id);
+  try {
+    const member = await formCustomer(req, null, shopGuildId());
+    await assertNotBlocked(member);
+    const p = await pointsFor(member.id, cfg);
+    if (p.balance < r.points) throw new HttpError(409, `You need ${r.points} points; you have ${p.balance}.`);
+    const code = await makePersonalCode(member.id, r, "PTS-", "points", "Points");
+    await db.insert(rewards).values({ kind: "points", userId: member.id, sourceKey: `r:${Date.now()}:${r.points}`, code: code.code });
+    await db.insert(auditLogs).values({ type: "CATALOG", item: `Discount code ${code.code}`, admin: "Points", recipient: `@${member.username} (${member.id})`, note: `Swapped ${r.points} points` });
+    return json({ ok: true, code: code.code, label: codeLabel(code), expires: code.expiresAt ? manilaTime(code.expiresAt) : null, balance: p.balance - r.points });
+  } finally { redeemLock.delete(w.id); }
+}
+// Vault: Customers → Referrals & points.
+async function handleLoyaltyGet() {
+  const [ref, pts, rows] = await Promise.all([referralSettings(), pointsSettings(), db.select().from(rewards).where(eq8(rewards.kind, "referral")).orderBy(desc3(rewards.id)).limit(40)]);
+  return json({ referral: ref, points: pts, loginOn: oauthReady(), referrals: rows.map((x) => ({ referrer: x.userId, friend: x.sourceKey.slice(2), at: manilaTime(x.createdAt), done: x.code.startsWith("done:"), codes: x.code.startsWith("done:") ? x.code.split(":").slice(2) : [] })) });
+}
+async function handleLoyaltySave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  if (b.referral) {
+    const r = b.referral;
+    await setSetting("referral_cfg", JSON.stringify({ on: !!r.on, referrer: cleanPrize(r.referrer, "Reward for the inviter"), friend: cleanPrize(r.friend, "Reward for the friend") }));
+  }
+  if (b.points) {
+    const p = b.points, list = (Array.isArray(p.rewards) ? p.rewards : []).map((x, i) => { const pts = Math.floor(Number(x.points)); if (!(pts > 0)) throw new HttpError(400, `Reward ${i + 1}: enter how many points it costs.`); return { points: pts, ...cleanPrize(x, `Reward ${i + 1}`) }; }).sort((a, z) => a.points - z.points);
+    if (p.on && !list.length) throw new HttpError(400, "Add at least one reward to swap points for.");
+    await setSetting("points_cfg", JSON.stringify({ on: !!p.on, perHundred: Math.max(0, Number(p.perHundred) || 0), vouch: Math.max(0, Math.floor(Number(p.vouch) || 0)), rewards: list.slice(0, 8) }));
+  }
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Referrals and points", admin: me, note: "Settings saved" });
+  return handleLoyaltyGet();
+}
+
+// ---------- Discount wheel: logged-in customers spin for a one-time code ----------
+// The owner sets the slices (prize, chance, limits) in the Vault. The server picks the result, so the page
+// can't be tricked into a better prize, and each person spins once per day, week, month or ever.
+var WHEEL_COLORS = ["#E5484D", "#F2C46D", "#3FAE7A", "#6FD3FF", "#9C74E0", "#F08A6B", "#E86A92", "#3BBFB0"];
+var WHEEL_DEFAULT = {
+  on: false, launcher: true, title: "Spin & win", text: "Spin the wheel for a discount code. One spin per day.", every: "day", pages: "all",
+  slices: [
+    { label: "5% OFF", kind: "percent", value: 5, chance: 30, min: 0, cap: 100, days: 3 },
+    { label: "Try again", kind: "none", value: 0, chance: 20 },
+    { label: "10% OFF", kind: "percent", value: 10, chance: 18, min: 200, cap: 150, days: 3 },
+    { label: "₱20 OFF", kind: "amount", value: 20, chance: 15, min: 150, days: 3 },
+    { label: "So close!", kind: "none", value: 0, chance: 10 },
+    { label: "15% OFF", kind: "percent", value: 15, chance: 5, min: 300, cap: 200, days: 2 },
+    { label: "₱50 OFF", kind: "amount", value: 50, chance: 1.5, min: 300, days: 2 },
+    { label: "JACKPOT 25%", kind: "percent", value: 25, chance: 0.5, min: 500, cap: 500, days: 1 }
+  ].map((x, i) => ({ ...x, color: WHEEL_COLORS[i % WHEEL_COLORS.length] }))
+};
+async function wheelSettings() {
+  const v = await getJsonSetting("wheel_cfg", null).catch(() => null);
+  return v && Array.isArray(v.slices) && v.slices.length ? { ...WHEEL_DEFAULT, ...v } : { ...WHEEL_DEFAULT, ...v || {}, slices: WHEEL_DEFAULT.slices };
+}
+// The current spin period: one row per person per period in the rewards table makes "once per day" exact.
+function wheelPeriod(every, at = new Date()) {
+  const d = manilaParts(at).day;
+  if (every === "once") return { key: "once", next: null };
+  if (every === "week") { const m = new Date(at.getTime() + 8 * 36e5), dow = (m.getUTCDay() + 6) % 7, mon = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate() - dow)); return { key: "w:" + mon.toISOString().slice(0, 10), next: new Date(mon.getTime() + 7 * 864e5 - 8 * 36e5) }; }
+  if (every === "month") { const [y, mo] = d.split("-").map(Number); return { key: "m:" + d.slice(0, 7), next: new Date(Date.UTC(mo === 12 ? y + 1 : y, mo === 12 ? 0 : mo, 1) - 8 * 36e5) }; }
+  const [y, mo, da] = d.split("-").map(Number);
+  return { key: "d:" + d, next: new Date(Date.UTC(y, mo - 1, da + 1) - 8 * 36e5) };
+}
+var wheelPublic = (w) => ({ title: w.title, text: w.text, every: w.every, slices: w.slices.map((x) => ({ label: x.label, color: x.color, prize: x.kind !== "none" })) });
+// A slice that gives one of the shop's existing codes: only while that code still works.
+async function wheelExistingCode(text) {
+  const c = await findCode(cleanCodeText(text));
+  if (!c || c.userId || codeProblem(c)) return null;
+  return c;
+}
+async function wheelLast(userId) {
+  const [r] = await db.select().from(rewards).where(and4(eq8(rewards.kind, "wheel"), eq8(rewards.userId, userId))).orderBy(desc3(rewards.id)).limit(1);
+  if (!r) return null;
+  const [c] = r.code && r.code !== "-" ? await db.select().from(discountCodes).where(eq8(discountCodes.code, r.code)).limit(1) : [];
+  return { at: manilaTime(r.createdAt), period: r.sourceKey, code: c ? c.code : null, label: c ? codeLabel(c) : null, used: c ? c.maxUses != null && c.uses >= c.maxUses : false, expires: c?.expiresAt ? manilaTime(c.expiresAt) : null };
+}
+async function handleWheelGet(req) {
+  const w = await wheelSettings();
+  if (!w.on || !oauthReady()) return json({ on: false });
+  const who = readWho(req), out = { on: true, ...wheelPublic(w), loggedIn: !!who };
+  if (who) {
+    const p = wheelPeriod(w.every), last = await wheelLast(who.id);
+    out.canSpin = !last || last.period !== p.key;
+    out.last = last; out.nextAt = out.canSpin ? null : p.next ? p.next.toISOString() : null;
+  }
+  return json(out);
+}
+var spinHits = /* @__PURE__ */ new Map();
+async function handleWheelSpin(req, context) {
+  needLogin(req);
+  const w = await wheelSettings();
+  if (!w.on || !oauthReady()) throw new HttpError(404, "The wheel isn't on right now.");
+  const key = createHash("sha256").update("spin:" + (context.ip || "x")).digest("hex"), now = Date.now();
+  const hits = (spinHits.get(key) || []).filter((t) => now - t < 10 * 6e4);
+  if (hits.length >= 10) throw new HttpError(429, "Too many tries. Please wait a few minutes.");
+  hits.push(now); spinHits.set(key, hits); if (spinHits.size > 5e3) spinHits.clear();
+  const member = await formCustomer(req, null, shopGuildId());
+  await assertNotBlocked(member);
+  const p = wheelPeriod(w.every);
+  // Weighted pick with a secure random number.
+  const total = w.slices.reduce((a, x) => a + Math.max(0, Number(x.chance) || 0), 0);
+  let r = randomInt(0, Math.max(1, Math.round(total * 1000))) / 1000, idx = 0;
+  for (; idx < w.slices.length - 1; idx++) { r -= Math.max(0, Number(w.slices[idx].chance) || 0); if (r < 0) break; }
+  let slice = w.slices[idx];
+  const shared = slice.kind === "code" ? await wheelExistingCode(slice.code) : null;
+  if (slice.kind === "code" && !shared) slice = { ...slice, kind: "none" }; // that code ended: no prize rather than a broken code
+  // One spin per period: the unique (kind, user, period) row is the lock.
+  try { await db.insert(rewards).values({ kind: "wheel", userId: member.id, sourceKey: p.key, code: "-" }); }
+  catch { throw new HttpError(409, p.next ? `You've already spun. Next spin ${manilaTime(p.next)}.` : "You've already used your spin."); }
+  let code = null;
+  if (shared) {
+    await db.update(rewards).set({ code: shared.code }).where(and4(eq8(rewards.kind, "wheel"), eq8(rewards.userId, member.id), eq8(rewards.sourceKey, p.key)));
+    await db.insert(auditLogs).values({ type: "CATALOG", item: `Discount code ${shared.code}`, admin: "Discount wheel", recipient: `@${member.username} (${member.id})`, note: `Won "${slice.label}" on the wheel` });
+    return json({ index: idx, label: slice.label, prize: true, code: shared.code, codeLabel: codeLabel(shared), expires: shared.expiresAt ? manilaTime(shared.expiresAt) : null, nextAt: p.next ? p.next.toISOString() : null });
+  }
+  if (slice.kind !== "none" && Number(slice.value) > 0) {
+    for (let t = 0; t < 5 && !code; t++) {
+      const c = "SPIN-" + newOrderCode().replace(/-/g, "").slice(0, 6);
+      const [hit] = await db.select({ id: discountCodes.id }).from(discountCodes).where(eq8(discountCodes.code, c)).limit(1);
+      if (!hit) code = c;
+    }
+    const amount = slice.kind === "amount";
+    const [row] = await db.insert(discountCodes).values({
+      code, kind: amount ? "amount" : "percent", value: Math.min(amount ? 1e7 : 100, Number(slice.value)).toFixed(2),
+      minPurchase: Number(slice.min) > 0 ? Number(slice.min).toFixed(2) : null, maxDiscount: !amount && Number(slice.cap) > 0 ? Number(slice.cap).toFixed(2) : null,
+      products: [], expiresAt: Number(slice.days) > 0 ? new Date(Date.now() + Number(slice.days) * 864e5) : null,
+      maxUses: 1, active: true, createdBy: "Discount wheel", userId: member.id, source: "wheel"
+    }).returning();
+    await db.update(rewards).set({ code }).where(and4(eq8(rewards.kind, "wheel"), eq8(rewards.userId, member.id), eq8(rewards.sourceKey, p.key)));
+    await db.insert(auditLogs).values({ type: "CATALOG", item: `Discount code ${code}`, admin: "Discount wheel", recipient: `@${member.username} (${member.id})`, note: `Won "${slice.label}" on the wheel` });
+    return json({ index: idx, label: slice.label, prize: true, code, codeLabel: codeLabel(row), expires: row.expiresAt ? manilaTime(row.expiresAt) : null, nextAt: p.next ? p.next.toISOString() : null });
+  }
+  return json({ index: idx, label: slice.label, prize: false, nextAt: p.next ? p.next.toISOString() : null });
+}
+// Vault: Website → Discount wheel.
+async function handleWheelAdmin() {
+  const w = await wheelSettings();
+  const spins = await db.select({ userId: rewards.userId, code: rewards.code, at: rewards.createdAt }).from(rewards).where(eq8(rewards.kind, "wheel")).orderBy(desc3(rewards.id)).limit(30);
+  const codes = spins.filter((x) => x.code && x.code !== "-").map((x) => x.code);
+  const used = codes.length ? await db.select({ code: discountCodes.code, uses: discountCodes.uses }).from(discountCodes).where(inArray(discountCodes.code, codes)) : [];
+  const [[tot]] = await Promise.all([db.select({ n: sql3`count(*)`.mapWith(Number), won: sql3`count(*) filter (where ${rewards.code} <> '-')`.mapWith(Number) }).from(rewards).where(eq8(rewards.kind, "wheel"))]);
+  const allCodes = await db.select().from(discountCodes).where(and4(eq8(discountCodes.active, true), isNull2(discountCodes.userId))).orderBy(desc3(discountCodes.id)).limit(200);
+  return json({ settings: w, loginOn: oauthReady(), codes: allCodes.filter((c) => !codeProblem(c)).map((c) => ({ code: c.code, label: codeLabel(c) })), stats: { spins: tot.n, won: tot.won }, recent: spins.map((x) => ({ userId: x.userId, code: x.code === "-" ? null : x.code, used: used.some((u) => u.code === x.code && u.uses > 0), at: manilaTime(x.at) })) });
+}
+async function handleWheelSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const sl = Array.isArray(b.slices) ? b.slices : [];
+  if (sl.length < 2 || sl.length > 12) throw new HttpError(400, "The wheel needs 2 to 12 slices.");
+  const slices = sl.map((x, i) => {
+    const kind = ["percent", "amount", "none", "code"].includes(x.kind) ? x.kind : "none", n = `Slice ${i + 1}`;
+    const value = Number(x.value) || 0;
+    if (kind === "code" && !cleanCodeText(x.code)) throw new HttpError(400, `${n}: pick which discount code it gives.`);
+    if (kind === "percent" && !(value > 0 && value <= 100)) throw new HttpError(400, `${n}: percent off must be 1 to 100.`);
+    if (kind === "amount" && !(value > 0)) throw new HttpError(400, `${n}: enter how many pesos off.`);
+    const chance = Number(x.chance);
+    if (!(chance >= 0 && chance <= 100)) throw new HttpError(400, `${n}: chance must be 0 to 100.`);
+    return { code: kind === "code" ? cleanCodeText(x.code) : undefined, label: str(x.label, `${n} label`, 18), color: /^#[0-9a-fA-F]{6}$/.test(x.color || "") ? x.color : WHEEL_COLORS[i % WHEEL_COLORS.length], kind, value: kind === "none" ? 0 : value, chance,
+      min: Math.max(0, Number(x.min) || 0), cap: kind === "percent" ? Math.max(0, Number(x.cap) || 0) : 0, days: Math.min(365, Math.max(0, Math.floor(Number(x.days) || 0))) };
+  });
+  if (!slices.some((x) => x.chance > 0)) throw new HttpError(400, "At least one slice needs a chance above 0.");
+  for (const x of slices) if (x.kind === "code" && !await wheelExistingCode(x.code)) throw new HttpError(400, `The code ${x.code} doesn't exist, is personal, or has ended. Pick a working code.`);
+  const w = { on: !!b.on, launcher: b.launcher !== false, title: str(b.title, "Title", 40) || "Spin & win", text: str(b.text, "Text", 160, false), every: ["day", "week", "month", "once"].includes(b.every) ? b.every : "day", pages: ["all", "home", "shop", "account"].includes(b.pages) ? b.pages : "all", slices };
+  await setSetting("wheel_cfg", JSON.stringify(w));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Discount wheel", admin: me, note: `${w.on ? "On" : "Off"}, ${slices.length} slices, once per ${w.every}` });
+  return json({ ok: true, settings: w, loginOn: oauthReady() });
+}
+
+// ---------- Delivery DM: tells the customer their order was delivered, with links ----------
+async function deliveryDm({ member, item, qty, ref, guildId, channelId, cat, prod, tier, total, subtotal, discount, code, order, keys }) {
+  if (!(await opsSettings()).dmDelivery) return false;
+  const w = await warrantyNotice([{ category: cat, product: prod, tier }]);
+  const paid = Number(total) || 0;
+  return dmUser(member.id, {
+    embeds: [{
+      title: await tx("dm_title"), color: 3066993,
+      description: [
+        "Your order has been delivered. Here are your details.",
+        ...keys && keys.length ? ["---", `### ${keys.length > 1 ? `Your ${keys.length} keys` : "Your key"}`, keys.join("\n").length <= 1500 ? `\`\`\`\n${keys.join("\n")}\n\`\`\`` : "Your keys are too long for a DM. Open your ticket to copy them."] : [],
+        ...w ? ["---", "### Warranty", w] : [],
+        "---", ...cat === OPTI_CATEGORY ? [await tx("opti_review")] : [await tx("vouch_note"), await tx("dm_thanks")]
+      ].join("\n"),
+      fields: receiptFields({ product: prod, tier, qty, subtotal: subtotal ?? paid, discount: discount || 0, code, total: paid, ref, order }),
+      ...oauthReady() ? { footer: { text: await tx("dm_account") } } : {}
+    }],
+    components: [{ type: 1, components: [
+      { type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${guildId}/${channelId}` },
+      ...oauthReady() ? [{ type: 2, style: 5, label: "My account", url: `${siteUrl()}/account#purchases` }] : []
+    ] }]
+  });
+}
+
+
+// ---------- Reseller packages: bulk orders at the reseller's asking price, then a deal in a private ticket ----------
+// Each product needs at least `min` pieces (5 by default). The reseller names the price per piece they want;
+// staff and the reseller bargain in the ticket. Deals are kept in the Vault with their status.
+var DEAL_DEFAULT = { on: true, min: 5 };
+async function dealSettings() { const v = await getJsonSetting("reseller_deal_cfg", null).catch(() => null); return { ...DEAL_DEFAULT, ...v || {} }; }
+async function dealList() { try { const v = JSON.parse(await getSetting("reseller_deals") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } }
+var dealHits = /* @__PURE__ */ new Map();
+async function handleResellerDeal(req, context) {
+  needLogin(req);
+  const cfg = await dealSettings();
+  if (!cfg.on) throw new HttpError(404, "Reseller packages are closed right now. Ask in our Discord.");
+  const b = await req.json().catch(() => ({}));
+  if (b.website) throw new HttpError(400, "Couldn't send your offer.");
+  const key = createHash("sha256").update("deal:" + (context.ip || "x")).digest("hex"), now = Date.now();
+  const hits = (dealHits.get(key) || []).filter((t) => now - t < 60 * 6e4);
+  if (hits.length >= 4) throw new HttpError(429, "You've sent a few offers already. Continue in your open ticket.");
+  const products = await shopProducts();
+  const raw = Array.isArray(b.lines) ? b.lines.slice(0, 20) : [];
+  if (!raw.length) throw new HttpError(400, "Add at least one product.");
+  const lines = [], seen = new Set();
+  for (const [i, l] of raw.entries()) {
+    const p = products.find((x) => x.category === l.category && x.product === l.product), t = p?.tiers.find((x) => x.tier === l.tier);
+    if (!t) throw new HttpError(400, `Line ${i + 1}: that product isn't available any more.`);
+    const k = `${l.category}\n${l.product}\n${l.tier}`;
+    if (seen.has(k)) throw new HttpError(400, `${l.product} (${l.tier}) is listed twice.`);
+    seen.add(k);
+    const qty = Math.floor(Number(l.qty));
+    if (!(qty >= cfg.min)) throw new HttpError(400, `${l.product} (${l.tier}): at least ${cfg.min} pieces.`);
+    if (qty > 10000) throw new HttpError(400, `${l.product} (${l.tier}): that's too many.`);
+    const ask = Math.round(Number(l.ask) * 100) / 100;
+    if (!(ask > 0)) throw new HttpError(400, `${l.product} (${l.tier}): enter the price you're asking per piece.`);
+    lines.push({ category: l.category, product: l.product, tier: l.tier, qty, ask, regular: t.price != null ? Number(t.price) : null });
+  }
+  const note = str(b.note, "Message", 1000, false);
+  const guild = await shopGuildId();
+  const member = await formCustomer(req, b.discord, guild);
+  await assertNotBlocked(member);
+  const offer = lines.reduce((a, l) => a + l.ask * l.qty, 0), regular = lines.every((l) => l.regular != null) ? lines.reduce((a, l) => a + l.regular * l.qty, 0) : null;
+  const th = await openThreadTicket("reseller", { id: String(member.id), username: String(member.username) }, `Package \xB7 ${lines.length} product${lines.length === 1 ? "" : "s"} \xB7 ${pesoShort(offer)}`, null);
+  if (!th) throw new HttpError(503, "Reseller tickets aren't set up yet. Please message our staff on Discord.");
+  const tbl = lines.map((l) => `**${md(l.product)}** \xB7 ${md(l.tier)}\n${l.qty} pcs \xD7 asking **${pesoShort(l.ask)}**${l.regular != null ? ` (regular ${pesoShort(l.regular)})` : ""} = **${pesoShort(l.ask * l.qty)}**`).join("\n\n");
+  const msg = ticketOpenMessage(th.ticket, th.cfg);
+  msg.embeds = [{
+    title: "Reseller package offer", color: 0xa78bfa,
+    description: cut(tbl, 3500),
+    fields: [
+      { name: "Their offer", value: `**${pesoShort(offer)}** for ${lines.reduce((a, l) => a + l.qty, 0)} pieces`, inline: true },
+      ...regular != null ? [{ name: "Regular price", value: `${pesoShort(regular)}${regular > 0 ? ` (${Math.round((1 - offer / regular) * 100)}% less)` : ""}`, inline: true }] : [],
+      ...note ? [{ name: "Message", value: cut(note, 1000), inline: false }] : [],
+      { name: "Reseller", value: `<@${member.id}>`, inline: false }
+    ],
+    footer: { text: `Ticket #${th.ticket.id} \xB7 agree the price here, then mark the deal in the Vault (Resellers)` }, timestamp: (/* @__PURE__ */ new Date()).toISOString()
+  }];
+  await discordSend("POST", `/channels/${th.threadId}/messages`, msg);
+  const deals = await dealList();
+  const deal = { id: (deals.reduce((a, d) => Math.max(a, d.id || 0), 0) || 0) + 1, userId: String(member.id), username: String(member.username), lines, offer: Math.round(offer * 100) / 100, regular, note, status: "talking", agreed: null, ticketId: th.ticket.id, threadId: th.threadId, at: (/* @__PURE__ */ new Date()).toISOString() };
+  await setSetting("reseller_deals", JSON.stringify([deal, ...deals].slice(0, 300)));
+  hits.push(now); dealHits.set(key, hits); if (dealHits.size > 5e3) dealHits.clear();
+  return json({ ok: true, url: `https://discord.com/channels/${guild}/${th.threadId}` });
+}
+async function handleDealAction(req, me) {
+  const b = await req.json().catch(() => ({}));
+  if (b.settings) {
+    const min = Math.floor(Number(b.settings.min));
+    if (!(min >= 1 && min <= 1000)) throw new HttpError(400, "Minimum pieces must be 1 to 1000.");
+    await setSetting("reseller_deal_cfg", JSON.stringify({ on: b.settings.on !== false, min }));
+    return json({ ok: true, settings: await dealSettings(), deals: await dealList() });
+  }
+  const deals = await dealList(), d = deals.find((x) => x.id === Number(b.id));
+  if (!d) throw new HttpError(404, "That deal no longer exists.");
+  if (b.action === "delete") { await setSetting("reseller_deals", JSON.stringify(deals.filter((x) => x !== d))); return json({ ok: true, deals: deals.filter((x) => x !== d) }); }
+  if (!["talking", "agreed", "paid", "done", "declined"].includes(b.status)) throw new HttpError(400, "Pick a status.");
+  d.status = b.status;
+  if (b.agreed !== undefined) { const a = b.agreed === "" || b.agreed == null ? null : Math.round(Number(b.agreed) * 100) / 100; if (a != null && !(a >= 0)) throw new HttpError(400, "Enter the agreed total."); d.agreed = a; }
+  d.by = me; d.updated = (/* @__PURE__ */ new Date()).toISOString();
+  await setSetting("reseller_deals", JSON.stringify(deals));
+  if (d.threadId) await discordSend("PATCH", `/channels/${d.threadId}`, { name: threadName("reseller", d.username, d.status === "done" ? "done" : d.status === "declined" ? "declined" : "pending") }).catch(() => {});
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Reseller deal #${d.id}`, admin: me, recipient: `@${d.username} (${d.userId})`, note: `${d.status}${d.agreed != null ? ` at ${pesoShort(d.agreed)}` : ""}` });
+  return json({ ok: true, deals });
+}
+
+// ---------- Customer history: one person's orders, deliveries, tickets and codes ----------
+// Used by the website's My account page (the customer's own) and the Vault's Customers page (staff).
+var KIND_NAME = { checkout: "Order", inquiry: "Question", concern: "Concern", giveaway: "Giveaway", warranty: "Warranty", reseller: "Reseller deal" };
+async function customerHistory(userId, staff = false) {
+  userId = String(userId || "");
+  if (!/^\d{17,20}$/.test(userId)) throw new HttpError(400, "That isn't a Discord user ID.");
+  const guild = await shopGuildId().catch(() => null);
+  const link = (ch) => ch && guild ? `https://discord.com/channels/${guild}/${ch}` : null;
+  const [orders, dls, tks, codes] = await Promise.all([
+    db.select().from(shopOrders).where(eq8(shopOrders.discordUserId, userId)).orderBy(desc3(shopOrders.id)).limit(100),
+    db.select({ id: auditLogs.id, code: auditLogs.code, item: auditLogs.item, qty: auditLogs.qty, price: auditLogs.price, recipient: auditLogs.recipient, webOrderId: auditLogs.webOrderId, admin: auditLogs.admin, createdAt: auditLogs.createdAt, vouchId: vouches.id, stars: vouches.stars })
+      .from(auditLogs).leftJoin(vouches, eq8(vouches.orderLogId, auditLogs.id))
+      .where(and4(eq8(auditLogs.type, "DISPENSE"), sql3`${auditLogs.recipient} like ${"%(" + userId + ")"}`)).orderBy(desc3(auditLogs.id)).limit(200),
+    db.select({ id: tickets.id, kind: tickets.kind, threadId: tickets.threadId, subject: tickets.subject, orderRef: tickets.orderRef, status: tickets.status, createdAt: tickets.createdAt, closedAt: tickets.closedAt, userName: tickets.userName }).from(tickets).where(eq8(tickets.userId, userId)).orderBy(desc3(tickets.id)).limit(100),
+    db.select().from(discountCodes).where(eq8(discountCodes.userId, userId)).orderBy(desc3(discountCodes.id)).limit(50)
+  ]);
+  const now = Date.now(), wcfg = await warrantySettings();
+  const wsAll = await Promise.all(dls.map((d) => warrantyStatus(d, wcfg)));
+  const refOf = new Map(orders.map((o) => [o.id, o.ref]));
+  const keysOf = new Map();
+  if (!staff && dls.length) {
+    const ks = await db.select({ log: stockKeys.dispensedLogId, value: stockKeys.value }).from(stockKeys).where(inArray(stockKeys.dispensedLogId, dls.map((d) => d.id))).orderBy(asc4(stockKeys.id)).catch(() => []);
+    for (const k of ks) { if (!keysOf.has(k.log)) keysOf.set(k.log, []); keysOf.get(k.log).push(k.value); }
+  }
+  const delivered = dls.map((d, i) => ({
+    warranty: { state: wsAll[i].state, why: wsAll[i].why, until: wsAll[i].endsAt },
+    category: String(d.item || "").split(" / ")[0], product: String(d.item || "").split(" / ")[1], tier: String(d.item || "").split(" / ").slice(2).join(" / "),
+    ref: orderRef(d), item: d.item, qty: d.qty, price: d.price != null ? Number(d.price) : null, at: manilaTime(d.createdAt),
+    noVouch: isOpti(d.item) || void 0, vouched: d.vouchId != null, stars: d.stars || null,
+    order: d.webOrderId ? refOf.get(d.webOrderId) || null : null,
+    ...staff ? { id: d.id, by: d.admin, webOrderId: d.webOrderId } : { keys: keysOf.get(d.id) || [] }
+  }));
+  const byOrder = new Map(); dls.forEach((d) => { if (d.webOrderId) byOrder.set(d.webOrderId, (byOrder.get(d.webOrderId) || 0) + 1); });
+  const orderList = orders.map((o) => ({
+    ...staff ? { id: o.id, note: o.note } : {},
+    ref: o.ref, placed: manilaTime(o.createdAt),
+    status: orderStatus(o), done: (o.items || []).filter((l) => l.delivered).length,
+    items: (o.items || []).map((l) => ({ product: l.product, tier: l.tier, category: l.category, qty: l.qty, delivered: !!l.delivered })),
+    total: Number(o.total), discount: Number(o.discount), code: o.discountCode,
+    ticket: o.status === "open" ? link(o.channelId) : null
+  }));
+  const tkOrd = await orderStatusByTicket(tks.map((t) => t.id)).catch(() => new Map());
+  const ticketList = tks.map((t) => ({
+    ...staff ? { id: t.id, threadId: t.threadId } : {},
+    kind: t.kind, kindName: KIND_NAME[t.kind] || "Ticket", subject: t.subject || "", orderRef: t.orderRef, status: t.status, orderStatus: tkOrd.get(t.id) || null,
+    opened: manilaTime(t.createdAt), closed: t.closedAt ? manilaTime(t.closedAt) : null, url: t.status === "open" ? link(t.threadId) : null
+  }));
+  const codeList = codes.map((c) => {
+    const used = c.maxUses != null && c.uses >= c.maxUses, expired = c.expiresAt && c.expiresAt.getTime() < now;
+    return { ...staff ? { id: c.id } : {}, code: c.code, label: codeLabel(c), source: c.source || null, expires: c.expiresAt ? manilaTime(c.expiresAt) : null, status: !c.active ? "off" : used ? "used" : expired ? "expired" : "ready" };
+  });
+  const spent = delivered.reduce((a, d) => a + (d.price || 0), 0);
+  // The name to show: the newest one we have on record.
+  const nameFrom = orders[0]?.discordName?.replace(/^@/, "") || tks[0]?.userName || (dls[0]?.recipient || "").replace(/\s*\(\d+\)$/, "") || null;
+  return {
+    name: nameFrom,
+    stats: { spent, purchases: delivered.length, orders: orderList.length, openOrders: orderList.filter((o) => o.status === "pending").length, tickets: ticketList.length, openTickets: ticketList.filter((t) => t.status === "open").length, vouches: delivered.filter((d) => d.vouched).length, codesReady: codeList.filter((c) => c.status === "ready").length, since: [orders.at(-1)?.createdAt, tks.at(-1)?.createdAt, dls.at(-1)?.createdAt].filter(Boolean).sort((a, b) => a - b)[0] ? manilaTime([orders.at(-1)?.createdAt, tks.at(-1)?.createdAt, dls.at(-1)?.createdAt].filter(Boolean).sort((a, b) => a - b)[0]) : null },
+    orders: orderList, deliveries: delivered, tickets: ticketList, codes: codeList
+  };
+}
+// Website: My account (the logged-in customer only).
+async function handleAccount(req) {
+  if (!oauthReady()) throw new HttpError(404, "Accounts aren't turned on.");
+  const w = readWho(req);
+  if (!w) throw new HttpError(401, "Please continue with Discord to see your account.");
+  const [h, member, rc] = await Promise.all([customerHistory(w.id), shopGuildId().then((g) => resolveCustomer(w.id, g)).catch(() => null), resellerSettings().catch(() => null)]);
+  const [referral, points] = await Promise.all([referralView(w.id).catch(() => ({ on: false })), pointsView(w.id).catch(() => ({ on: false }))]);
+  return json({
+    user: { username: w.username, display: w.display, avatar: w.avatar },
+    inServer: !!member, reseller: member && rc ? isReseller(member, rc) : false,
+    ...h, name: undefined, referral, points
+  });
+}
+// Vault: everyone who has ordered, been delivered to or opened a ticket, newest first.
+async function handleCustomers(req) {
+  const q = String(new URL(req.url).searchParams.get("q") || "").trim().toLowerCase();
+  const [orders, tks, dls, bl] = await Promise.all([
+    db.select({ id: shopOrders.discordUserId, name: shopOrders.discordName, total: shopOrders.total, status: shopOrders.status, at: shopOrders.createdAt }).from(shopOrders).orderBy(desc3(shopOrders.id)).limit(3000),
+    db.select({ id: tickets.userId, name: tickets.userName, status: tickets.status, at: tickets.createdAt }).from(tickets).orderBy(desc3(tickets.id)).limit(3000),
+    db.select({ recipient: auditLogs.recipient, price: auditLogs.price, at: auditLogs.createdAt }).from(auditLogs).where(eq8(auditLogs.type, "DISPENSE")).orderBy(desc3(auditLogs.id)).limit(5000),
+    blockList().catch(() => [])
+  ]);
+  const map = new Map();
+  const get = (id, name, at) => {
+    if (!id || !/^\d{17,20}$/.test(id)) return null;
+    let c = map.get(id);
+    if (!c) map.set(id, c = { id, name: null, spent: 0, spentMonth: 0, purchases: 0, orders: 0, openOrders: 0, tickets: 0, openTickets: 0, last: 0 });
+    if (!c.name && name) c.name = String(name).replace(/^@/, "");
+    if (at && at.getTime() > c.last) c.last = at.getTime();
+    return c;
+  };
+  orders.forEach((o) => { const c = get(o.id, o.name, o.at); if (c) { c.orders++; if (o.status === "open") c.openOrders++; } });
+  tks.forEach((t) => { const c = get(t.id, t.name, t.at); if (c) { c.tickets++; if (t.status === "open") c.openTickets++; } });
+  const month = manilaParts().day.slice(0, 7);
+  dls.forEach((d) => { const m = String(d.recipient || "").match(/^(.*?)\s*\((\d{17,20})\)$/); if (!m) return; const c = get(m[2], m[1], d.at); if (c) { c.purchases++; c.spent += Number(d.price || 0); if (manilaParts(d.at).day.slice(0, 7) === month) c.spentMonth += Number(d.price || 0); } });
+  let list = [...map.values()].map((c) => ({ ...c, blocked: !!blockedEntry(bl, { id: c.id, username: c.name || "" }), lastAt: c.last ? manilaTime(new Date(c.last)) : null }));
+  if (q) list = list.filter((c) => (c.name || "").toLowerCase().includes(q.replace(/^@/, "")) || c.id.includes(q));
+  list.sort((a, b) => b.last - a.last);
+  return json({ customers: list.slice(0, 500), total: map.size });
+}
+// Owner only: delete one entry from a customer's history, or everything about them (for test accounts).
+// Drafts a Discord post for the sale running in the website pop-up: the discount, until when, the products it covers
+// with old and new prices (capped prices included), the minimum purchase and the cap. Staff check it and post it.
+var pesoS = (n) => peso(n).replace(".00", "");
+async function handleSaleDraft() {
+  const promo = await promoSettings();
+  const ends = promo.endsAt ? new Date(promo.endsAt) : null;
+  if (!promo.on || !promo.title || (ends && ends.getTime() < Date.now())) throw new HttpError(400, "There's no pop-up running right now. Turn one on in Promos & theme first.");
+  const title = String(promo.title).replace(/\{name\}/g, promo.name || "").trim();
+  const c = promo.reward !== "wheel" && promo.code ? await findCode(promo.code) : null;
+  const site = siteUrl();
+  const link = /^https?:/.test(promo.link || "") ? promo.link : site + (promo.link || "/shop");
+  const until = (d) => manilaTime(d);
+  const lines = [];
+  const facts = [];
+  let note = null;
+  if (promo.reward === "wheel") {
+    lines.push("Spin the discount wheel on our website for a code.");
+  } else if (!c) {
+    note = promo.code ? `The code ${promo.code} doesn't exist yet, so prices aren't listed.` : "This pop-up has no code, so prices aren't listed.";
+    if (promo.text) lines.push(String(promo.text).replace(/\{name\}/g, promo.name || ""));
+  } else {
+    if (codeProblem(c)) note = codeProblem(c);
+    const v = Number(c.value), pct = c.kind === "percent";
+    const cap = pct && c.maxDiscount != null ? Number(c.maxDiscount) : null;
+    const allowed = new Set(Array.isArray(c.products) ? c.products : []);
+    const deal = (price) => { let off = pct ? price * v / 100 : v; if (cap != null) off = Math.min(off, cap); off = Math.min(off, price); return Math.round((price - off) * 100) / 100; };
+    lines.push(`# ${pct ? `${v}% OFF` : `${pesoS(v)} OFF`}`);
+    lines.push(`Use code \`${c.code}\` at checkout.`);
+    const end = c.expiresAt || ends;
+    if (end) lines.push(`-# Ends ${until(end)} (PH time)`);
+    const { products } = await loadProducts();
+    const byCat = new Map();
+    for (const p of products) {
+      const tiers = p.tiers.filter((t) => Number(t.price) > 0 && codeCovers(allowed, { category: p.category, product: p.product, tier: t.tier }));
+      if (!tiers.length) continue;
+      if (!byCat.has(p.category)) byCat.set(p.category, []);
+      byCat.get(p.category).push({ name: p.product, tiers: tiers.map((t) => ({ tier: t.tier, was: Number(t.price), now: deal(Number(t.price)) })) });
+    }
+    const body = [];
+    let shown = 0, total = 0;
+    for (const [cat, prods] of byCat) for (const p of prods) total++;
+    for (const [cat, prods] of byCat) {
+      const block = [`### ${cat}`];
+      for (const p of prods) {
+        block.push(`**${p.name}**`);
+        for (const t of p.tiers) block.push(`- ${t.tier} \xB7 ~~${pesoS(t.was)}~~ \u2192 **${pesoS(t.now)}**`);
+      }
+      const next = [...body, ...block].join("\n");
+      if (next.length > 2300) break;
+      body.push(...block); shown += prods.length;
+    }
+    if (body.length) lines.push("---", ...body);
+    if (shown < total) lines.push(`-# \u2026and ${total - shown} more in the shop.`);
+    if (!total) lines.push("---", "Applies to selected products. See the shop for prices.");
+    if (c.minPurchase != null) facts.push(`**Minimum purchase:** ${pesoS(Number(c.minPurchase))}`);
+    if (cap != null) facts.push(`**Discount cap:** up to ${pesoS(cap)} off per order`);
+    if (c.maxUses != null) facts.push(`**Limited:** ${Math.max(0, c.maxUses - c.uses)} uses left`);
+    if (!allowed.size) facts.push("**Covers:** every product");
+    if (facts.length) lines.push("---", ...facts);
+  }
+  const image = promo.image ? (/^https?:/.test(promo.image) ? promo.image : site + promo.image) : "";
+  const data = {
+    title: title.slice(0, 200),
+    body: lines.join("\n").slice(0, 3e3),
+    image, color: "#ff5a7a",
+    footer: `${SHOP_NAME} \xB7 Prices in PHP${ends ? ` \xB7 Until ${until(ends)}` : ""}`.slice(0, 200),
+    inside: true,
+    buttons: [{ type: "link", label: (promo.button || "Shop now").slice(0, 80), url: link }, { type: "products", label: "Browse here", style: "secondary" }]
+  };
+  return json({ data, name: `Sale: ${title}`.slice(0, 80), note });
+}
+// Owner: load one table from the Netlify backup (export-db.mjs makes one JSON file per table).
+async function handleRestoreTable(req, me) {
+  const b = await req.json().catch(() => null);
+  if (!b || typeof b.table !== "string" || !Array.isArray(b.rows)) throw new HttpError(400, "Send { table, rows }.");
+  const t = ALL_TABLES.find((x) => tableNameD1(x) === b.table);
+  if (!t) return json({ ok: true, skipped: true, inserted: 0 });
+  if (b.first) await db.delete(t);
+  const rows = b.rows.map((r) => rowFromBackupD1(t, r));
+  let inserted = 0;
+  try {
+    for (const part of chunks(rows, 200)) inserted += (await db.insert(t).values(part).onConflictDoNothing().returning({ one: sql3`1` })).length;
+  } catch (e) {
+    console.error("restore", b.table, e);
+    throw new HttpError(400, `Couldn't restore ${b.table.replace(/_/g, " ")}: ${String(e && e.message || e).replace(/^.*?:\s*/, "").slice(0, 120)}. Check that you picked the files from the same export.`);
+  }
+  if (b.last) await db.insert(auditLogs).values({ type: "IMPORT", item: `Restore: ${b.table}`, admin: me, note: `${b.total || inserted} rows from the Netlify backup` }).catch(() => {});
+  return json({ ok: true, inserted });
+}
+async function handleCustomerWipe(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const uid = String(b.userId || "");
+  if (!/^\d{17,20}$/.test(uid)) throw new HttpError(400, "That isn't a Discord user ID.");
+  const like = sql3`${auditLogs.recipient} like ${"%(" + uid + ")"}`;
+  const restock = !!b.restock;
+  const dropLogs = async (ids) => {
+    if (!ids.length) return;
+    if (restock) await db.update(stockKeys).set({ dispensedLogId: null, dispensedAt: null }).where(inArray(stockKeys.dispensedLogId, ids));
+    else await db.delete(stockKeys).where(inArray(stockKeys.dispensedLogId, ids));
+    await db.delete(vouches).where(inArray(vouches.orderLogId, ids)).catch(() => {});
+    await db.delete(auditLogs).where(inArray(auditLogs.id, ids));
+  };
+  const id = Number(b.id) || 0;
+  if (b.part === "order") {
+    const [o] = await db.select().from(shopOrders).where(and4(eq8(shopOrders.id, id), eq8(shopOrders.discordUserId, uid))).limit(1);
+    if (!o) throw new HttpError(404, "That order is already gone.");
+    await db.delete(shopOrders).where(eq8(shopOrders.id, o.id));
+  } else if (b.part === "delivery") {
+    const [d] = await db.select({ id: auditLogs.id }).from(auditLogs).where(and4(eq8(auditLogs.id, id), eq8(auditLogs.type, "DISPENSE"), like)).limit(1);
+    if (!d) throw new HttpError(404, "That purchase is already gone.");
+    await dropLogs([d.id]);
+  } else if (b.part === "ticket") {
+    const [t] = await db.select().from(tickets).where(and4(eq8(tickets.id, id), eq8(tickets.userId, uid))).limit(1);
+    if (!t) throw new HttpError(404, "That ticket is already gone.");
+    if (t.threadId && t.status === "open") await discordSend("DELETE", `/channels/${t.threadId}`).catch(() => {});
+    await db.delete(ticketFiles).where(eq8(ticketFiles.ticketId, t.id)).catch(() => {});
+    await db.delete(tickets).where(eq8(tickets.id, t.id));
+  } else if (b.part === "code") {
+    await db.delete(discountCodes).where(and4(eq8(discountCodes.id, id), eq8(discountCodes.userId, uid)));
+  } else if (b.part === "all") {
+    const logs = await db.select({ id: auditLogs.id }).from(auditLogs).where(and4(eq8(auditLogs.type, "DISPENSE"), like));
+    await dropLogs(logs.map((l) => l.id));
+    const tks = await db.select().from(tickets).where(eq8(tickets.userId, uid));
+    for (const t of tks) if (t.threadId && t.status === "open") await discordSend("DELETE", `/channels/${t.threadId}`).catch(() => {});
+    if (tks.length) { await db.delete(ticketFiles).where(inArray(ticketFiles.ticketId, tks.map((t) => t.id))).catch(() => {}); await db.delete(tickets).where(eq8(tickets.userId, uid)); }
+    await db.delete(shopOrders).where(eq8(shopOrders.discordUserId, uid));
+    await db.delete(discountCodes).where(eq8(discountCodes.userId, uid));
+    await db.delete(rewards).where(eq8(rewards.userId, uid)).catch(() => {});
+    await db.delete(giveawayEntries).where(eq8(giveawayEntries.userId, uid)).catch(() => {});
+    await db.delete(settings).where(sql3`${settings.key} like ${"gw_claim:%:" + uid}`).catch(() => {});
+  } else throw new HttpError(400, "Pick what to remove.");
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Customer ${uid}`, admin: me, note: b.part === "all" ? `Wiped everything${restock ? ", keys back in stock" : ""}` : `Removed a ${b.part}${restock ? ", keys back in stock" : ""}` });
+  return json({ ok: true });
+}
+// Owner only: the keys of each of a customer's deliveries (the same keys they see on their website account).
+async function handleCustomerKeys(req) {
+  const id = String(new URL(req.url).searchParams.get("id") || "");
+  if (!/^\d{17,20}$/.test(id)) throw new HttpError(400, "That isn't a Discord user ID.");
+  const logs = await db.select({ id: auditLogs.id }).from(auditLogs).where(and4(eq8(auditLogs.type, "DISPENSE"), sql3`${auditLogs.recipient} like ${"%(" + id + ")"}`)).orderBy(desc3(auditLogs.id)).limit(200);
+  const out = {};
+  for (const part of chunks(logs.map((l) => l.id), 90)) {
+    const ks = await db.select({ id: stockKeys.id, log: stockKeys.dispensedLogId, value: stockKeys.value }).from(stockKeys).where(inArray(stockKeys.dispensedLogId, part)).orderBy(asc4(stockKeys.id));
+    for (const k of ks) (out[k.log] = out[k.log] || []).push({ id: k.id, value: k.value });
+  }
+  return json({ keys: out });
+}
+async function handleCustomerOne(req) {
+  const id = String(new URL(req.url).searchParams.get("id") || "");
+  const [h, member, rc, bl] = await Promise.all([customerHistory(id, true), shopGuildId().then((g) => resolveCustomer(id, g)).catch(() => null), resellerSettings().catch(() => null), blockList().catch(() => [])]);
+  const blk = blockedEntry(bl, member || { id, username: h.name || "" });
+  const pc = await pointsSettings().catch(() => ({ on: false })), pts = pc.on ? await pointsFor(id, pc).catch(() => null) : null;
+  const [[refs]] = await Promise.all([db.select({ n: sql3`count(*)`.mapWith(Number), done: sql3`count(*) filter (where ${rewards.code} like 'done:%')`.mapWith(Number) }).from(rewards).where(and4(eq8(rewards.kind, "referral"), eq8(rewards.userId, id)))]);
+  return json({ id, ...h, points: pts, referrals: refs, member: member ? { username: member.username, display: member.display, avatar: member.avatar } : null, inServer: !!member, reseller: member && rc ? isReseller(member, rc) : false, blocked: blk ? { note: blk.note || "" } : null });
+}
+
+// ---------- Daily report and unpaid-order reminders (run by the scheduled upkeep) ----------
+async function opsSettings() {
+  const [ch, hour, remind, dm, dmt] = await Promise.all([getSetting("report_channel_id"), getSetting("report_hour"), getSetting("remind_hours"), getSetting("dm_delivery"), getSetting("dm_ticket")]);
+  return { reportChannelId: isId2(ch) ? ch : null, reportHour: Number.isFinite(Number(hour)) && hour !== null && hour !== "" ? Number(hour) : 9, remindHours: Number(remind) || 0, dmDelivery: dm !== "0", dmTicket: dmt !== "0" };
+}
+var manilaParts = (d = /* @__PURE__ */ new Date()) => { const m = new Date(d.getTime() + 8 * 36e5); return { day: m.toISOString().slice(0, 10), hour: m.getUTCHours() }; };
+async function dailyReport(force = false) {
+  const ops = await opsSettings();
+  if (!ops.reportChannelId) return false;
+  const nowP = manilaParts();
+  if (!force && (nowP.hour !== ops.reportHour || await getSetting("report_last") === nowP.day)) return false;
+  const since = new Date(Date.now() - 864e5);
+  const [[sales], openOrders, [tk], [vs], lowLimit] = await Promise.all([
+    db.select({ total: sql3`coalesce(sum(${auditLogs.price}), 0)`.mapWith(Number), n: sql3`count(*)`.mapWith(Number) }).from(auditLogs).where(and4(salesOnly(), gt2(auditLogs.createdAt, since))),
+    db.select({ ref: shopOrders.ref, total: shopOrders.total, createdAt: shopOrders.createdAt, channelId: shopOrders.channelId }).from(shopOrders).where(eq8(shopOrders.status, "open")).orderBy(asc4(shopOrders.createdAt)).limit(10),
+    db.select({ n: sql3`count(*)`.mapWith(Number) }).from(tickets).where(eq8(tickets.status, "open")),
+    db.select({ n: sql3`count(*)`.mapWith(Number), avg: sql3`coalesce(avg(${vouches.stars}), 0)`.mapWith(Number) }).from(vouches).where(gt2(vouches.createdAt, since)),
+    getSetting("lowstock_threshold")
+  ]);
+  const low = (await cmdLowStock()).embeds?.[0]?.description || "Nothing is running low.";
+  const apps = (await resellerApps()).filter((a) => a.status === "pending").length;
+  const age = (d) => { const h = Math.round((Date.now() - d.getTime()) / 36e5); return h < 24 ? `${h}h` : `${Math.round(h / 24)}d`; };
+  const fields = [
+    { name: "Last 24 hours", value: `**${pesoShort(Math.round(sales.total))}** from ${sales.n} deliver${sales.n === 1 ? "y" : "ies"}\n${vs.n} vouch${vs.n === 1 ? "" : "es"}${vs.n ? ` \xB7 ${vs.avg.toFixed(1)}\u2605 average` : ""}`, inline: true },
+    { name: "Waiting on you", value: `${openOrders.length} open website order${openOrders.length === 1 ? "" : "s"}\n${tk.n} open ticket${tk.n === 1 ? "" : "s"}${apps ? `\n${apps} reseller application${apps === 1 ? "" : "s"}` : ""}`, inline: true },
+    ...openOrders.length ? [{ name: "Oldest open orders", value: cut(openOrders.slice(0, 5).map((o) => `\`${o.ref}\` ${pesoShort(Number(o.total))} \xB7 ${age(o.createdAt)}${o.channelId ? ` \xB7 <#${o.channelId}>` : ""}`).join("\n"), 1024) }] : [],
+    { name: `Low stock (${Number(lowLimit) || 3} or fewer)`, value: cut(low, 1024) }
+  ];
+  const r = await discordSend("POST", `/channels/${ops.reportChannelId}/messages`, { allowed_mentions: { parse: [] }, embeds: [{ title: `Daily report \xB7 ${nowP.day}`, color: BRAND_COLOR, fields, footer: { text: "seershop Vault" }, timestamp: (/* @__PURE__ */ new Date()).toISOString() }] });
+  if (r.ok && !force) await setSetting("report_last", nowP.day);
+  return r.ok;
+}
+async function unpaidReminders() {
+  const ops = await opsSettings();
+  if (!(ops.remindHours > 0)) return 0;
+  let done = [];
+  try { done = JSON.parse(await getSetting("reminded_orders") || "[]"); } catch {}
+  const rows = await db.select({ id: shopOrders.id, ref: shopOrders.ref, channelId: shopOrders.channelId, discordUserId: shopOrders.discordUserId, total: shopOrders.total }).from(shopOrders)
+    .where(and4(eq8(shopOrders.status, "open"), lt2(shopOrders.createdAt, new Date(Date.now() - ops.remindHours * 36e5)), gt2(shopOrders.createdAt, new Date(Date.now() - 14 * 864e5)))).limit(20);
+  let n = 0;
+  for (const o of rows) {
+    if (done.includes(o.id) || !o.channelId) continue;
+    const r = await discordSend("POST", `/channels/${o.channelId}/messages`, { content: `<@${o.discordUserId}> Just checking in: your order \`${o.ref}\` (${pesoShort(Number(o.total))}) is still waiting. Need help paying? Reply here and staff will help. Changed your mind? Tell us and we'll close it.`, allowed_mentions: { users: [o.discordUserId] } });
+    if (r.ok || r.status === 404) { done.push(o.id); n++; }
+  }
+  if (n) await setSetting("reminded_orders", JSON.stringify(done.slice(-2e3)));
+  return n;
+}
+async function handleOpsSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const hour = Math.floor(Number(b.reportHour));
+  if (!(hour >= 0 && hour <= 23)) throw new HttpError(400, "Pick an hour for the report.");
+  const remind = Math.floor(Number(b.remindHours) || 0);
+  if (remind < 0 || remind > 168) throw new HttpError(400, "Reminders must be between 0 and 168 hours.");
+  const ch = String(b.reportChannelId || "");
+  await setSetting("report_channel_id", isId2(ch) ? ch : "");
+  await setSetting("report_hour", String(hour));
+  await setSetting("remind_hours", String(remind));
+  if (typeof b.dmDelivery === "boolean") await setSetting("dm_delivery", b.dmDelivery ? "1" : "0");
+  if (typeof b.dmTicket === "boolean") await setSetting("dm_ticket", b.dmTicket ? "1" : "0");
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Reports and reminders", admin: me, note: `Report ${isId2(ch) ? `at ${hour}:00` : "off"}, reminders ${remind ? `after ${remind}h` : "off"}` });
+  if (b.test && isId2(ch)) { if (!await dailyReport(true)) throw new HttpError(502, "Saved, but the test report couldn't be posted. Check the bot can send messages in that channel."); }
+  return json({ ok: true, ...await opsSettings() });
+}
+async function handleResellersGet() {
+  const cfg = await resellerSettings();
+  const { products } = await loadProducts();
+  return json({ settings: cfg, apps: await resellerApps(), deals: (await dealList()).map((d) => ({ ...d, at: manilaTime(new Date(d.at)) })), dealCfg: await dealSettings(), blocklist: await blockList(), products: products.map((p) => ({ category: p.category, product: p.product, tiers: p.tiers.map((t) => ({ tier: t.tier, price: t.price, bundleQty: t.bundleQty })) })) });
+}
+async function handleResellersSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const users = (Array.isArray(b.users) ? b.users : String(b.users || "").split(/[\n,]+/)).map((u) => String(u).trim().replace(/^@+/, "")).filter(Boolean).slice(0, 500);
+  if (users.some((u) => u.length > 40)) throw new HttpError(400, "A reseller name is too long.");
+  const prices = {};
+  for (const [k, v] of Object.entries(b.prices && typeof b.prices === "object" ? b.prices : {})) {
+    if (v === "" || v == null) continue;
+    const n = Number(v);
+    if (!Number.isFinite(n) || n <= 0 || n > 1e7) throw new HttpError(400, "Reseller prices must be more than 0.");
+    if (String(k).split("\n").length === 3) prices[String(k).slice(0, 300)] = Math.round(n * 100) / 100;
+  }
+  const minQty = Math.max(1, Math.min(1e4, Math.floor(Number(b.minQty) || 1)));
+  const roleId = isId2(String(b.roleId || "")) ? String(b.roleId) : null;
+  const v = { on: !!b.on, roleId, users, minQty, prices };
+  await setSetting("resellers", JSON.stringify(v));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Reseller prices", admin: me, note: `${v.on ? "On" : "Off"}, ${Object.keys(prices).length} price(s), ${users.length} reseller(s)${roleId ? " + role" : ""}` });
+  return json({ ok: true, settings: v });
+}
+
+// ---------- Live updates: a tiny summary the Vault checks every few seconds to see if anything changed ----------
+async function handlePulse() {
+  const [[o], [t], [l], [k]] = await Promise.all([
+    db.select({ max: sql3`coalesce(max(${shopOrders.id}), 0)`.mapWith(Number), open: sql3`count(*) filter (where ${shopOrders.status} = 'open')`.mapWith(Number), n: sql3`count(*)`.mapWith(Number) }).from(shopOrders),
+    db.select({ max: sql3`coalesce(max(${tickets.id}), 0)`.mapWith(Number), open: sql3`count(*) filter (where ${tickets.status} = 'open')`.mapWith(Number) }).from(tickets),
+    db.select({ max: sql3`coalesce(max(${auditLogs.id}), 0)`.mapWith(Number) }).from(auditLogs),
+    db.select({ n: sql3`count(*) filter (where ${stockKeys.dispensedLogId} is null and ${stockKeys.dispensedAt} is null)`.mapWith(Number) }).from(stockKeys)
+  ]);
+  return json({ orders: { max: o.max, open: o.open, sig: `${o.max}:${o.open}:${o.n}` }, tickets: { max: t.max, open: t.open, sig: `${t.max}:${t.open}` }, logs: `${l.max}:${k.n}` }, 200, { "Cache-Control": "no-store" });
+}
+// ---------- Bot check: reads the bot's real setup from Discord and says what to fix ----------
+var interactionsUrl = () => `${siteUrl()}/api/discord/interactions`;
+async function handleBotCheck(req) {
+  const checks = [];
+  const add = (id, ok, title, detail, fix) => checks.push({ id, ok, title, detail, ...fix ? { fix } : {} });
+  const pk = (Netlify.env.get("DISCORD_PUBLIC_KEY") || "").trim();
+  if (!botToken()) { add("token", false, "Bot token", "DISCORD_BOT_TOKEN is missing in Cloudflare (Worker → Settings → Variables and Secrets)."); return json({ checks }); }
+  const me = await discordGet("/users/@me").catch(() => null);
+  if (!me || me.status !== 200) { add("token", false, "Bot token", "Discord didn't accept the bot token. Copy a fresh one from the Developer Portal (Bot, Reset Token) into DISCORD_BOT_TOKEN, then redeploy."); return json({ checks }); }
+  add("token", true, "Bot token", `Signed in as ${me.data.username}.`);
+  const app = await discordGet("/applications/@me").catch(() => null);
+  const a = app?.status === 200 ? app.data : null;
+  if (!a) add("app", false, "Application", "Couldn't read the bot's application settings.");
+  else {
+    add("key", !!pk && pk.toLowerCase() === String(a.verify_key || "").toLowerCase(), "Public key",
+      !pk ? "DISCORD_PUBLIC_KEY is missing in Cloudflare (Worker \u2192 Settings \u2192 Variables and Secrets). Copy the Public Key from the Developer Portal (General Information), then redeploy."
+        : pk.toLowerCase() === String(a.verify_key || "").toLowerCase() ? "Matches the Developer Portal." : "DISCORD_PUBLIC_KEY in Cloudflare doesn't match the Developer Portal's Public Key. Copy it again, then redeploy.");
+    const want = interactionsUrl(), have = a.interactions_endpoint_url || "";
+    add("endpoint", have === want, "Interactions endpoint", have === want ? `Buttons and commands go to ${want}.`
+      : have ? `It's set to ${have}, but it must be ${want}. Buttons and commands can't reach the shop until this is fixed.` : `It's empty, so Discord doesn't send button clicks or commands anywhere. It must be ${want}.`,
+      have === want ? null : { action: "endpoint", label: "Fix it for me" });
+    const f = Number(a.flags || 0);
+    add("members", (f & (1 << 14 | 1 << 15)) !== 0, "Server Members Intent", (f & (1 << 14 | 1 << 15)) ? "On." : "Off. Turn it on in the Developer Portal (Bot, Privileged Gateway Intents). Checkout and boost rewards need it to find members.");
+    add("content", (f & (1 << 18 | 1 << 19)) !== 0, "Message Content Intent", (f & (1 << 18 | 1 << 19)) ? "On." : "Off. Turn it on in the Developer Portal (Bot, Privileged Gateway Intents), or customer messages show blank in Vault tickets.");
+  }
+  let guild = null;
+  try { guild = await shopGuildId(); } catch {}
+  add("guild", !!guild, "In your server", guild ? "The bot is in your server." : "The bot isn't in any server. Invite it with the invite link.");
+  if (guild && a) {
+    const c = await discordGet(`/applications/${a.id}/guilds/${guild}/commands`).catch(() => null);
+    const n = Array.isArray(c?.data) ? c.data.length : 0;
+    const wantN = (await allCommands()).length;
+    add("commands", n >= wantN, "Slash commands", n >= wantN ? `${n} commands are set up.` : n ? `${n} of ${wantN} are set up.` : "Not set up yet.", n >= wantN ? null : { action: "commands", label: "Set them up" });
+  }
+  const tk = await ticketSettings();
+  const set = Object.entries(tk.channels).filter(([, v]) => v).map(([k]) => TICKET_KINDS[k]);
+  add("tickets", set.length > 0, "Ticket channels", set.length ? `Set for ${set.join(", ")}.` : "None set, so tickets open in the channel where the button was pressed. Set them in Discord settings, Tickets.");
+  const here = siteOrigin(req), apex = here.replace("://www.", "://"), www = here.includes("://www.") ? here : here.replace("://", "://www.");
+  const redirects = [...new Set([`${www}/api/auth/discord/callback`, `${apex}/api/auth/discord/callback`, `${siteUrl()}/api/auth/discord/callback`])].filter((u) => !/localhost|127\./.test(u));
+  add("login", oauthReady(), "Website login (Continue with Discord)", (oauthReady() ? "On. " : "Off: add DISCORD_CLIENT_SECRET in Cloudflare. ") + `In the Developer Portal → OAuth2 → Redirects, add each of these exactly (no spaces, no slash at the end), then Save Changes: ${redirects.join("  ·  ")}`);
+  return json({ checks, invite: a ? `https://discord.com/oauth2/authorize?client_id=${a.id}&permissions=361045814288&scope=bot+applications.commands` : null });
+}
+async function handleBotFix(req) {
+  const b = await req.json().catch(() => ({}));
+  if (b.action === "commands") { const r = await syncCommands(true); if (!r.ok) throw new HttpError(502, `Couldn't set up the commands: ${r.error}`); return json({ ok: true }); }
+  if (b.action === "endpoint") {
+    // Discord checks the address by sending it a test, so this only works on the live site.
+    const r = await discordSend("PATCH", "/applications/@me", { interactions_endpoint_url: interactionsUrl() });
+    if (!r.ok) throw new HttpError(502, `Discord didn't accept ${interactionsUrl()}: ${r.data?.message || r.status}. Check DISCORD_PUBLIC_KEY matches the Developer Portal, redeploy, then try again.`);
+    return json({ ok: true });
+  }
+  throw new HttpError(400, "Unknown fix.");
+}
+// ---------- Custom commands: the owner's own slash commands, each replying with a card ----------
+var CMD_NAME_RE = /^[a-z0-9_-]{1,32}$/;
+async function customCommands() {
+  try { const v = JSON.parse(await getSetting("custom_commands") || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+// Built-in commands can be turned off, re-described or made staff-only from the Vault.
+var builtinOverrides = () => getJsonSetting("builtin_cmds", {}).catch(() => ({}));
+async function builtinCommands() {
+  const o = await builtinOverrides();
+  return COMMANDS.filter((c) => o[c.name]?.on !== false).map((c) => {
+    const x = o[c.name] || {}, { default_member_permissions, ...rest } = c;
+    const staff = typeof x.staff === "boolean" ? x.staff : !!default_member_permissions;
+    return { ...rest, description: x.description || c.description, ...staff ? { default_member_permissions: STAFF_PERMS } : {} };
+  });
+}
+async function allCommands() {
+  const custom = (await customCommands()).filter((c) => c.on !== false).map((c) => ({ type: 1, contexts: [0], name: c.name, description: c.description, ...c.staff ? { default_member_permissions: STAFF_PERMS } : {} }));
+  return [...await builtinCommands(), ...custom];
+}
+async function handleBuiltinSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const names = new Set(COMMANDS.map((c) => c.name)), out = {};
+  for (const [name, x] of Object.entries(b.commands || {})) {
+    if (!names.has(name) || !x || typeof x !== "object") continue;
+    const description = str(x.description, `/${name} description`, 100, false);
+    out[name] = { on: x.on !== false, staff: !!x.staff, ...description ? { description } : {} };
+  }
+  await setSetting("builtin_cmds", JSON.stringify(out));
+  const r = await syncCommands(true);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Built-in commands", admin: me, note: `${Object.values(out).filter((x) => x.on === false).length} turned off` });
+  return json({ ok: true, synced: !!r.ok, syncError: r.ok ? null : r.error });
+}
+async function handleCustomCommandsSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const list = Array.isArray(b.commands) ? b.commands : [];
+  if (list.length > 20) throw new HttpError(400, "You can have up to 20 custom commands.");
+  const builtin = new Set(COMMANDS.map((c) => c.name)), seen = new Set(), out = [];
+  for (const [i, c] of list.entries()) {
+    const name = String(c?.name || "").trim().toLowerCase().replace(/^\//, "");
+    if (!CMD_NAME_RE.test(name)) throw new HttpError(400, `Command ${i + 1}: use 1 to 32 lowercase letters, numbers, - or _ (no spaces).`);
+    if (builtin.has(name)) throw new HttpError(400, `/${name} is a built-in command. Pick another name.`);
+    if (seen.has(name)) throw new HttpError(400, `/${name} is listed twice.`);
+    seen.add(name);
+    const description = str(c.description, `/${name} description`, 100);
+    let card;
+    try { card = cleanCard(c.card); } catch (e) { throw new HttpError(400, `/${name}: ${e.message}`); }
+    out.push({ name, description, private: c.private !== false, on: c.on !== false, staff: !!c.staff, card });
+  }
+  await setSetting("custom_commands", JSON.stringify(out));
+  const r = await syncCommands(true).catch((e) => ({ ok: false, error: e.message }));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Custom commands", admin: me, note: `Saved ${out.length} command(s)` });
+  return json({ ok: true, commands: out, synced: !!r.ok, syncError: r.ok ? null : r.error });
+}
+async function syncCommands(force = false) {
+  const COMMANDS_NOW = await allCommands();
+  const want = JSON.stringify(COMMANDS_NOW);
+  const guild = await shopGuildId();
+  if (!force && await getSetting("commands_synced") === guild + want) return { ok: true, skipped: true };
+  const r = await discordSend("PUT", `/applications/${await botUserId()}/guilds/${guild}/commands`, COMMANDS_NOW);
+  if (!r.ok) return { ok: false, error: r.data?.message || `Discord answered ${r.status}` };
+  await setSetting("commands_synced", guild + want);
+  return { ok: true };
+}
+// What each built-in command does, shown in the Vault.
+var COMMAND_HELP = {
+  claim: "Gives boosters every reward code they've earned. Only works in the boosts channel. Only they see the reply.",
+  codes: "Lists the member's own unused reward codes (vouch and boost codes), with what each one gives.",
+  shop: "Buttons to the shop, PC Optimization and the FAQ.",
+  stock: "What's in stock right now, by category. Green = in stock, red = out of stock.",
+  order: "Looks up one of the member's own orders by Transaction ID, with a Copy keys button.",
+  ticket: "Buttons to open a private ticket (only the ticket types that have a channel set).",
+  help: "Lists every command.",
+  orders: "Staff only. Open website orders, oldest first, with links to their tickets.",
+  lowstock: "Staff only. Products at or below your low-stock number, sold out first.",
+  customer: "Staff only. A member's orders, money spent, vouches, unused codes, open tickets, and whether they're a reseller or blocked.",
+  close: "Staff only. Closes the ticket thread it's used in and saves the transcript."
+};
+async function handleCommandSync() {
+  const r = await syncCommands(true);
+  if (!r.ok) throw new HttpError(502, `Couldn't update the commands: ${r.error}`);
+  return json({ ok: true, commands: (await allCommands()).map((c) => c.name) });
+}
+async function editOriginalData(i, data) {
+  try {
+    await fetch(`${DISCORD_API}/webhooks/${i.application_id}/${i.token}/messages/@original`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(styleMsg({ allowed_mentions: { parse: [] }, components: [], ...data })), signal: AbortSignal.timeout(8e3) });
+  } catch {}
+}
+var linkBtn = (label, url) => ({ type: 2, style: 5, label, url });
+async function cmdCodes(uid) {
+  const now = /* @__PURE__ */ new Date();
+  const rows = await db.select().from(discountCodes).where(and4(eq8(discountCodes.userId, uid), eq8(discountCodes.active, true))).orderBy(desc3(discountCodes.id)).limit(40);
+  const left = rows.filter((c) => !codeProblem(c, now));
+  if (!left.length) return { content: "You have no unused reward codes. You get one after vouching for an order, and for boosting the server." };
+  return { content: `**Your unused codes** (each works once, only with your Discord account)\n` + left.slice(0, 15).map((c) => `\`${c.code}\` \xB7 ${rewardText(c)}`).join("\n"), components: [{ type: 1, components: [linkBtn("Shop", `${siteUrl()}/shop`)] }] };
+}
+// /stock: one column. Each category, then its products as sub-bullets with a coloured dot:
+// green = more than 5, yellow = 1 to 5, red = out of stock. Products that show price only have no dot.
+async function cmdStock() {
+  const { products } = await loadProducts();
+  const byCat = new Map();
+  for (const p of products) {
+    // The dot is the stock status, whatever each tier shows in Discord (Price only included).
+    const tiers = p.tiers.filter((t) => !t.hidden);
+    if (!byCat.has(p.category)) byCat.set(p.category, []);
+    if (!tiers.length) continue;
+    const counted = tiers.filter((t) => !t.bundleOf && typeof t.stock === "number");
+    const n = counted.reduce((a, t) => a + Math.max(0, t.stock), 0);
+    const any = tiers.some((t) => t.inStock), always = tiers.some((t) => t.stock === null && t.inStock);
+    const dot = !any ? "\u{1F534}" : always || n > 5 ? "\u{1F7E2}" : "\u{1F7E1}";
+    byCat.get(p.category).push(`- ${dot} ${md(p.product)}`);
+  }
+  const blocks = [...byCat].map(([cat, lines]) => `**${md(cat)}**\n${lines.join("\n")}`);
+  let desc = "", left = 0;
+  for (const b of blocks) { if ((desc + "\n\n" + b).length > 3900) { left++; continue; } desc += (desc ? "\n\n" : "") + b; }
+  if (left) desc += `\n\n\u2026and ${left} more categor${left === 1 ? "y" : "ies"} on the website.`;
+  return { embeds: [{ title: await tx("stock_title"), color: BRAND_COLOR, description: desc || await tx("stock_empty"), footer: { text: await tx("stock_legend") } }], components: [{ type: 1, components: [linkBtn("Shop", `${siteUrl()}/shop`)] }] };
+}
+async function cmdOrder(uid, text) {
+  const key = parseOrderRef(text || "");
+  if (!key) return { content: await tx("order_bad") };
+  const [o] = await db.select({ id: auditLogs.id, code: auditLogs.code, item: auditLogs.item, qty: auditLogs.qty, recipient: auditLogs.recipient, createdAt: auditLogs.createdAt, type: auditLogs.type, vouchId: vouches.id }).from(auditLogs).leftJoin(vouches, eq5(vouches.orderLogId, auditLogs.id)).where("code" in key ? eq5(auditLogs.code, key.code) : eq5(auditLogs.id, key.id)).limit(1);
+  if (!o || o.type !== "DISPENSE" || recipientId(o.recipient) !== uid) return { content: await tx("order_none") };
+  const btns = o.code ? [{ type: 2, style: 2, label: "Copy keys", custom_id: `key:copy:${o.code}` }] : [];
+  return { embeds: [{ title: `Order ${orderRef(o)}`, color: BRAND_COLOR, fields: [
+    { name: "Item", value: cut(md(o.item || "-"), 1020), inline: true }, { name: "Quantity", value: String(o.qty || 1), inline: true },
+    { name: "Date", value: manilaTime(o.createdAt), inline: true }, ...isOpti(o.item) ? [] : [{ name: "Vouch", value: o.vouchId != null ? "Done, thank you!" : "Not yet", inline: true }]
+  ] }], components: btns.length ? [{ type: 1, components: btns }] : [] };
+}
+async function cmdOrders(guildId) {
+  const rows = await db.select({ ref: shopOrders.ref, total: shopOrders.total, discordName: shopOrders.discordName, channelId: shopOrders.channelId, createdAt: shopOrders.createdAt }).from(shopOrders).where(eq8(shopOrders.status, "open")).orderBy(asc4(shopOrders.createdAt)).limit(20);
+  if (!rows.length) return { content: "No open website orders. All caught up!" };
+  const age = (d) => { const h = Math.round((Date.now() - d.getTime()) / 36e5); return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
+  return { embeds: [{ title: `Open website orders (${rows.length})`, color: BRAND_COLOR, description: cut(rows.map((o) => `\`${o.ref}\` **${pesoShort(Number(o.total))}** \xB7 ${md(String(o.discordName || ""))} \xB7 ${age(o.createdAt)}${o.channelId ? ` \xB7 <#${o.channelId}>` : ""}`).join("\n"), 4e3) }] };
+}
+async function cmdLowStock() {
+  const limit = Number(await getSetting("lowstock_threshold")) || 3;
+  const rows = await db.select({ category: catalogItems.category, product: catalogItems.product, tier: catalogItems.tier, available: sql3`count(${stockKeys.id}) filter (where ${stockKeys.dispensedLogId} is null and ${stockKeys.dispensedAt} is null)`.mapWith(Number) })
+    .from(catalogItems).leftJoin(stockKeys, eq8(stockKeys.itemId, catalogItems.id)).where(and4(eq8(catalogItems.stockMode, "auto"), eq8(catalogItems.hidden, false), isNull2(catalogItems.bundleQty))).groupBy(catalogItems.id);
+  const low = rows.filter((r) => r.available <= limit).sort((a, b) => a.available - b.available);
+  if (!low.length) return { content: `Nothing is at ${limit} keys or fewer.` };
+  return { embeds: [{ title: `Low stock (${limit} or fewer)`, color: 0xffb547, description: cut(low.map((r) => `${r.available === 0 ? "\u{1F534}" : "\u{1F7E1}"} **${md(r.product)}** \xB7 ${md(r.tier)} (${md(r.category)}): ${r.available === 0 ? "sold out" : `${r.available} left`}`).join("\n"), 4e3) }] };
+}
+async function cmdCustomer(id, resolved) {
+  if (!/^\d{17,20}$/.test(id)) return { content: "Pick a member." };
+  const u = resolved?.users?.[id];
+  const [orders, vs, tk, codes, rc, bl] = await Promise.all([
+    db.select({ code: auditLogs.code, id: auditLogs.id, item: auditLogs.item, price: auditLogs.price, createdAt: auditLogs.createdAt }).from(auditLogs).where(and4(eq8(auditLogs.type, "DISPENSE"), sql3`${auditLogs.recipient} like ${"%(" + id + ")"}`)).orderBy(desc3(auditLogs.id)).limit(200),
+    db.select({ stars: vouches.stars }).from(vouches).where(eq8(vouches.discordUserId, id)),
+    db.select({ id: tickets.id, threadId: tickets.threadId, kind: tickets.kind }).from(tickets).where(and4(eq8(tickets.userId, id), eq8(tickets.status, "open"))),
+    db.select().from(discountCodes).where(and4(eq8(discountCodes.userId, id), eq8(discountCodes.active, true))),
+    resellerSettings(), blockList()
+  ]);
+  const spent = orders.reduce((a, o) => a + Number(o.price || 0), 0), avg = vs.length ? (vs.reduce((a, v) => a + v.stars, 0) / vs.length).toFixed(1) : null;
+  const unused = codes.filter((c) => !codeProblem(c));
+  const blocked = bl.find((x) => x.id === id || (u && x.name && x.name.toLowerCase() === String(u.username).toLowerCase()));
+  const tags = [isReseller({ id, username: u?.username || "", roles: resolved?.members?.[id]?.roles || [] }, rc) ? "Reseller" : null, blocked ? "Blocked" : null].filter(Boolean);
+  return { embeds: [{ title: u ? String(u.global_name || u.username) : "Member", color: blocked ? 0xff6b6b : BRAND_COLOR, description: `<@${id}>${tags.length ? " \xB7 " + tags.join(" \xB7 ") : ""}${blocked?.note ? `\nBlocked: ${md(blocked.note)}` : ""}`, fields: [
+    { name: "Orders", value: `${orders.length} \xB7 ${pesoShort(Math.round(spent))}`, inline: true },
+    { name: "Vouches", value: vs.length ? `${vs.length} \xB7 ${avg}\u2605` : "None", inline: true },
+    { name: "Unused codes", value: String(unused.length), inline: true },
+    { name: "Recent orders", value: cut(orders.slice(0, 5).map((o) => `\`${orderRef(o)}\` ${md(o.item || "")} \xB7 ${manilaTime(o.createdAt)}`).join("\n") || "None", 1024), inline: false },
+    { name: "Open tickets", value: tk.length ? tk.map((t) => `<#${t.threadId}> (${TICKET_KINDS[t.kind] || t.kind})`).join(", ") : "None", inline: false }
+  ] }] };
+}
+async function handleCommand(i, context) {
+  const user = i.member?.user || i.user, name = i.data?.name;
+  const eph = (data) => Response.json({ type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, ...data } });
+  const later = (job) => { context.waitUntil(job().then((d) => editOriginalData(i, d)).catch(async (e) => { console.error("command", name, e); await editOriginalData(i, { content: "Something went wrong. Please try again in a minute." }); })); return Response.json({ type: 5, data: { flags: 64 } }); };
+  if (!user || !i.guild_id) return eph({ content: "Please use this command inside the server." });
+  const uid = String(user.id);
+  const ov = (await builtinOverrides())[name];
+  if (ov && ov.on === false) return eph({ content: "That command is turned off." });
+  if (ov && ov.staff && !await isStaffMember(i).catch(() => false)) return eph({ content: "That command is for staff only." });
+  if (name === "claim") {
+    const ch = await getSetting("boost_channel_id");
+    if (isId2(ch) && i.channel_id !== ch) return eph({ content: `Use \`/claim\` in <#${ch}>.` });
+    context.waitUntil(boostClaim(i).catch(async (e) => { console.error("claim", e); await editOriginal(i.application_id, i.token, "Something went wrong. Please try again in a minute."); }));
+    return Response.json({ type: 5, data: { flags: 64 } });
+  }
+  if (STAFF_CMDS.has(name)) {
+    if (!isStaffMember(i, (await ticketSettings().catch(() => ({}))).staffRoleId)) return eph({ content: "Only staff can use this command." });
+    if (name === "orders") return later(() => cmdOrders(i.guild_id));
+    if (name === "lowstock") return later(() => cmdLowStock());
+    if (name === "customer") return later(() => cmdCustomer(String(i.data?.options?.find((o) => o.name === "member")?.value || ""), i.data?.resolved));
+    if (name === "close") return later(async () => {
+      const [t] = await db.select({ id: tickets.id, status: tickets.status }).from(tickets).where(eq8(tickets.threadId, String(i.channel_id))).limit(1);
+      if (!t) return { content: "Use `/close` inside a ticket thread." };
+      if (t.status === "closed") return { content: "This ticket is already closed." };
+      await closeTicket(t.id, String(user.global_name || user.username));
+      return { content: `Ticket #${t.id} closed. The transcript is saved in the Vault.` };
+    });
+  }
+  if (name === "codes") return later(() => cmdCodes(uid));
+  if (name === "stock") return later(() => cmdStock());
+  if (name === "order") return later(() => cmdOrder(uid, i.data?.options?.find((o) => o.name === "transaction_id")?.value));
+  if (name === "shop") return eph({ content: "**Shop**\nBrowse products, pick a tier and check out on the website.", components: [{ type: 1, components: [linkBtn("Open the shop", `${siteUrl()}/shop`), linkBtn("PC Optimization", `${siteUrl()}/optimization`), linkBtn("FAQ", `${siteUrl()}/faq`)] }] });
+  if (name === "ticket") {
+    const cfg = await ticketSettings();
+    const kinds = Object.keys(TICKET_KINDS).filter((k) => cfg.channels[k]);
+    if (!kinds.length) return eph({ content: "Tickets aren't set up yet. Please message staff." });
+    return eph({ content: "**What do you need help with?**", components: [{ type: 1, components: kinds.map((k) => ({ type: 2, style: k === "checkout" ? 1 : 2, label: TICKET_KINDS[k], custom_id: `tk:open:${k}` })) }] });
+  }
+  if (name === "help") return eph({ content: [
+    "**Commands**",
+    ...(await customCommands().catch(() => [])).filter((c) => c.on !== false && !c.staff).map((c) => `\`/${c.name}\` ${c.description}`),
+    "`/shop` Open the shop", "`/stock` See what's in stock", "`/order` Look up one of your orders and copy its keys",
+    "`/ticket` Open a support ticket", "`/codes` See your unused reward codes", "`/claim` Claim your server boost reward codes",
+    ...isStaffMember(i, (await ticketSettings().catch(() => ({}))).staffRoleId) ? ["", "**Staff**", "`/orders` Open website orders", "`/lowstock` Products running low", "`/customer` A member's orders, vouches and codes", "`/close` Close the ticket you're in"] : [],
+    "", "-# Boost rewards: 1 code per boost, then 1 more for every 30 days you keep boosting. Every code works once."
+  ].join("\n") });
+  const custom = (await customCommands()).find((c) => c.name === name && c.on !== false);
+  if (custom?.staff && !isStaffMember(i, (await ticketSettings().catch(() => ({}))).staffRoleId)) return eph({ content: "Only staff can use this command." });
+  if (custom) {
+    const msg = buildCard(custom.card, i.guild_id);
+    return Response.json({ type: 4, data: { ...msg, flags: msg.flags | (custom.private ? 64 : 0) } });
+  }
+  return eph({ content: "This command isn't available anymore." });
+}
+
+// ---------- Forms for the Question and Concern buttons ----------
+var SUPPORT_TOPICS = {
+  inquiry: ["A product", "Prices or promos", "Payment", "An order I placed", "PC Optimization", "Something else"],
+  concern: ["My key or account doesn't work", "I haven't received my order", "Wrong item", "Payment problem", "A staff member or another customer", "Something else"]
+};
+var askWhere = (title, text, url, here) => ({ flags: 64, allowed_mentions: { parse: [] }, embeds: [{ title, description: text, color: BRAND_COLOR }],
+  components: [{ type: 1, components: [{ type: 2, style: 5, label: "Open website", url }, here] }] });
+var pickOne = (label, id, options, placeholder) => ({ type: 18, label, component: { type: 3, custom_id: id, placeholder, required: true, options: options.map((o) => ({ label: o, value: o })) } });
+function supportForm(kind) {
+  if (kind === "concern") return { custom_id: "tk:new:concern", title: "Report a concern", components: [
+    pickOne("What is it about?", "topic", SUPPORT_TOPICS.concern, "Choose one"),
+    { type: 18, label: "Transaction ID (if it's about an order)", description: "On your receipt, like K7QM-4X2P-9HTA", component: { type: 4, custom_id: "ref", style: 1, max_length: 20, required: false } },
+    { type: 18, label: "What happened?", component: { type: 4, custom_id: "subject", style: 2, min_length: 5, max_length: 1000, required: true } }
+  ] };
+  return { custom_id: "tk:new:inquiry", title: "Ask a question", components: [
+    pickOne("What is it about?", "topic", SUPPORT_TOPICS.inquiry, "Choose one"),
+    { type: 18, label: "Your question", component: { type: 4, custom_id: "subject", style: 2, min_length: 5, max_length: 1000, required: true } }
+  ] };
+}
+async function supportFields(kind, vals, uid) {
+  const f = [{ name: "About", value: cut(vals.topic, 200), inline: true }];
+  const ref = String(vals.ref || "").trim();
+  if (ref) {
+    const d = await findDeliveryFor(ref, uid).catch(() => null);
+    f.push({ name: "Transaction ID", value: `\`${cut(ref.replace(/`/g, ""), 20)}\``, inline: true });
+    f.push({ name: "Order", value: d && !d.notYours ? `${cut(d.item, 200)}, ${manilaTime(d.createdAt)}` : "Not found for this customer", inline: false });
+  }
+  f.push({ name: kind === "concern" ? "What happened" : "Question", value: cut(vals.subject, 1024), inline: false });
+  return f;
+}
+
+// ---------- Ordering inside Discord: a private panel with a cart ----------
+// The cart is remembered per member for 2 hours (setting cart:<user id>). Every click redraws the same private message.
+var CART_MAX = 5, CART_MS = 2 * 36e5, PAY_WITH = ["GCash", "PayPal"];
+async function cartGet(uid) {
+  const c = await getJsonSetting(`cart:${uid}`, null);
+  return c && Date.now() - (c.at || 0) < CART_MS ? { items: [], code: "", cat: "", pid: 0, tier: "", ...c } : { items: [], code: "", cat: "", pid: 0, tier: "" };
+}
+var cartSave = (uid, c) => setSetting(`cart:${uid}`, JSON.stringify({ ...c, at: Date.now() }));
+var cartDrop = (uid) => db.delete(settings).where(eq8(settings.key, `cart:${uid}`));
+var canBuy = (t) => (t.webBuy ?? t.inStock) && t.price != null;
+async function cartProducts() {
+  return (await shopProducts()).map((p) => ({ ...p, tiers: p.tiers.filter(canBuy) })).filter((p) => p.tiers.length);
+}
+async function cartPanel(c, member, note = "") {
+  const all = await cartProducts();
+  const cats = [...new Set(all.map((p) => p.category))].slice(0, 25);
+  if (!cats.includes(c.cat)) { c.cat = cats.length === 1 ? cats[0] : ""; c.pid = 0; c.tier = ""; }
+  const list = all.filter((p) => p.category === c.cat).slice(0, 25);
+  const p = list.find((x) => x.id === c.pid) || null;
+  if (!p) { c.pid = 0; c.tier = ""; }
+  if (p && p.tiers.length === 1) c.tier = p.tiers[0].tier;
+  const t = p && p.tiers.find((x) => x.tier === c.tier) || null;
+  if (!t) c.tier = "";
+  const full = c.items.length >= CART_MAX;
+  const select = (id, placeholder, options, disabled) => ({ type: 1, components: [{ type: 3, custom_id: id, placeholder, disabled: disabled || !options.length, options: options.length ? options : [{ label: "Nothing here yet", value: "-" }] }] });
+  const inner = [text2(`## Place an order\nPick an item and add it to your order. You can add up to ${CART_MAX} different items. PC Optimization is a separate order.`)];
+  if (note) inner.push(text2(`**${note}**`));
+  inner.push(
+    select("cart:cat", "1. Choose a category", cats.map((x) => ({ label: cut(x, 100), value: cut(x, 100), default: x === c.cat }))),
+    select("cart:prod", c.cat ? "2. Choose a product" : "2. Choose a category first", list.map((x) => {
+      const low = Math.min(...x.tiers.map((y) => y.price));
+      return { label: cut(x.product, 100), value: String(x.id), description: x.tiers.length > 1 ? `${x.tiers.length} options from ${pesoShort(low)}` : `${x.tiers[0].tier} \xB7 ${pesoShort(low)}`, default: x.id === c.pid };
+    })),
+    select("cart:tier", p ? "3. Choose an option" : "3. Choose a product first", (p ? p.tiers : []).slice(0, 25).map((x) => ({ label: cut(x.tier, 100), value: cut(x.tier, 100), description: `${pesoShort(x.price)}${x.stock != null && x.showStock !== false ? ` \xB7 ${x.stock} left` : ""}`, default: x.tier === c.tier })))
+  );
+  if (p && p.summary) inner.push(text2(`-# ${cut(p.summary, 200)}`));
+  inner.push({ type: 1, components: [{ type: 2, style: 1, label: full ? "Your order is full" : t ? cut(`Add ${t.tier} to order`, 80) : "Add to order", custom_id: "cart:add", disabled: !t || full }] });
+  inner.push(divider());
+  let q = null, problem = "";
+  if (c.items.length) {
+    try { q = await buildQuote(c.items, cleanCodeText(c.code), member); } catch (e) { problem = e instanceof HttpError ? e.message : "Couldn't work out the total. Please try again."; }
+    if (q && q.code?.userId && q.code.userId !== member.id) { problem = `The code ${q.code.code} belongs to another account.`; c.code = ""; q = await buildQuote(c.items, null, member); }
+    else if (q && q.codeError) { problem = q.codeError; c.code = ""; }
+  }
+  if (!c.items.length) inner.push(text2("### Your order\nNothing added yet."));
+  else {
+    const lines = q ? q.lines : c.items;
+    inner.push(text2(`### Your order\n${lines.map((l) => `${l.qty} \xD7 **${md(l.product)}** \xB7 ${md(l.tier)}${l.line != null ? `, ${peso(l.line)}` : ""}`).join("\n")}`));
+    if (q) inner.push(text2([...q.discount ? [`Subtotal: ${peso(q.subtotal)}`, `Coupon \`${q.code.code}\`: \u2212${peso(q.discount)}`] : [], `**Total: ${peso(q.total)}**`].join("\n")));
+    if (problem) inner.push(text2(`**${problem}**`));
+    inner.push(select("cart:del", "Remove an item", c.items.map((l, k) => ({ label: cut(`${l.qty} \xD7 ${l.product} \xB7 ${l.tier}`, 100), value: String(k) }))));
+  }
+  inner.push({ type: 1, components: [
+    { type: 2, style: 2, label: q?.code ? "Change coupon" : "Add coupon", custom_id: "cart:code", disabled: !c.items.length },
+    { type: 2, style: 3, label: "Confirm order", custom_id: "cart:go", disabled: !q },
+    { type: 2, style: 4, label: "Cancel", custom_id: "cart:x" }
+  ] });
+  const tosCh = await getSetting("verify_channel_id");
+  inner.push(text2(`-# By confirming, you accept our Terms of Service${isId2(tosCh) ? ` in <#${tosCh}>` : ""}.`));
+  return { flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: [{ type: 17, keep: true, ...accent("#6fd3ff"), components: inner }] };
+}
+var cartNote = (title, text, buttons = []) => ({ flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: [{ type: 17, keep: true, ...accent("#6fd3ff"), components: [text2(`## ${title}\n${text}`), ...buttons.length ? [{ type: 1, components: buttons }] : []] }] });
+async function handleCartInteraction(i, context) {
+  const id = i.data?.custom_id || "";
+  if (!id.startsWith("cart:")) return null;
+  const user = i.member?.user, act = id.split(":")[1];
+  if (!user || !i.guild_id) return Response.json({ type: 4, data: { flags: 64, content: "Please use this inside the server." } });
+  const uid = String(user.id), member = { id: uid, username: String(user.username), roles: (i.member.roles || []).map(String) };
+  const pick = String(i.data?.values?.[0] || "");
+  // Forms have to open at once, so nothing is looked up first.
+  if (i.type === 3 && act === "add") return Response.json({ type: 9, data: { custom_id: "cart:addok", title: "Add to your order", components: [
+    { type: 18, label: "How many?", component: { type: 4, custom_id: "qty", style: 1, value: "1", min_length: 1, max_length: 2, required: true } }] } });
+  if (i.type === 3 && act === "code") return Response.json({ type: 9, data: { custom_id: "cart:codeok", title: "Add a coupon", components: [
+    { type: 18, label: "Discount code", description: "One coupon per order. Leave it empty to remove it.", component: { type: 4, custom_id: "code", style: 1, max_length: 40, required: false } }] } });
+  if (i.type === 3 && act === "go") return Response.json({ type: 9, data: { custom_id: "cart:gook", title: "Confirm your order", components: [
+    pickOne("How will you pay?", "pay", PAY_WITH, "Choose one"),
+    { type: 18, label: "Note for staff (optional)", component: { type: 4, custom_id: "note", style: 2, max_length: 300, required: false } }] } });
+  const vals = modalValues(i.data?.components);
+  context.waitUntil((async () => {
+    try {
+      if (act === "x") { await cartDrop(uid); return await editOriginalData(i, cartNote("Order cancelled", "Nothing was ordered. Press Purchase to start again.")); }
+      const settings2 = await getCheckoutSettings();
+      if (!settings2.enabled) return await editOriginalData(i, cartNote("Orders are paused", "We're not taking orders right now. Please check back later."));
+      await assertNotBlocked(member);
+      const c = await cartGet(uid);
+      let note = "";
+      if (act === "cat") { c.cat = pick; c.pid = 0; c.tier = ""; }
+      else if (act === "prod") { c.pid = Number(pick) || 0; c.tier = ""; }
+      else if (act === "tier") c.tier = pick;
+      else if (act === "p") { const p = (await cartProducts()).find((x) => x.id === Number(id.split(":")[2])); if (p) { c.cat = p.category; c.pid = p.id; c.tier = ""; } else note = "That product just sold out."; }
+      else if (act === "del") c.items.splice(Number(pick) || 0, 1);
+      else if (act === "codeok") c.code = String(vals.code || "").trim().slice(0, 40);
+      else if (act === "addok") {
+        const n = Number(String(vals.qty || "").trim());
+        const p = (await cartProducts()).find((x) => x.id === c.pid), t = p?.tiers.find((x) => x.tier === c.tier);
+        if (!p || !t) note = "That option just sold out. Please choose another.";
+        else if (!Number.isInteger(n) || n < 1 || n > MAX_QTY) note = `Enter a quantity from 1 to ${MAX_QTY}.`;
+        else {
+          const next = c.items.map((x) => ({ ...x }));
+          const same = next.find((x) => x.category === p.category && x.product === p.product && x.tier === t.tier);
+          if (same) same.qty += n; else next.push({ category: p.category, product: p.product, tier: t.tier, qty: n });
+          if (next.length > CART_MAX) note = `Your order can have up to ${CART_MAX} different items.`;
+          else try { await priceCart(next); c.items = next; c.tier = ""; note = "Added to your order."; } catch (e) { note = e instanceof HttpError ? e.message : "Couldn't add that. Please try again."; }
+        }
+      } else if (act === "gook") {
+        if (!c.items.length) note = "Your order is empty.";
+        else {
+          // The cart is taken first, so a double click can't order twice. It comes back if something goes wrong.
+          await cartDrop(uid);
+          try {
+            const ipHash = createHash("sha256").update("checkout:discord:" + uid).digest("hex");
+            const [{ n }] = await db.select({ n: sql2`count(*)`.mapWith(Number) }).from(shopOrders).where(and2(eq4(shopOrders.ipHash, ipHash), gt(shopOrders.createdAt, new Date(Date.now() - 15 * 6e4))));
+            if (n >= ORDERS_PER_IP) throw new HttpError(429, "You've placed several orders in a few minutes. Please continue in your open ticket.");
+            const pay = PAY_WITH.includes(vals.pay) ? vals.pay : PAY_WITH[0];
+            const r = await placeOrder({ items: c.items, codeText: cleanCodeText(c.code), note: String(vals.note || "").trim().slice(0, 300), payment: pay, member, guildId: String(i.guild_id), ipHash, settings: settings2, source: "discord", hereId: i.channel_id ? String(i.channel_id) : null });
+            return await editOriginalData(i, cartNote("Order placed", `Your ticket is open: <#${r.channelId}>\nPay and get your order there.\n\n**Order:** \`${r.ref}\`\n**Total:** ${peso(r.total)}`, [
+              { type: 2, style: 5, label: "Go to my ticket", url: r.ticketUrl }, { type: 2, style: 5, label: "Order status", url: `${siteUrl()}/track?id=${encodeURIComponent(r.ref)}` }]));
+          } catch (e) { if (!(e instanceof HttpError)) console.error("discord order", e); note = e instanceof HttpError ? e.message : "Something went wrong. Please try again."; }
+        }
+      }
+      const panel = await cartPanel(c, member, note);
+      await cartSave(uid, c);
+      await editOriginalData(i, panel);
+    } catch (e) {
+      if (!(e instanceof HttpError)) console.error("cart", e);
+      await editOriginalData(i, cartNote("Couldn't continue", e instanceof HttpError ? e.message : "Something went wrong. Press Purchase to try again."));
+    }
+  })());
+  // From a private message the panel replaces it; from a public post it opens as a new private message.
+  return Response.json(i.message && !(i.message.flags & 64) ? { type: 5, data: { flags: 64 } } : { type: 6 });
+}
+
+// ---------- Vault: give the member role to everyone already in the server ----------
+// Works in small batches so it stays within Cloudflare's and Discord's limits; the Vault keeps calling until it's done.
+async function handleMemberRole(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const roleId = String(b.roleId || "");
+  if (!isId2(roleId)) throw new HttpError(400, "Choose the role to give.");
+  const guild = await shopGuildId();
+  const after = /^\d{1,20}$/.test(String(b.after || "")) ? String(b.after) : "0";
+  const r = await discordGet(`/guilds/${guild}/members?limit=1000&after=${after}`);
+  if (r.status !== 200 || !Array.isArray(r.data)) throw new HttpError(502, r.status === 403 ? "Discord won't show the member list. Turn on Server Members Intent in the Developer Portal → Bot, then try again." : "Couldn't read the member list. Please try again in a minute.");
+  const people = r.data.filter((m) => !m.user?.bot), need = people.filter((m) => !(m.roles || []).includes(roleId));
+  const last = r.data.length ? String(r.data[r.data.length - 1].user.id) : after;
+  const morePages = r.data.length === 1000;
+  if (b.check) return json({ ok: true, members: people.length, missing: need.length, next: morePages ? last : null });
+  let done = 0, wait = 0, cursor = after, failed = 0;
+  for (const m of need.slice(0, 20)) {
+    const x = await discordSend("PUT", `/guilds/${guild}/members/${m.user.id}/roles/${roleId}`);
+    if (x.status === 429) { wait = Math.min(30, Math.ceil(Number(x.data?.retry_after) || 5)); break; }
+    if (x.status === 403) throw new HttpError(400, "The bot can't give that role. In Server Settings → Roles, move the bot's role above it and give the bot Manage Roles.");
+    if (x.ok) done++; else failed++;
+    cursor = String(m.user.id);
+  }
+  const left = need.filter((m) => BigInt(m.user.id) > BigInt(cursor)).length;
+  const next = left ? cursor : morePages ? last : null;
+  if (done && !next) await db.insert(auditLogs).values({ type: "CATALOG", item: "Member role", admin: me, note: "Given to the members already in the server" });
+  return json({ ok: true, done, failed, wait, next });
+}
+
+// ---------- Discord buttons: tickets and boost rewards ----------
+async function handleSupportInteraction(i, context) {
+  const id = i.data?.custom_id || "";
+  if (!id.startsWith("tk:") && !id.startsWith("boost:")) return null;
+  const user = i.member?.user || i.user;
+  const eph = (content, components = []) => Response.json({ type: 4, data: { content, flags: 64, components, allowed_mentions: { parse: [] } } });
+  if (i.type === 3 && id.startsWith("boost:claim")) {
+    context.waitUntil(boostClaim(i).catch(async (e) => { console.error("boost claim", e); await editOriginal(i.application_id, i.token, "Something went wrong. Please try again in a minute."); }));
+    return Response.json({ type: 5, data: { flags: 64 } });
+  }
+  if (!user) return eph("Please use this inside the server.");
+  if (i.type === 3 && id === "tk:form:inquiry") return Response.json({ type: 9, data: supportForm("inquiry") });
+  if (i.type === 3 && id.startsWith("tk:open:")) {
+    const kind = id.split(":")[2];
+    const bl = await Promise.race([blockList(), new Promise((r) => setTimeout(() => r([]), 700))]).catch(() => []);
+    if (blockedEntry(bl, user)) return eph(await tx("tk_blocked"));
+    if (!TICKET_KINDS[kind]) return eph("This button isn't set up anymore.");
+    const open = await Promise.race([
+      db.select({ threadId: tickets.threadId }).from(tickets).where(and4(eq8(tickets.userId, String(user.id)), eq8(tickets.kind, kind), eq8(tickets.status, "open"))).limit(1).then((r) => r[0]),
+      new Promise((r) => setTimeout(() => r(null), 900))
+    ]).catch(() => null);
+    // Purchase and Question: the member chooses the website or a ticket here. The ticket always starts with a form.
+    if (kind === "checkout" && await checkoutOpen().catch(() => false)) return Response.json({ type: 4, data: askWhere("How would you like to order?",
+      "**On the website:** browse everything, with pictures and full details.\n**Here in Discord:** pick your items, add a coupon, and your ticket opens right away.",
+      `${siteUrl()}/shop`, { type: 2, style: 3, label: "Order here", custom_id: "cart:open" }) });
+    if (kind === "inquiry") return Response.json({ type: 4, data: askWhere("Where would you like to ask?",
+      "**On the website:** read the FAQ first, then send your question there.\n**Here in Discord:** fill out a short form and a private ticket opens.",
+      `${siteUrl()}/faq#ask`, { type: 2, style: 3, label: "Ask here", custom_id: "tk:form:inquiry" }) });
+    if (kind === "concern") return Response.json({ type: 9, data: supportForm("concern") });
+    // A winner with an open giveaway ticket can still claim: the new prize is added to that ticket below.
+    if (open?.threadId && kind !== "giveaway") return eph(await tx("tk_already", { kind: TICKET_KINDS[kind].toLowerCase(), ticket: `<#${open.threadId}>` }));
+    // Giveaway: only winners get a ticket. The bot checks the winner list itself, so no form and no screenshot.
+    if (kind === "giveaway") {
+      context.waitUntil((async () => {
+        const done = (msg, components = []) => editOriginal(i.application_id, i.token, msg, components);
+        try {
+          const uid = String(user.id), wins = await giveawayWins(uid);
+          if (!wins.length) return done(await tx("gw_not_winner"));
+          const todo = wins.filter((w) => !w.claimed && !w.late);
+          const goTo = (t) => [{ type: 1, components: [{ type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${i.guild_id}/${t}` }] }];
+          const claimedNow = async (ticketId) => {
+            for (const w of todo) await setSetting(`gw_claim:${w.id}:${uid}`, String(ticketId));
+            context.waitUntil((async () => { for (const w of todo) { const [g] = await db.select().from(giveaways).where(eq8(giveaways.id, w.id)).limit(1); if (g) await gwRefresh(g).catch(() => {}); } })());
+          };
+          const [mine] = await db.select({ id: tickets.id, threadId: tickets.threadId }).from(tickets).where(and4(eq8(tickets.userId, uid), eq8(tickets.kind, "giveaway"), eq8(tickets.status, "open"))).limit(1);
+          if (mine?.threadId && !todo.length) return done(await tx("tk_already", { kind: TICKET_KINDS.giveaway.toLowerCase(), ticket: `<#${mine.threadId}>` }), goTo(mine.threadId));
+          if (mine?.threadId) {
+            const add = await discordSend("POST", `/channels/${mine.threadId}/messages`, { allowed_mentions: { parse: [] }, embeds: [{ title: "Another prize to claim", color: BRAND_COLOR, description: `<@${uid}> also won:\n${todo.map((w) => `- **${w.prize}**${w.endedAt ? ` · ended ${manilaTime(w.endedAt)}` : ""}`).join("\n")}\n-# Verified winner, checked by the bot` }] });
+            if (add.ok) { await claimedNow(mine.id); return done(await tx("gw_opened", { prizes: todo.map((w) => `**${w.prize}**`).join(", "), ticket: `<#${mine.threadId}>` }), goTo(mine.threadId)); }
+          }
+          if (!todo.length && wins.some((w) => w.late)) return done(await tx("gw_late", { prizes: wins.filter((w) => w.late).map((w) => `**${w.prize}**`).join(", "), hours: String(wins.find((w) => w.late).claimHours) }));
+          if (!todo.length) return done(await tx("gw_claimed", { prizes: wins.map((w) => `**${w.prize}**`).join(", ") }));
+          const th = await openThreadTicket("giveaway", { id: uid, username: String(user.username) }, todo.map((w) => w.prize).join(", "), null, i.channel_id ? String(i.channel_id) : null);
+          if (!th) return done(await tx("tk_off"));
+          const msg = ticketOpenMessage(th.ticket, th.cfg);
+          msg.embeds[0].description = [msg.embeds[0].description, `**Verified winner** (checked by the bot):\n${todo.map((w) => `- **${w.prize}**${w.endedAt ? ` · ended ${manilaTime(w.endedAt)}` : ""}`).join("\n")}`].filter(Boolean).join("\n\n");
+          await discordSend("POST", `/channels/${th.threadId}/messages`, msg);
+          await claimedNow(th.ticket.id);
+          return done(await tx("gw_opened", { prizes: todo.map((w) => `**${w.prize}**`).join(", "), ticket: `<#${th.threadId}>` }), [{ type: 1, components: [{ type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${i.guild_id}/${th.threadId}` }] }]);
+        } catch (e) { console.error("giveaway claim", e); return done(e instanceof HttpError ? e.message : "Something went wrong. Please try again in a minute."); }
+      })());
+      return Response.json({ type: 5, data: { flags: 64 } });
+    }
+    if (kind === "warranty") return Response.json({ type: 9, data: { custom_id: "tk:new:warranty", title: "Warranty claim", components: [
+      { type: 18, label: "Transaction ID", description: "On your receipt, like K7QM-4X2P-9HTA", component: { type: 4, custom_id: "ref", style: 1, min_length: 6, max_length: 20, required: true } },
+      { type: 18, label: "What's wrong?", component: { type: 4, custom_id: "subject", style: 2, min_length: 5, max_length: 1000, required: true } }
+    ] } });
+    return Response.json({ type: 9, data: { custom_id: `tk:new:${kind}`, title: `Open a ticket \xB7 ${TICKET_KINDS[kind]}`, components: [{
+      type: 18,
+      label: kind === "giveaway" ? "Which giveaway did you win?" : kind === "concern" ? "What's the problem?" : "What do you need help with?",
+      component: { type: 4, custom_id: "subject", style: 2, min_length: 3, max_length: 400, required: true }
+    }] } });
+  }
+  if (i.type === 5 && id.startsWith("tk:new:")) {
+    const kind = id.split(":")[2];
+    const vals = modalValues(i.data?.components), subject = (vals.subject || "").trim();
+    context.waitUntil((async () => {
+      const done = (msg, components = []) => editOriginal(i.application_id, i.token, msg, components);
+      if (kind === "warranty") {
+        try {
+          const d = await findDeliveryFor(vals.ref, String(user.id));
+          if (!d) return done(await tx("wa_not_found"));
+          if (d.notYours) return done(await tx("wa_not_yours"));
+          const r = await openWarrantyClaim({ id: String(user.id), username: String(user.username) }, d, subject, i.channel_id ? String(i.channel_id) : null);
+          if (!r) return done(await tx("wa_off"));
+          return done(`${r.existing ? "Added to your warranty ticket" : "Your warranty ticket is open"}: <#${r.threadId}>\n${r.ws.why}`, [{ type: 1, components: [{ type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${i.guild_id}/${r.threadId}` }] }]);
+        } catch (e) { console.error("warranty claim", e); return done(e instanceof HttpError ? e.message : "Something went wrong. Please try again."); }
+      }
+      try {
+        const goTo = (threadId) => [{ type: 1, components: [{ type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${i.guild_id}/${threadId}` }] }];
+        if (vals.topic && SUPPORT_TOPICS[kind]) {
+          // Question or Concern form: every answer goes into the ticket as one neat post.
+          await assertNotBlocked({ id: String(user.id), username: String(user.username) });
+          const form = await supportFields(kind, vals, String(user.id));
+          const [open] = await db.select({ id: tickets.id, threadId: tickets.threadId }).from(tickets).where(and4(eq8(tickets.userId, String(user.id)), eq8(tickets.kind, kind), eq8(tickets.status, "open"))).limit(1);
+          if (open?.threadId) {
+            const add = await discordSend("POST", `/channels/${open.threadId}/messages`, { allowed_mentions: { parse: [] }, embeds: [ticketEmbed({ id: open.id, kind, userId: String(user.id) }, null, kind === "concern" ? "New concern" : "New question", form)] });
+            if (add.ok) return done(`Added to your open ticket: <#${open.threadId}>`, goTo(open.threadId));
+          }
+          const th = await openThreadTicket(kind, { id: String(user.id), username: String(user.username) }, `${vals.topic}: ${subject}`, null, i.channel_id ? String(i.channel_id) : null);
+          if (!th) return done(await tx("tk_off"));
+          await discordSend("POST", `/channels/${th.threadId}/messages`, ticketOpenMessage(th.ticket, th.cfg, null, form));
+          return done(await tx("tk_opened", { ticket: `<#${th.threadId}>` }), goTo(th.threadId));
+        }
+        const th = await openThreadTicket(kind, { id: String(user.id), username: String(user.username) }, subject, null, i.channel_id ? String(i.channel_id) : null);
+        if (!th) return done(await tx("tk_off"));
+        const msg = ticketOpenMessage(th.ticket, th.cfg);
+        if (kind === "giveaway") msg.embeds[0].description = [msg.embeds[0].description, await winnerNote(String(user.id))].filter(Boolean).join("\n\n");
+        await discordSend("POST", `/channels/${th.threadId}/messages`, msg);
+        return done(await tx("tk_opened", { ticket: `<#${th.threadId}>` }), [{ type: 1, components: [{ type: 2, style: 5, label: "Go to my ticket", url: `https://discord.com/channels/${i.guild_id}/${th.threadId}` }] }]);
+      } catch (e) {
+        console.error("ticket open", e);
+        return done(e instanceof HttpError ? e.message : "Something went wrong opening your ticket. Please try again.");
+      }
+    })());
+    return Response.json({ type: 5, data: { flags: 64 } });
+  }
+  if (i.type === 3 && id.startsWith("tk:done:")) {
+    const tid = Number(id.split(":")[2]) || 0;
+    const [t] = await db.select().from(tickets).where(eq8(tickets.id, tid)).limit(1);
+    if (!t) return eph("This ticket isn't in the Vault anymore.");
+    if (t.status === "closed") return eph("This ticket is already closed.");
+    const cfg = await ticketSettings();
+    if (!isStaffMember(i, cfg.staffRoleId)) return eph("Only staff can mark a ticket complete.");
+    const by = String(user.global_name || user.username);
+    context.waitUntil((async () => {
+      await discordSend("PATCH", `/channels/${t.threadId}`, { name: threadName(t.kind, t.userName, "done") }).catch(() => {});
+      await db.insert(auditLogs).values({ type: "CATALOG", item: `Ticket #${t.id}`, admin: by, note: "Marked complete" }).catch(() => {});
+    })());
+    return Response.json({ type: 4, data: { embeds: [{ title: "Ticket completed", description: `Marked complete by <@${user.id}>. Staff can still close the ticket when you're done here.`, color: 3066993 }], allowed_mentions: { parse: [] } } });
+  }
+  if (i.type === 3 && (id.startsWith("tk:close:") || id.startsWith("tk:closeok:"))) {
+    const tid = Number(id.split(":")[2]) || 0;
+    const [t] = await db.select({ id: tickets.id, userId: tickets.userId, status: tickets.status }).from(tickets).where(eq8(tickets.id, tid)).limit(1);
+    if (!t) return eph("This ticket isn't in the Vault anymore.");
+    if (t.status === "closed") return eph("This ticket is already closed.");
+    const cfg = await ticketSettings();
+    if (!isStaffMember(i, cfg.staffRoleId) && t.userId !== String(user.id)) return eph(await tx("tk_close_who"));
+    if (id.startsWith("tk:close:")) return eph(await tx("tk_close_ask"), [{ type: 1, components: [{ type: 2, style: 4, label: "Yes, close it", custom_id: `tk:closeok:${t.id}` }] }]);
+    const by = String(user.global_name || user.username);
+    context.waitUntil(closeTicket(t.id, by).catch((e) => console.error("ticket close", e)));
+    return Response.json({ type: 4, data: { content: await tx("tk_closing"), allowed_mentions: { parse: [] } } });
+  }
+  return null;
+}
+
+// ---------- Vault: tickets ----------
+// Pending / delivered / cancelled for tickets that belong to a website order.
+async function orderStatusByTicket(ids) {
+  const map = new Map(); if (!ids.length) return map;
+  const os = await db.select({ ticketId: shopOrders.ticketId, status: shopOrders.status, items: shopOrders.items }).from(shopOrders).where(inArray(shopOrders.ticketId, ids));
+  for (const o of os) map.set(o.ticketId, orderStatus(o));
+  return map;
+}
+var ticketView = (t) => ({
+  id: t.id, kind: t.kind, threadId: t.threadId, userId: t.userId, userName: t.userName, subject: t.subject, orderRef: t.orderRef,
+  status: t.status, time: manilaTime(t.createdAt), closedAt: t.closedAt ? manilaTime(t.closedAt) : null, closedBy: t.closedBy
+});
+async function listTickets() {
+  const rows = await db.select({
+    id: tickets.id, kind: tickets.kind, threadId: tickets.threadId, userId: tickets.userId, userName: tickets.userName, subject: tickets.subject,
+    orderRef: tickets.orderRef, status: tickets.status, createdAt: tickets.createdAt, closedAt: tickets.closedAt, closedBy: tickets.closedBy
+  }).from(tickets).orderBy(desc3(tickets.id)).limit(500);
+  const guildId = await shopGuildId().catch(() => null);
+  const ords = await orderStatusByTicket(rows.map((t) => t.id));
+  return json({ tickets: rows.map((t) => ({ ...ticketView(t), orderStatus: ords.get(t.id) || null })), kinds: TICKET_KINDS, guildId });
+}
+async function ticketMessages(req) {
+  const q = new URL(req.url).searchParams;
+  let t = null;
+  if (q.get("id")) [t] = await db.select().from(tickets).where(eq8(tickets.id, Number(q.get("id")) || 0)).limit(1);
+  else if (q.get("order")) {
+    const [o] = await db.select().from(shopOrders).where(eq8(shopOrders.id, Number(q.get("order")) || 0)).limit(1);
+    if (!o) throw new HttpError(404, "That order no longer exists.");
+    if (o.ticketId) [t] = await db.select().from(tickets).where(eq8(tickets.id, o.ticketId)).limit(1);
+    else if (o.channelId) return json({ ticket: { id: null, kind: "checkout", threadId: o.channelId, userName: o.discordName.replace(/^@/, ""), subject: `Website order ${o.ref}`, orderRef: o.ref, status: "open", time: manilaTime(o.createdAt) }, messages: await fetchMessages(o.channelId, 1), live: true });
+    else throw new HttpError(404, "This order's ticket was closed before transcripts were saved.");
+  }
+  if (!t) throw new HttpError(404, "That ticket no longer exists.");
+  // The website order in this ticket, for the dispenser in the ticket view.
+  let order = null;
+  if (t.orderRef) {
+    const [o] = await db.select().from(shopOrders).where(eq8(shopOrders.ref, t.orderRef)).limit(1);
+    if (o) order = { id: o.id, ref: o.ref, items: o.items, subtotal: Number(o.subtotal), discount: Number(o.discount), total: Number(o.total), status: o.status, discountCode: o.discountCode, note: o.note };
+  }
+  if (t.status === "closed") { const msgs = Array.isArray(t.transcript) ? t.transcript : []; return json({ ticket: ticketView(t), order, messages: msgs, live: false, issue: chatIssue(msgs) }); }
+  const msgs = await fetchMessages(t.threadId, 2);
+  let issue = chatIssue(msgs);
+  if (!msgs.length && t.threadId) {
+    const r = await discordGet(`/channels/${t.threadId}/messages?limit=1`).catch(() => null);
+    if (r && r.status === 403) issue = "The bot can't read this thread. In the ticket channel, give the bot View Channel, Read Message History and Manage Threads.";
+    else if (r && r.status === 404) issue = "This thread was deleted in Discord.";
+  }
+  return json({ ticket: ticketView(t), order, messages: msgs, live: true, issue });
+}
+async function ticketReply(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const e = b.embed && typeof b.embed === "object" ? b.embed : null;
+  const content = e ? str(b.content, "Message", 2000, false) : str(b.content, "Message", 2000);
+  let embeds;
+  if (e) {
+    const desc = str(e.description, "Text", 4e3, false);
+    const embed = { title: str(e.title, "Title", 256, false) || void 0, description: desc || void 0, footer: e.footer ? { text: str(e.footer, "Footer", 200, false) } : void 0 };
+    const color = cleanColor(e.color);
+    embed.color = color ? parseInt(color.slice(1), 16) : BRAND_COLOR;
+    const img = cleanUrl(e.image, "Image link");
+    if (img) embed.image = { url: img };
+    if (!embed.title && !embed.description) throw new HttpError(400, "Give the embed a title or some text.");
+    embeds = [embed];
+  }
+  let channelId = null;
+  if (b.id) {
+    const [t] = await db.select().from(tickets).where(eq8(tickets.id, Number(b.id) || 0)).limit(1);
+    if (!t) throw new HttpError(404, "That ticket no longer exists.");
+    if (t.status === "closed") throw new HttpError(409, "This ticket is closed.");
+    channelId = t.threadId;
+  } else if (isId2(b.channelId)) {
+    const [o] = await db.select({ id: shopOrders.id }).from(shopOrders).where(eq8(shopOrders.channelId, b.channelId)).limit(1);
+    if (!o) throw new HttpError(404, "That ticket isn't linked to an order.");
+    channelId = b.channelId;
+  }
+  if (!channelId) throw new HttpError(400, "Missing ticket.");
+  // Sent as the bot, like every other message from the Vault.
+  const r = await discordSend("POST", `/channels/${channelId}/messages`, { content: content || void 0, embeds, allowed_mentions: { parse: ["users"] } });
+  if (!r.ok) throw new HttpError(502, r.status === 403 ? "The bot can't post in that ticket." : "Discord didn't accept the message. Try again.");
+  return json({ ok: true, message: msgView(r.data) });
+}
+async function ticketCloseRoute(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const t = await closeTicket(Number(b.id) || 0, me);
+  return json({ ok: true, ticket: ticketView(t) });
+}
+
+// ---------- Vault: website and Discord settings (owner) ----------
+async function getSettingsAll() {
+  const [invite, checkout, tos, tk, vch, och, rv, rb, vr, ac, lc, lt, rsc, rsr, bch] = await Promise.all([
+    getDiscordInvite(), getCheckoutSettings(), getSetting("tos_text"), ticketSettings(), getVouchChannelId(), getOrderChannelId(), rewardSettings("vouch"), rewardSettings("boost"),
+    vouchRoles(), getSetting("ticket_autoclose_hours"), getSetting("lowstock_channel_id"), getSetting("lowstock_threshold"), getSetting("restock_channel_id"), getSetting("restock_role_id"), getSetting("boost_channel_id")
+  ]);
+  return {
+    website: { discordInvite: invite, checkoutEnabled: checkout.enabled, tos: tos || "" },
+    discord: {
+      staffRoleId: tk.staffRoleId, vouchChannelId: vch, orderChannelId: och, ticketChannels: tk.channels, welcome: tk.welcome, rewards: { vouch: rv, boost: rb },
+      vouchRoles: vr, autoCloseHours: Number(ac) || 0, lowStock: { channelId: isId2(lc) ? lc : null, threshold: Number(lt) || 0 },
+      restock: { channelId: isId2(rsc) ? rsc : null, roleId: isId2(rsr) ? rsr : null },
+      ops: await opsSettings(), boostChannelId: isId2(bch) ? bch : null, ticketAlertChannelId: isId2(await getSetting("ticket_alert_channel_id")) ? await getSetting("ticket_alert_channel_id") : null, verify: await verifySettings(), commands: await (async () => { const o = await builtinOverrides(); return COMMANDS.map((c) => ({ name: c.name, description: (o[c.name] || {}).description || c.description, defaultDescription: c.description, help: COMMAND_HELP[c.name] || "", staff: typeof (o[c.name] || {}).staff === "boolean" ? o[c.name].staff : !!c.default_member_permissions, defaultStaff: !!c.default_member_permissions, on: (o[c.name] || {}).on !== false })); })(),
+      customCommands: await customCommands()
+    },
+    kinds: TICKET_KINDS
+  };
+}
+async function handleSettingsGet() {
+  const s = await getSettingsAll();
+  let channels = [], roles = [], guildId = null, channelsError = null;
+  try {
+    guildId = await shopGuildId();
+    const [ch, ro] = await Promise.all([discordGet(`/guilds/${guildId}/channels`), discordGet(`/guilds/${guildId}/roles`)]);
+    const cats = new Map((Array.isArray(ch.data) ? ch.data : []).filter((c) => c.type === 4).map((c) => [String(c.id), c]));
+    // Staff-only = @everyone can't see it (on the channel, or on its category).
+    const hidden = (c) => { const ow = (c?.permission_overwrites || []).find((o) => String(o.id) === String(guildId)); return ow ? (BigInt(ow.deny || 0) & 1024n) !== 0n : null; };
+    channels = (Array.isArray(ch.data) ? ch.data : []).filter((c) => c.type === 0 || c.type === 5).map((c) => {
+      const cat = c.parent_id ? cats.get(String(c.parent_id)) : null, own = hidden(c);
+      return { id: String(c.id), name: String(c.name), category: cat ? String(cat.name) : "", priv: own === null ? hidden(cat) === true : own, cp: cat ? cat.position : -1, p: c.position };
+    }).sort((a, b) => a.cp - b.cp || a.p - b.p).map(({ cp, p, ...c }) => c);
+    roles = (Array.isArray(ro.data) ? ro.data : []).filter((r) => r.id !== guildId && !r.managed).sort((a, b) => b.position - a.position).map((r) => ({ id: String(r.id), name: String(r.name) }));
+    if (ch.status !== 200) channelsError = ch.status === 403 ? "The bot isn't allowed to see your server's channels. Give its role View Channels, or invite it again." : `Discord answered ${ch.status} when loading channels.`;
+  } catch (e) { channelsError = !botToken() ? "The bot token is missing in Cloudflare." : "The bot isn't in your Discord server yet, so channels can't be listed. Invite it, then reload."; }
+  return json({ ...s, channels, roles, guildId, channelsError });
+}
+function cleanReward(v) {
+  v = v && typeof v === "object" ? v : {};
+  const num = (x, max) => { const n = Number(x); return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n * 100) / 100) : null; };
+  const kind = v.kind === "amount" ? "amount" : "percent";
+  const value = num(v.value, kind === "percent" ? 100 : 1e6);
+  if (v.on && !(value > 0)) throw new HttpError(400, "Set the reward discount to more than 0.");
+  return { on: !!v.on, kind, value: value || 0, cap: kind === "percent" ? num(v.cap, 1e6) : null, min: num(v.min, 1e6) || 0, days: Math.floor(num(v.days, 365) || 0), noOpti: !!v.noOpti };
+}
+async function handleSettingsSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  if (b.section === "website") {
+    let invite = typeof b.discordInvite === "string" ? b.discordInvite.trim() : "";
+    if (invite && !/^https?:\/\//i.test(invite)) invite = "https://" + invite.replace(/^\/+/, "");
+    invite = invite.replace(/^http:/i, "https:").replace(/\/+$/, "");
+    if (invite && !INVITE_RE.test(invite)) throw new HttpError(400, "Paste a Discord invite link like https://discord.gg/abc123.");
+    await setSetting("discord_invite", invite);
+    await setSetting("checkout_enabled", b.checkoutEnabled ? "1" : "0");
+    await setSetting("tos_text", str(b.tos, "Terms of Service", 6e3, false));
+    await db.insert(auditLogs).values({ type: "CATALOG", item: "Website settings", admin: me, note: b.checkoutEnabled ? "Saved (website orders on)" : "Saved (website orders paused)" });
+  } else if (b.section === "discord") {
+    const id = (v, label) => {
+      const s = typeof v === "string" ? v.trim() : "";
+      if (s && !isId2(s)) throw new HttpError(400, `Choose a valid ${label}.`);
+      return s;
+    };
+    const vch = id(b.vouchChannelId, "vouch channel");
+    await setSetting("checkout_staff_role_id", id(b.staffRoleId, "staff role"));
+    if (vch) await setSetting("vouch_channel_id", vch);
+    await setSetting("order_channel_id", id(b.orderChannelId, "order channel"));
+    for (const k of Object.keys(TICKET_KINDS)) {
+      const ch = id(b.ticketChannels?.[k], `${TICKET_KINDS[k]} ticket channel`);
+      if (ch) {
+        const r = await discordGet(`/channels/${ch}`);
+        if (r.status !== 200) throw new HttpError(400, `The bot can't see the ${TICKET_KINDS[k]} ticket channel.`);
+        if (r.data?.type !== 0) throw new HttpError(400, `The ${TICKET_KINDS[k]} ticket channel must be a normal text channel (forum posts can't be private).`);
+      }
+      await setSetting(`ticket_channel_${k}`, ch);
+      await setSetting(k === "checkout" ? "checkout_welcome" : `ticket_welcome_${k}`, str(b.welcome?.[k], `${TICKET_KINDS[k]} message`, 600, false));
+    }
+    await setSetting("vouch_role_customer", id(b.vouchRoles?.customer, "customer role"));
+    await setSetting("vouch_role_optimized", id(b.vouchRoles?.optimized, "optimized role"));
+    const hours = Math.floor(Number(b.autoCloseHours) || 0);
+    if (hours < 0 || hours > 720) throw new HttpError(400, "Auto-close must be between 0 and 720 hours.");
+    await setSetting("ticket_autoclose_hours", String(hours));
+    if (b.ticketAlertChannelId !== undefined) await setSetting("ticket_alert_channel_id", id(b.ticketAlertChannelId, "staff alerts channel"));
+    await setSetting("lowstock_channel_id", id(b.lowStock?.channelId, "low-stock channel"));
+    await setSetting("lowstock_threshold", String(Math.max(0, Math.min(1e4, Math.floor(Number(b.lowStock?.threshold) || 0)))));
+    await setSetting("restock_channel_id", id(b.restock?.channelId, "restock channel"));
+    await setSetting("restock_role_id", id(b.restock?.roleId, "restock role"));
+    await setSetting("reward_vouch", JSON.stringify(cleanReward(b.rewards?.vouch)));
+    await setSetting("reward_boost", JSON.stringify(cleanReward(b.rewards?.boost)));
+    await setSetting("boost_channel_id", id(b.boostChannelId, "boosts channel"));
+    await db.insert(auditLogs).values({ type: "CATALOG", item: "Discord settings", admin: me, note: "Saved" });
+    await syncCommands().catch((e) => console.error("commands sync", e));
+  } else throw new HttpError(400, "Unknown settings section.");
+  return json({ ok: true, ...await getSettingsAll() });
+}
+
+// ---------- Permissions for admins ----------
+var PERMS = ["dispense", "restock", "inventory", "orders", "tickets", "vouches", "discord", "logs"];
+function permsOf(admin) {
+  let p = Array.isArray(admin?.perms) ? admin.perms.filter((x) => PERMS.includes(x)) : [];
+  if (!p.length) p = admin?.canRestock ? ["dispense", "restock"] : ["dispense"];
+  return p;
+}
+var ROUTE_PERMS = {
+  "POST /api/dispense": "dispense", "POST /api/restock": "restock",
+  "POST /api/catalog": "inventory", "DELETE /api/catalog": "inventory", "POST /api/category-banner": "inventory", "POST /api/product": "inventory", "DELETE /api/product": "inventory",
+  "POST /api/tier": "inventory", "GET /api/keys": "inventory", "POST /api/keys": "inventory", "DELETE /api/keys": "inventory",
+  "POST /api/category": "inventory", "POST /api/order": "inventory",
+  "GET /api/checkout": "orders", "POST /api/codes": "orders", "DELETE /api/codes": "orders", "POST /api/shop-orders": "orders",
+  "GET /api/tickets": "tickets", "GET /api/tickets/messages": "tickets", "POST /api/tickets/reply": "tickets", "POST /api/tickets/close": "tickets",
+  "POST /api/vouch-panel": "vouches", "POST /api/media": "discord", "DELETE /api/vouch": "vouches",
+  "GET /api/giveaways": "discord", "POST /api/giveaways": "discord", "GET /api/giveaways/entries": "discord", "POST /api/giveaways/action": "discord",
+  "POST /api/deliver-service": "orders",
+  "GET /api/customers": "orders", "GET /api/customers/one": "orders", "GET /api/warranty": "discord",
+  "GET /api/finance": "logs", "POST /api/expenses": "logs", "DELETE /api/expenses": "logs",
+  "GET /api/messages": "discord", "GET /api/announce/sale": "discord", "POST /api/messages": "discord", "DELETE /api/messages": "discord", "POST /api/messages/repost": "discord", "GET /api/discord/channels": "discord"
+};
+
+
+// ============================================================================
+// Added Dec 2026 (round 2): giveaways, scheduled upkeep, code checker,
+// service delivery, vouch roles, saved ticket files.
+// ============================================================================
+var secretFor = (what) => createHash3("sha256").update(`seershop-${what}:` + botToken()).digest("hex");
+var unix = (d) => Math.floor(new Date(d).getTime() / 1e3);
+
+// ---------- Public: discount code checker ----------
+async function handleCodeCheck(req) {
+  const b = await req.json().catch(() => ({}));
+  const text = cleanCodeText(b.code);
+  if (!/^[A-Z0-9_-]{3,24}$/.test(text)) return json({ found: false });
+  const c = await findCode(text);
+  if (!c) return json({ found: false });
+  const problem = codeProblem(c);
+  const v = Number(c.value);
+  return json({
+    found: true,
+    code: c.code,
+    discount: c.kind === "percent" ? `${v}% off${c.maxDiscount != null ? ` (up to ${pesoShort(Number(c.maxDiscount))})` : ""}` : `${pesoShort(v)} off`,
+    minPurchase: c.minPurchase != null ? Number(c.minPurchase) : null,
+    active: !problem,
+    reason: problem,
+    startsAt: c.startsAt?.toISOString() || null,
+    expiresAt: c.expiresAt?.toISOString() || null,
+    personal: !!c.userId
+  });
+}
+
+// ---------- Saved ticket files (Discord's links expire) ----------
+var FILE_MAX = 2 * 1024 * 1024, FILES_PER_TICKET = 15;
+var fileSig = (id) => createHash3("sha256").update(secretFor("file") + ":" + id).digest("hex").slice(0, 32);
+async function keepFiles(ticketId, messages) {
+  let n = 0;
+  for (const m of messages) {
+    for (const a of m.attachments || []) {
+      if (n >= FILES_PER_TICKET || !/^https:\/\/(cdn|media)\.discordapp\.(com|net)\//.test(a.url)) continue;
+      try {
+        const r = await fetch(a.url, { signal: AbortSignal.timeout(8e3) });
+        const len = Number(r.headers.get("content-length") || 0);
+        if (!r.ok || len > FILE_MAX) continue;
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (buf.length > FILE_MAX) continue;
+        const [f] = await db.insert(ticketFiles).values({ ticketId, name: String(a.name).slice(0, 200), type: r.headers.get("content-type") || "application/octet-stream", data: buf.toString("base64") }).returning({ id: ticketFiles.id });
+        a.url = `/api/tickets/file?id=${f.id}&t=${fileSig(f.id)}`;
+        a.saved = true;
+        n++;
+      } catch {}
+    }
+  }
+  return messages;
+}
+async function handleTicketFile(req) {
+  const q = new URL(req.url).searchParams;
+  const id = Number(q.get("id")) || 0;
+  if (!id || q.get("t") !== fileSig(id)) return new Response("Not found", { status: 404 });
+  const [f] = await db.select().from(ticketFiles).where(eq8(ticketFiles.id, id)).limit(1);
+  if (!f) return new Response("Not found", { status: 404 });
+  return new Response(Buffer.from(f.data, "base64"), { headers: { "Content-Type": f.type, "Content-Disposition": `inline; filename="${f.name.replace(/["\\\r\n]/g, "")}"`, "Cache-Control": "private, max-age=86400" } });
+}
+
+// ---------- Service delivery (no keys): gives a Transaction ID so the customer can vouch ----------
+async function handleDeliverService(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const [o] = await db.select().from(shopOrders).where(eq8(shopOrders.id, Number(b.orderId) || 0)).limit(1);
+  if (!o) throw new HttpError(404, "That order no longer exists.");
+  const line = Number(b.line);
+  const l = Array.isArray(o.items) ? o.items[line] : null;
+  if (!l) throw new HttpError(404, "That item isn't in the order.");
+  if (l.delivered) throw new HttpError(409, "This item is already delivered.");
+  if (!o.discordUserId) throw new HttpError(400, "This order has no Discord user.");
+  const code = await freshOrderCode();
+  const paid = Math.round((Number(l.line) - Number(l.discount || 0)) * 100) / 100;
+  const unit = Math.round(paid / l.qty * 100) / 100;
+  const [log] = await db.insert(auditLogs).values({
+    type: "DISPENSE", code, item: itemLabel(l.category, l.product, l.tier), qty: l.qty, recipient: `${o.discordName} (${o.discordUserId})`,
+    note: `Website order ${o.ref}`, admin: me, unit: unit.toFixed(2), price: paid.toFixed(2), channelId: o.channelId, webOrderId: o.id
+  }).returning();
+  let discord = { ok: false, error: "The ticket is closed" };
+  if (o.channelId) {
+    const r = await discordSend("POST", `/channels/${o.channelId}/messages`, {
+      content: `<@${o.discordUserId}>`,
+      allowed_mentions: { users: [o.discordUserId] },
+      embeds: [{
+        title: "Delivered", color: BRAND_COLOR,
+        description: `**${l.product}${l.tier ? ` \xB7 ${l.tier}` : ""}** has been delivered.`,
+        fields: receiptFields({ product: l.product, tier: l.tier, qty: l.qty, subtotal: Number(l.line), discount: Number(l.discount || 0), code: o.discountCode, total: paid, ref: code, order: o.ref }),
+        footer: { text: `Keep your Transaction ID: you need it for your ${l.category === OPTI_CATEGORY ? "warranty" : "warranty and vouch"}` },
+        timestamp: (/* @__PURE__ */ new Date()).toISOString()
+      }]
+    });
+    discord = r.ok ? { ok: true } : { ok: false, error: r.data?.message || "Couldn't post in the ticket" };
+  }
+  await markLineDelivered(o.id, line, code);
+  await db.update(auditLogs).set({ discordOk: discord.ok }).where(eq8(auditLogs.id, log.id));
+  const guildId = await shopGuildId().catch(() => null);
+  // They don't vouch, so the Optimized role comes with the delivery.
+  if (guildId && isOpti(log.item)) await giveVouchRole(guildId, String(o.discordUserId), log.item).catch((e) => console.error("optimized role", e));
+  if (guildId && o.channelId) await deliveryDm({ member: { id: o.discordUserId }, item: `${l.product} \xB7 ${l.tier}`, qty: l.qty, ref: code, guildId, channelId: o.channelId, cat: l.category, prod: l.product, tier: l.tier, total: paid, subtotal: Number(l.line), discount: Number(l.discount || 0), code: o.discountCode, order: o.ref }).catch(() => false);
+  return json({ ok: true, orderId: code, discord });
+}
+
+// ---------- Roles: @customer after a product vouch, @optimized when a PC Optimization is delivered ----------
+async function vouchRoles() {
+  const [c, o] = await Promise.all([getSetting("vouch_role_customer"), getSetting("vouch_role_optimized")]);
+  return { customer: isId2(c) ? c : null, optimized: isId2(o) ? o : null };
+}
+async function giveVouchRole(guildId, userId, item) {
+  if (!guildId) return;
+  const roles = await vouchRoles();
+  const role = String(item || "").startsWith(OPTI_CATEGORY + " /") ? roles.optimized : roles.customer;
+  if (!role) return;
+  const r = await discordSend("PUT", `/guilds/${guildId}/members/${userId}/roles/${role}`);
+  if (!r.ok) console.error("vouch role", r.status, r.data?.message);
+  return r.ok;
+}
+
+// ---------- Giveaways ----------
+var gwView = (g, entries) => ({
+  id: g.id, prize: g.prize, description: g.description, channelId: g.channelId, messageId: g.messageId, winners: g.winners,
+  endsAt: g.endsAt?.toISOString() || null, endsText: g.endsAt ? manilaTime(g.endsAt) : null, status: g.status,
+  winnerIds: g.winnerIds || [], requiredRoleId: g.requiredRoleId, entries: entries ?? 0, createdBy: g.createdBy, time: manilaTime(g.createdAt)
+});
+// Extras for a giveaway, kept in settings: roles to ping, the banner, how long winners have to claim,
+// each winner's claim deadline, everyone who has won it so far, and the reroll history.
+var GW_CLAIM_HOURS = 12;
+async function gwMeta(id) {
+  const m = await getJsonSetting(`gw_meta:${id}`, null).catch(() => null);
+  // allow: only members with one of these roles can join (empty = everyone). deny: members with any of these can't.
+  return { roles: [], allow: [], deny: [], notify: true, image: "", claimHours: GW_CLAIM_HOURS, deadlines: {}, past: [], log: [], ...m && typeof m === "object" ? m : {} };
+}
+var gwMetaSave = (id, m) => setSetting(`gw_meta:${id}`, JSON.stringify(m));
+var gwClaimed = async (gid, uid) => !!(await getSetting(`gw_claim:${gid}:${uid}`));
+// The giveaway post once it's over: the winners, who has claimed, and one deadline line.
+var oneLine = (t) => String(t || "").replace(/\s*\n\s*/g, " ");
+// {prize}, {winners} and {count} work in every text of a giveaway.
+var gwFill = (t, g, ws) => String(t || "").replace(/\{(prize|winners|count)\}/g, (x, k) => k === "prize" ? g.prize : k === "count" ? String(ws.length) : ws.map((w) => `<@${w}>`).join(" "));
+async function gwEndedMessage(g, count, m, claimed, claimOn) {
+  const ws = g.winnerIds || [], has = (w) => !!claimed && claimed.has(w), now = Date.now();
+  const due = (w) => m.deadlines[w] && Date.parse(m.deadlines[w]) > now ? unix(new Date(m.deadlines[w])) : 0;
+  const open = claimOn ? ws.filter((w) => !has(w) && due(w)) : [], done = ws.filter(has).length;
+  const times = [...new Set(open.map(due))].sort((a, b) => a - b);
+  const out = [`Ended <t:${unix(g.endedAt || now)}:f> \u00B7 ${count} ${count === 1 ? "entry" : "entries"}`, "---"];
+  if (!ws.length) out.push("### No winner", await tx("gw_none"));
+  else {
+    out.push(`### ${ws.length === 1 ? "Winner" : `${ws.length} winners`}`);
+    ws.forEach((w, k) => out.push(`${ws.length > 1 ? `${k + 1}. ` : ""}<@${w}>${!claimOn ? "" : has(w) ? " \u00B7 **Claimed**" : due(w) ? ` \u00B7 Not claimed yet${times.length > 1 ? `, until <t:${due(w)}:t>` : ""}` : ""}`));
+    if (open.length) out.push("---", `**Claim before** <t:${times[0]}:f> (<t:${times[0]}:R>)`, `-# ${oneLine(await tx("gw_after"))}`);
+    else if (claimOn && done === ws.length) out.push("---", `-# ${oneLine(await tx("gw_all"))}`);
+  }
+  if (m.endText) out.push("---", gwFill(m.endText, g, ws));
+  return {
+    content: "", allowed_mentions: { parse: [] },
+    embeds: [{ title: `${g.prize}`, description: out.join("\n"), color: open.length ? 0x5cf0b5 : 0x4e5058, ...m.image ? { image: { url: m.image } } : {}, timestamp: new Date(g.endedAt || g.endsAt).toISOString() }],
+    components: open.length ? [{ type: 1, components: [{ type: 2, style: 3, label: "Claim prize", custom_id: "tk:open:giveaway:0" }] }] : []
+  };
+}
+async function gwMessage(g, count, meta, claimed, claimOn) {
+  if (g.status !== "running") return await gwEndedMessage(g, count, meta || { deadlines: {} }, claimed, claimOn);
+  const m = meta || { roles: [], claimHours: GW_CLAIM_HOURS, deadlines: {} };
+  const lines = [];
+  if (g.description) lines.push(g.description, "");
+  const allow = m.allow || [], deny = m.deny || [];
+  lines.push(`**Who can join:** ${allow.length ? allow.map((r) => `<@&${r}>`).join(" ") : g.requiredRoleId ? `<@&${g.requiredRoleId}>` : "Everyone"}`);
+  if (deny.length) lines.push(`**Can't join:** ${deny.map((r) => `<@&${r}>`).join(" ")}`);
+  if (m.roles.length) lines.push(`**Notified:** ${m.roles.map((r) => `<@&${r}>`).join(" ")}`);
+  lines.push("", `**Ends** <t:${unix(g.endsAt)}:R> (<t:${unix(g.endsAt)}:f>)`, `**Winners:** ${g.winners}`);
+  lines.push(`**Entries:** ${count}`);
+  lines.push("---", `-# Winners claim by pressing **Claim prize**, which opens a giveaway ticket. Claim within **${m.claimHours} hours** or the prize is rerolled.`);
+  return {
+    content: m.notify && m.roles.length ? m.roles.map((r) => `<@&${r}>`).join(" ") : "",
+    allowed_mentions: m.notify && m.roles.length ? { roles: m.roles } : { parse: [] },
+    embeds: [{ title: `${g.prize}`, description: lines.join("\n"), color: 0x3b82f6, ...m.image ? { image: { url: m.image } } : {}, footer: { text: "Press Enter to join" }, timestamp: new Date(g.endsAt).toISOString() }],
+    components: [{ type: 1, components: [{ type: 2, style: 3, label: "Enter giveaway", custom_id: `gw:enter:${g.id}` }] }]
+  };
+}
+var gwCount = async (id) => (await db.select({ n: sql3`count(*)`.mapWith(Number) }).from(giveawayEntries).where(eq8(giveawayEntries.giveawayId, id)))[0].n;
+async function gwRefresh(g) {
+  if (!g.messageId) return;
+  const meta = await gwMeta(g.id);
+  const claimed = new Set();
+  for (const w of g.winnerIds || []) if (await gwClaimed(g.id, w)) claimed.add(w);
+  const { content, allowed_mentions, ...rest } = await gwMessage(g, await gwCount(g.id), meta, claimed, g.status !== "running" && !!(await ticketSettings()).channels.giveaway);
+  // An edit never pings anyone again.
+  return await discordSend("PATCH", `/channels/${g.channelId}/messages/${g.messageId}`, { ...rest, allowed_mentions: { parse: [] } });
+}
+// The winners post. The names are tagged once above the box, so the box only says what to do and by when.
+async function gwWinMessage(g, meta, winners, why = "") {
+  const claimOn = !!(await ticketSettings()).channels.giveaway, one = winners.length === 1;
+  const win = meta.winText ? gwFill(meta.winText, g, winners) : await tx("gw_win", { winners: winners.map((w) => `<@${w}>`).join(" "), prize: g.prize });
+  const due = winners.map((w) => meta.deadlines[w]).find(Boolean), t = due ? unix(new Date(due)) : 0;
+  const body = [win];
+  if (claimOn && t) body.push("---", "### How to claim", meta.howText ? gwFill(meta.howText, g, winners) : await tx("gw_steps"), "---", `**Claim before** <t:${t}:f> (<t:${t}:R>)`, `-# ${oneLine(await tx("gw_after"))}`);
+  if (why) body.push(...claimOn && t ? [] : ["---"], `-# ${why}`);
+  const title = meta.winTitle ? gwFill(meta.winTitle, { ...g }, winners).replace(/<@\d+>/g, "").trim() : why ? `New winner${one ? "" : "s"}` : one ? "We have a winner" : `We have ${winners.length} winners`;
+  return {
+    content: winners.map((w) => `<@${w}>`).join(" "),
+    allowed_mentions: { users: winners },
+    embeds: [{ title, description: body.join("\n"), color: 0x5cf0b5 }],
+    components: claimOn ? [{ type: 1, components: [{ type: 2, style: 3, label: "Claim prize", custom_id: "tk:open:giveaway:0" }] }] : []
+  };
+}
+async function gwWinPost(g, meta, winners, why = "") {
+  const r = await discordSend("POST", `/channels/${g.channelId}/messages`, { ...await gwWinMessage(g, meta, winners, why), ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {} });
+  // Remembered so the post can be edited later.
+  if (r.ok && r.data?.id) { meta.wins = [...meta.wins || [], { id: String(r.data.id), winners, why }].slice(-10); await gwMetaSave(g.id, meta).catch(() => {}); }
+  return r;
+}
+// The winners posts of a giveaway. Ones sent before v77 weren't remembered, so they're found by their reply to the giveaway.
+async function gwWinPosts(g, meta) {
+  if (Array.isArray(meta.wins) && meta.wins.length) return meta.wins;
+  if (!g.messageId || !g.endedAt) return [];
+  const after = String(BigInt(new Date(g.endedAt).getTime() - 5e3 - 14200704e5) << 22n);
+  const r = await discordGet(`/channels/${g.channelId}/messages?after=${after}&limit=100`).catch(() => null);
+  return (Array.isArray(r?.data) ? r.data : []).filter((m) => m.author?.bot && String(m.message_reference?.message_id || "") === String(g.messageId)).map((m) => {
+    const winners = [...new Set([...JSON.stringify([m.content, m.components]).matchAll(/<@(\d{17,20})>/g)].map((x) => x[1]))].filter((w) => (g.winnerIds || []).includes(w));
+    const old = (meta.log || []).filter((l) => l.new && winners.includes(l.new));
+    return { id: String(m.id), winners, why: old.length ? old.map((l) => `<@${l.old}>`).join(", ") + ` ${old[0].why}.` : "" };
+  }).filter((x) => x.winners.length);
+}
+// Vault: Edit on a posted giveaway. A running one can change everything but its channel; an ended one its texts, banner and claim time.
+async function editGiveaway(b, me) {
+  const [g] = await db.select().from(giveaways).where(eq8(giveaways.id, Number(b.id) || 0)).limit(1);
+  if (!g) throw new HttpError(404, "That giveaway no longer exists.");
+  if (g.status === "cancelled") throw new HttpError(409, "This giveaway was cancelled.");
+  if (!g.messageId) throw new HttpError(409, "This giveaway has no post to edit.");
+  const running = g.status === "running", meta = await gwMeta(g.id), set = { prize: str(b.prize, "Prize", 200), description: str(b.description, "Description", 2e3, false) };
+  const claimHours = Math.floor(Number(b.claimHours) || meta.claimHours);
+  if (claimHours < 1 || claimHours > 72) throw new HttpError(400, "Claim time is 1 to 72 hours.");
+  if (running) {
+    const o = gwOptions(b); set.winners = o.winners;
+    const endsAt = new Date(String(b.endsAt || ""));
+    // The end time is only checked when it was changed, so a small text fix near the end still works.
+    if (Number.isNaN(endsAt.getTime())) throw new HttpError(400, "Choose an end time.");
+    if (Math.abs(endsAt - g.endsAt) >= 6e4) { if (endsAt.getTime() < Date.now() + 6e4) throw new HttpError(400, "Choose an end time at least a minute from now."); set.endsAt = endsAt; }
+    Object.assign(meta, { roles: o.roles, allow: o.allow, deny: o.deny, notify: b.notify !== false });
+    set.requiredRoleId = null;
+  } else if (claimHours !== meta.claimHours) {
+    const add = (claimHours - meta.claimHours) * 36e5, next = {};
+    for (const w of g.winnerIds || []) if (meta.deadlines[w]) {
+      const t = Date.parse(meta.deadlines[w]) + add;
+      if (t < Date.now() + 6e4 && !(await gwClaimed(g.id, w))) throw new HttpError(400, "That claim time has already passed. Choose more hours.");
+      next[w] = new Date(t).toISOString();
+    }
+    meta.deadlines = { ...meta.deadlines, ...next };
+  }
+  meta.claimHours = claimHours;
+  if (b.image !== undefined) meta.image = b.image ? cleanUrl(b.image, "Banner") : "";
+  Object.assign(meta, gwTexts(b));
+  // Only if it's still in the same state, in case it ended while the form was open.
+  const [row] = await db.update(giveaways).set(set).where(and4(eq8(giveaways.id, g.id), eq8(giveaways.status, g.status))).returning();
+  if (!row) throw new HttpError(409, "This giveaway just ended. Open it again to edit it.");
+  const posts = running ? [] : await gwWinPosts(row, meta);
+  if (posts.length) meta.wins = posts;
+  await gwMetaSave(g.id, meta);
+  const r = await gwRefresh(row);
+  await gwAnnounceEdit(row, meta);
+  let wins = 0;
+  for (const w of posts) {
+    // A post whose winners were all replaced keeps what it said.
+    if (!w.winners.some((u) => (row.winnerIds || []).includes(u))) continue;
+    const x = await discordSend("PATCH", `/channels/${g.channelId}/messages/${w.id}`, { ...await gwWinMessage(row, meta, w.winners, w.why), allowed_mentions: { parse: [] } });
+    if (x.ok) wins++;
+  }
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${row.prize}`, admin: me, note: "Edited" });
+  if (r && !r.ok) throw new HttpError(502, r.status === 404 ? "Saved, but the giveaway post was deleted in Discord." : "Saved, but Discord didn't accept the change to the post. Try again in a minute.");
+  return json({ ok: true, giveaway: gwView(row, await gwCount(g.id)), wins });
+}
+// The short post in another channel (like #chat) that points members to a giveaway. Only the first send pings.
+async function gwAnnounceMessage(g, meta, ping) {
+  const guild = await shopGuildId(), a = meta.announce, on = g.status === "running", allow = meta.allow || [];
+  const lines = [`**${g.prize}**`];
+  if (on) lines.push(`Ends <t:${unix(g.endsAt)}:R> \u00B7 ${g.winners} winner${g.winners === 1 ? "" : "s"}`, `Who can join: ${allow.length ? allow.map((r) => `<@&${r}>`).join(" ") : "Everyone"}`);
+  else lines.push((g.winnerIds || []).length ? `Congratulations to ${g.winnerIds.map((w) => `<@${w}>`).join(" ")}!` : "Nobody joined this time.");
+  const all = ping && a.ping === "everyone", role = ping && isId2(a.ping) ? a.ping : null;
+  return {
+    content: all ? "@everyone" : role ? `<@&${role}>` : "",
+    allowed_mentions: all ? { parse: ["everyone"] } : role ? { roles: [role] } : { parse: [] },
+    embeds: [{ title: on ? "New giveaway" : "Giveaway ended", description: lines.join("\n"), color: on ? 0x5cf0b5 : 0x4e5058 }],
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: on ? "Join the giveaway" : "See the winners", url: `https://discord.com/channels/${guild}/${g.channelId}/${g.messageId}` }] }]
+  };
+}
+async function gwAnnounceEdit(g, meta) {
+  const a = meta.announce;
+  if (a?.id) await discordSend("PATCH", `/channels/${a.channelId}/messages/${a.id}`, await gwAnnounceMessage(g, meta, false)).catch((e) => console.error("giveaway announcement", e));
+}
+var gwTexts = (b) => ({ winTitle: str(b.winTitle, "Winners title", 150, false) || "", winText: str(b.winText, "Winners message", 1e3, false) || "", howText: str(b.howText, "How to claim", 1e3, false) || "", endText: str(b.endText, "Ended note", 1e3, false) || "" });
+function gwOptions(b) {
+  const winners = Math.floor(Number(b.winners) || 1);
+  if (winners < 1 || winners > 20) throw new HttpError(400, "Winners must be between 1 and 20.");
+  const roles = (Array.isArray(b.roles) ? b.roles : []).map(String).filter(isId2).slice(0, 5);
+  const roleList = (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter(isId2))].slice(0, 15);
+  const allow = roleList(b.allow), deny = roleList(b.deny);
+  if (allow.some((r) => deny.includes(r))) throw new HttpError(400, "A role can't be in both \"Who can join\" and \"Can't join\".");
+  return { winners, roles, allow, deny };
+}
+function pickWinners(ids, n) {
+  const pool = [...ids], out = [];
+  while (pool.length && out.length < n) out.push(pool.splice(randomBytes3(4).readUInt32BE(0) % pool.length, 1)[0]);
+  return out;
+}
+async function endGiveaway(id, by, reroll = false) {
+  const [g] = await db.select().from(giveaways).where(eq8(giveaways.id, id)).limit(1);
+  if (!g) throw new HttpError(404, "That giveaway no longer exists.");
+  if (g.status === "cancelled") throw new HttpError(409, "This giveaway was cancelled.");
+  if (g.status === "ended" && !reroll) return g;
+  if (reroll) {
+    const meta = await gwMeta(id), out = [];
+    for (const w of g.winnerIds || []) if (!(await gwClaimed(id, w))) out.push(w);
+    if (!out.length) throw new HttpError(409, "Every winner has already claimed, so there's nothing to reroll.");
+    return (await gwReplace(g, meta, out, "was rerolled by staff", by)).row;
+  }
+  const meta = await gwMeta(id);
+  const entries = await db.select({ userId: giveawayEntries.userId }).from(giveawayEntries).where(eq8(giveawayEntries.giveawayId, id));
+  const winnerIds = pickWinners(entries.map((e) => e.userId), g.winners);
+  const until = new Date(Date.now() + meta.claimHours * 36e5).toISOString();
+  for (const w of winnerIds) meta.deadlines[w] = until;
+  meta.past = [...new Set([...meta.past, ...winnerIds])];
+  await gwMetaSave(id, meta);
+  const [row] = await db.update(giveaways).set({ status: "ended", winnerIds, endedAt: /* @__PURE__ */ new Date() }).where(eq8(giveaways.id, id)).returning();
+  await gwRefresh(row);
+  await gwAnnounceEdit(row, meta);
+  if (winnerIds.length) await gwWinPost(row, meta, winnerIds);
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${g.prize}`, admin: by, note: "Ended" });
+  return row;
+}
+// Swap some winners for new ones picked from the other entrants (never someone who already won this giveaway).
+async function gwReplace(g, meta, out, why, by) {
+  const entries = await db.select({ userId: giveawayEntries.userId }).from(giveawayEntries).where(eq8(giveawayEntries.giveawayId, g.id));
+  const taken = new Set([...meta.past, ...g.winnerIds || []]);
+  const fresh = pickWinners(entries.map((e) => e.userId).filter((u) => !taken.has(u)), out.length);
+  const until = new Date(Date.now() + meta.claimHours * 36e5).toISOString();
+  const winnerIds = (g.winnerIds || []).filter((w) => !out.includes(w)).concat(fresh);
+  for (const w of out) delete meta.deadlines[w];
+  for (const w of fresh) meta.deadlines[w] = until;
+  meta.past = [...new Set([...meta.past, ...fresh])];
+  meta.log = [...meta.log, ...out.map((w, k) => ({ old: w, new: fresh[k] || null, why, at: (/* @__PURE__ */ new Date()).toISOString() }))].slice(-50);
+  await gwMetaSave(g.id, meta);
+  const [row] = await db.update(giveaways).set({ winnerIds }).where(eq8(giveaways.id, g.id)).returning();
+  await gwRefresh(row);
+  await gwAnnounceEdit(row, meta);
+  const reason = out.map((w) => `<@${w}>`).join(", ") + ` ${why}.`;
+  if (fresh.length) await gwWinPost(row, meta, fresh, reason);
+  else await discordSend("POST", `/channels/${g.channelId}/messages`, { embeds: [{ title: "No new winner", description: `**${g.prize}**\nEveryone who joined has already been picked.\n---\n-# ${reason}`, color: 0x4e5058 }], allowed_mentions: { parse: [] }, ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {} });
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${g.prize}`, admin: by, note: `Rerolled ${out.length}: ${why}` });
+  return { row, fresh };
+}
+// Every few minutes: winners whose claim time ran out without opening a ticket are rerolled, with the reason.
+async function gwClaimUpkeep() {
+  // Without a giveaway ticket channel nobody can claim, so nobody is rerolled for not claiming.
+  if (!(await ticketSettings()).channels.giveaway) return 0;
+  const rows = await db.select().from(giveaways).where(and4(eq8(giveaways.status, "ended"), gt2(giveaways.endedAt, new Date(Date.now() - 14 * 864e5)))).limit(30);
+  let n = 0;
+  for (const g of rows) {
+    const meta = await gwMeta(g.id);
+    if (!Object.keys(meta.deadlines).length) continue;
+    // Giveaways that ended before the new look get their post redrawn once.
+    if (meta.look !== 2) { meta.look = 2; await gwMetaSave(g.id, meta); await gwRefresh(g).catch((e) => console.error("giveaway look", e)); }
+    const late = [];
+    for (const w of g.winnerIds || []) { const dl = meta.deadlines[w]; if (dl && Date.parse(dl) <= Date.now() && !(await gwClaimed(g.id, w))) late.push(w); }
+    if (!late.length) continue;
+    await gwReplace(g, meta, late, `didn't claim within ${meta.claimHours} hours`, "Auto");
+    n += late.length;
+  }
+  return n;
+}
+async function listGiveaways() {
+  const rows = await db.select().from(giveaways).orderBy(desc3(giveaways.id)).limit(100);
+  const counts = rows.length ? await db.select({ id: giveawayEntries.giveawayId, n: sql3`count(*)`.mapWith(Number) }).from(giveawayEntries).where(inArray(giveawayEntries.giveawayId, rows.map((r) => r.id))).groupBy(giveawayEntries.giveawayId) : [];
+  const by = new Map(counts.map((c) => [c.id, c.n]));
+  const winIds = [...new Set(rows.flatMap((g) => g.winnerIds || []))];
+  const names = new Map(winIds.length ? (await db.select({ userId: giveawayEntries.userId, userName: giveawayEntries.userName }).from(giveawayEntries).where(inArray(giveawayEntries.userId, winIds))).map((e) => [e.userId, e.userName]) : []);
+  // Every giveaway's extras and claims in one read, so a long list stays within Cloudflare's per-request limit.
+  const extra = new Map((await db.select({ key: settings.key, value: settings.value }).from(settings).where(sql3`${settings.key} like 'gw_meta:%' or ${settings.key} like 'gw_claim:%'`)).map((r) => [r.key, r.value]));
+  const metaOf = (id) => { let m = null; try { m = JSON.parse(extra.get(`gw_meta:${id}`) || "null"); } catch {} return { roles: [], allow: [], deny: [], notify: true, image: "", claimHours: GW_CLAIM_HOURS, deadlines: {}, past: [], log: [], ...m && typeof m === "object" ? m : {} }; };
+  const metas = new Map(rows.map((g) => [g.id, metaOf(g.id)]));
+  const more = [...new Set([...metas.values()].flatMap((m) => m.log.flatMap((l) => [l.old, l.new])).filter((u) => u && !names.has(u)))];
+  if (more.length) for (const e of await db.select({ userId: giveawayEntries.userId, userName: giveawayEntries.userName }).from(giveawayEntries).where(inArray(giveawayEntries.userId, more))) names.set(e.userId, e.userName);
+  const out = [];
+  for (const g of rows) {
+    const meta = metas.get(g.id);
+    const claims = {};
+    for (const w of g.winnerIds || []) claims[w] = extra.get(`gw_claim:${g.id}:${w}`) ? "claimed" : meta.deadlines[w] ? (Date.parse(meta.deadlines[w]) > Date.now() ? "waiting" : "late") : "";
+    out.push({ ...gwView(g, by.get(g.id) || 0), winnerNames: (g.winnerIds || []).map((w) => names.get(w) || w), claims, deadlines: Object.fromEntries(Object.entries(meta.deadlines).map(([k, v]) => [k, manilaTime(new Date(v))])),
+      claimHours: meta.claimHours, notify: meta.notify !== false, winTitle: meta.winTitle || "", winText: meta.winText || "", howText: meta.howText || "", endText: meta.endText || "", roles: meta.roles, allow: meta.allow || [], deny: meta.deny || [], image: meta.image, rerolls: meta.log.map((l) => ({ old: names.get(l.old) || l.old, new: l.new ? names.get(l.new) || l.new : null, why: l.why, time: manilaTime(new Date(l.at)) })) });
+  }
+  return json({ giveaways: out, announce: await getJsonSetting("gw_announce", null) });
+}
+async function giveawayEntriesRoute(req) {
+  const id = Number(new URL(req.url).searchParams.get("id")) || 0;
+  const rows = await db.select().from(giveawayEntries).where(eq8(giveawayEntries.giveawayId, id)).orderBy(asc4(giveawayEntries.id));
+  return json({ entries: rows.map((e) => ({ userId: e.userId, userName: e.userName, time: manilaTime(e.createdAt) })) });
+}
+async function saveGiveaway(req, me) {
+  const b = await req.json().catch(() => ({}));
+  if (b.id) return await editGiveaway(b, me);
+  const prize = str(b.prize, "Prize", 200);
+  const description = str(b.description, "Description", 2e3, false);
+  const channelId = typeof b.channelId === "string" ? b.channelId.trim() : "";
+  if (!isId2(channelId)) throw new HttpError(400, "Choose a channel.");
+  const { winners, roles, allow, deny } = gwOptions(b);
+  const endsAt = new Date(String(b.endsAt || ""));
+  if (Number.isNaN(endsAt.getTime()) || endsAt.getTime() < Date.now() + 6e4) throw new HttpError(400, "Choose an end time at least a minute from now.");
+  const requiredRoleId = isId2(b.requiredRoleId) ? b.requiredRoleId : null;
+  const claimHours = Math.floor(Number(b.claimHours) || GW_CLAIM_HOURS);
+  if (claimHours < 1 || claimHours > 72) throw new HttpError(400, "Claim time is 1 to 72 hours.");
+  const image = b.image ? cleanUrl(b.image, "Banner") : "";
+  const [g] = await db.insert(giveaways).values({ prize, description, channelId, winners, endsAt, requiredRoleId, createdBy: me }).returning();
+  const meta = { roles, allow, deny, notify: b.notify !== false, image, claimHours, deadlines: {}, past: [], log: [], look: 2, ...gwTexts(b) };
+  await gwMetaSave(g.id, meta);
+  const r = await discordSend("POST", `/channels/${channelId}/messages`, await gwMessage(g, 0, meta));
+  if (!r.ok) {
+    await db.delete(giveaways).where(eq8(giveaways.id, g.id));
+    await db.delete(settings).where(eq8(settings.key, `gw_meta:${g.id}`)).catch(() => {});
+    throw new HttpError(502, r.status === 403 ? "The bot can't post in that channel." : "Discord didn't accept the giveaway. Try again.");
+  }
+  const [row] = await db.update(giveaways).set({ messageId: String(r.data.id) }).where(eq8(giveaways.id, g.id)).returning();
+  // Tell the chat channel about it. If that fails, the giveaway itself is still up.
+  let warning = "";
+  if (b.announce !== undefined) await setSetting("gw_announce", JSON.stringify({ channelId: isId2(b.announce?.channelId) ? b.announce.channelId : "", ping: b.announce?.ping === "everyone" || isId2(b.announce?.ping) ? String(b.announce.ping) : "none" }));
+  if (isId2(b.announce?.channelId)) {
+    meta.announce = { channelId: String(b.announce.channelId), ping: b.announce.ping === "everyone" || isId2(b.announce.ping) ? String(b.announce.ping) : "none" };
+    const x = await discordSend("POST", `/channels/${meta.announce.channelId}/messages`, await gwAnnounceMessage(row, meta, true));
+    if (x.ok && x.data?.id) meta.announce.id = String(x.data.id);
+    else { delete meta.announce; warning = x.status === 403 ? "The giveaway is posted, but the bot can't send messages in the announcement channel." : "The giveaway is posted, but the announcement couldn't be sent."; }
+    await gwMetaSave(g.id, meta);
+  }
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${prize}`, admin: me, note: `Posted, ${winners} winner(s), ends ${manilaTime(endsAt)}` });
+  return json({ ok: true, giveaway: gwView(row, 0), warning });
+}
+async function giveawayAction(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const id = Number(b.id) || 0;
+  if (b.action === "end") return json({ ok: true, giveaway: gwView(await endGiveaway(id, me), await gwCount(id)) });
+  if (b.action === "reroll") return json({ ok: true, giveaway: gwView(await endGiveaway(id, me, true), await gwCount(id)) });
+  if (b.action === "cancel") {
+    const [g] = await db.update(giveaways).set({ status: "cancelled", endedAt: /* @__PURE__ */ new Date() }).where(eq8(giveaways.id, id)).returning();
+    if (!g) throw new HttpError(404, "That giveaway no longer exists.");
+    if (g.messageId) await discordSend("DELETE", `/channels/${g.channelId}/messages/${g.messageId}`);
+    const an = (await gwMeta(id)).announce;
+    if (an?.id) await discordSend("DELETE", `/channels/${an.channelId}/messages/${an.id}`).catch(() => {});
+    await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${g.prize}`, admin: me, note: "Cancelled" });
+    return json({ ok: true });
+  }
+  throw new HttpError(400, "Unknown action.");
+}
+async function handleGiveawayInteraction(i, context) {
+  const id = i.data?.custom_id || "";
+  if (i.type !== 3 || !id.startsWith("gw:")) return null;
+  const user = i.member?.user || i.user;
+  const eph = (content, components = []) => Response.json({ type: 4, data: { content, flags: 64, components, allowed_mentions: { parse: [] } } });
+  if (!user || !i.member) return eph("Please enter from inside the server.");
+  const gid = Number(id.split(":")[2]) || 0;
+  const [g] = await db.select().from(giveaways).where(eq8(giveaways.id, gid)).limit(1);
+  if (!g || g.status !== "running" || g.endsAt.getTime() <= Date.now()) return eph("This giveaway has ended.");
+  if (id.startsWith("gw:leave:")) {
+    await db.delete(giveawayEntries).where(and4(eq8(giveawayEntries.giveawayId, gid), eq8(giveawayEntries.userId, String(user.id))));
+    context.waitUntil(gwRefresh(g).catch(() => {}));
+    return eph("You left the giveaway.");
+  }
+  if (g.requiredRoleId && !(i.member.roles || []).includes(g.requiredRoleId)) return eph(`You need the <@&${g.requiredRoleId}> role to enter.`);
+  {
+    const m = await gwMeta(gid), mine = i.member.roles || [];
+    const blocked = (m.deny || []).find((r) => mine.includes(r));
+    if (blocked) return eph(`This giveaway isn't open to members with the <@&${blocked}> role.`);
+    if ((m.allow || []).length && !m.allow.some((r) => mine.includes(r))) return eph(`This giveaway is only for ${m.allow.map((r) => `<@&${r}>`).join(", ")}.`);
+  }
+  try {
+    await db.insert(giveawayEntries).values({ giveawayId: gid, userId: String(user.id), userName: String(user.username) });
+  } catch {
+    return eph("You're already in this giveaway. Good luck!", [{ type: 1, components: [{ type: 2, style: 2, label: "Leave giveaway", custom_id: `gw:leave:${gid}` }] }]);
+  }
+  context.waitUntil(gwRefresh(g).catch(() => {}));
+  return eph(`You're in! Winners are picked <t:${unix(g.endsAt)}:R>.`);
+}
+// A giveaway ticket says whether the member is on a recent winner list.
+// Giveaways this member won in the last 30 days, and whether each prize was already claimed in a ticket.
+async function giveawayWins(userId) {
+  const recent = await db.select({ id: giveaways.id, prize: giveaways.prize, winnerIds: giveaways.winnerIds, endedAt: giveaways.endedAt }).from(giveaways).where(and4(eq8(giveaways.status, "ended"), gt2(giveaways.endedAt, new Date(Date.now() - 30 * 864e5)))).orderBy(desc3(giveaways.endedAt)).limit(50);
+  const won = recent.filter((g) => (g.winnerIds || []).includes(userId));
+  return Promise.all(won.map(async (g) => {
+    const meta = await gwMeta(g.id), dl = meta.deadlines[userId];
+    const claimed = await gwClaimed(g.id, userId);
+    return { id: g.id, prize: g.prize, endedAt: g.endedAt, claimed, late: !claimed && !!dl && Date.parse(dl) <= Date.now(), claimHours: meta.claimHours };
+  }));
+}
+async function winnerNote(userId) {
+  const recent = await db.select({ prize: giveaways.prize, winnerIds: giveaways.winnerIds }).from(giveaways).where(and4(eq8(giveaways.status, "ended"), gt2(giveaways.endedAt, new Date(Date.now() - 30 * 864e5)))).orderBy(desc3(giveaways.id)).limit(50);
+  const won = recent.filter((g) => (g.winnerIds || []).includes(userId)).map((g) => g.prize);
+  return won.length ? `**Verified winner:** ${won.join(", ")}` : "**Not on a winner list** from the last 30 days. Staff will check.";
+}
+
+// ---------- Scheduled upkeep (called every 5 minutes by netlify/functions/maintenance.mjs) ----------
+var snowflakeMs = (id) => Number(BigInt(id) >> 22n) + 14200704e5;
+async function handleCron(req) {
+  if (!botToken() || req.headers.get("x-cron-key") !== secretFor("cron")) return new Response("Forbidden", { status: 403 });
+  const done = { giveaways: 0, closed: 0, lowStock: 0, boostReminders: 0 };
+  await syncCommands().catch((e) => console.error("commands sync", e));
+  done.boostReminders = await boostUpkeep().catch((e) => { console.error("boost upkeep", e); return 0; });
+
+  await db.delete(settings).where(and4(sql3`${settings.key} like 'cart:%'`, lt2(settings.updatedAt, new Date(Date.now() - 864e5)))).catch((e) => console.error("old carts", e));
+  done.report = await dailyReport().catch((e) => { console.error("daily report", e); return false; });
+  done.unpaidReminders = await unpaidReminders().catch((e) => { console.error("unpaid reminders", e); return 0; });
+  // 1. End giveaways whose time is up.
+  const due = await db.select({ id: giveaways.id }).from(giveaways).where(and4(eq8(giveaways.status, "running"), lt2(giveaways.endsAt, /* @__PURE__ */ new Date()))).limit(10);
+  for (const g of due) { await endGiveaway(g.id, "Auto").catch((e) => console.error("giveaway end", e)); done.giveaways++; }
+  done.gwRerolls = await gwClaimUpkeep().catch((e) => { console.error("giveaway claims", e); return 0; });
+  // 2. Close tickets with no messages for the set number of hours.
+  const hours = Number(await getSetting("ticket_autoclose_hours")) || 0;
+  if (hours > 0) {
+    const open = await db.select({ id: tickets.id, threadId: tickets.threadId, createdAt: tickets.createdAt }).from(tickets).where(and4(eq8(tickets.status, "open"), lt2(tickets.createdAt, new Date(Date.now() - hours * 36e5)))).limit(15);
+    for (const t of open) {
+      if (!t.threadId) continue;
+      const ch = await discordGet(`/channels/${t.threadId}`).catch(() => null);
+      const last = ch?.data?.last_message_id ? snowflakeMs(String(ch.data.last_message_id)) : t.createdAt.getTime();
+      if (ch && ch.status === 404 || Date.now() - last > hours * 36e5) { await closeTicket(t.id, "Auto-close").catch((e) => console.error("auto close", e)); done.closed++; }
+    }
+  }
+  // 3. Low-stock alert, once per tier until it's restocked.
+  const alertCh = await getSetting("lowstock_channel_id");
+  const limit = Number(await getSetting("lowstock_threshold")) || 0;
+  if (isId2(alertCh) && limit > 0) {
+    const rows = await db.select({ id: catalogItems.id, category: catalogItems.category, product: catalogItems.product, tier: catalogItems.tier, available: sql3`count(${stockKeys.id}) filter (where ${stockKeys.dispensedLogId} is null and ${stockKeys.dispensedAt} is null)`.mapWith(Number) })
+      .from(catalogItems).leftJoin(stockKeys, eq8(stockKeys.itemId, catalogItems.id)).where(and4(eq8(catalogItems.stockMode, "auto"), eq8(catalogItems.hidden, false), isNull2(catalogItems.bundleQty))).groupBy(catalogItems.id);
+    let alerted = [];
+    try { alerted = JSON.parse(await getSetting("lowstock_alerted") || "[]"); } catch {}
+    const low = rows.filter((r) => r.available <= limit);
+    const fresh = low.filter((r) => !alerted.includes(r.id));
+    if (fresh.length) {
+      const r = await discordSend("POST", `/channels/${alertCh}/messages`, { allowed_mentions: { parse: [] }, embeds: [{ title: "Low stock", color: 0xffb547, description: fresh.map((x) => `• **${x.product}** \xB7 ${x.tier} (${x.category}): ${x.available === 0 ? "**sold out**" : `${x.available} left`}`).join("\n").slice(0, 4e3) }] });
+      if (r.ok) done.lowStock = fresh.length;
+    }
+    if (!fresh.length || done.lowStock) await setSetting("lowstock_alerted", JSON.stringify(low.map((r) => r.id)));
+  }
+  return json({ ok: true, ...done });
+}
+
+// ---------- Copy key: sends the keys alone, as plain text, so they can be long-pressed and copied ----------
+async function keyCopy(i, code) {
+  const user = i.member?.user || i.user;
+  const eph = (content) => Response.json({ type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] } } });
+  const [log] = await db.select().from(auditLogs).where(eq8(auditLogs.code, code)).limit(1);
+  if (!log || log.type !== "DISPENSE") return eph("That order wasn't found.");
+  if (recipientId(log.recipient) !== String(user?.id)) return eph("Only the customer who received this order can copy its keys.");
+  const keys = await db.select({ value: stockKeys.value }).from(stockKeys).where(eq8(stockKeys.dispensedLogId, log.id)).orderBy(asc4(stockKeys.id));
+  if (!keys.length) return eph("No keys are stored for this order. Ask staff in your ticket.");
+  const text = keys.map((k) => k.value).join("\n");
+  const body = text.length <= 1900 ? text : text.slice(0, 1900) + "\n\u2026 (the rest is in the file on your receipt)";
+  return Response.json({ type: 4, data: { content: body, flags: 64, allowed_mentions: { parse: [] }, keepText: true } });
+}
+
+// ---------- Sales and expenses ----------
+function rangeOf(req) {
+  const q = new URL(req.url).searchParams;
+  const from = q.get("from") ? new Date(q.get("from")) : null, to = q.get("to") ? new Date(q.get("to")) : null;
+  return { from: from && !Number.isNaN(from.getTime()) ? from : null, to: to && !Number.isNaN(to.getTime()) ? to : null };
+}
+async function handleFinance(req) {
+  const { from, to } = rangeOf(req);
+  const inRange = (col) => and4(...[from ? gt2(col, from) : null, to ? lt2(col, to) : null].filter(Boolean));
+  const salesWhere = from || to ? and4(salesOnly(), inRange(auditLogs.createdAt)) : salesOnly();
+  const [sales] = await db.select({ total: sql3`coalesce(sum(${auditLogs.price}), 0)`.mapWith(Number), n: sql3`count(*)`.mapWith(Number) }).from(auditLogs).where(salesWhere);
+  const top = await db.select({ item: auditLogs.item, total: sql3`coalesce(sum(${auditLogs.price}), 0)`.mapWith(Number), qty: sql3`coalesce(sum(${auditLogs.qty}), 0)`.mapWith(Number) })
+    .from(auditLogs).where(salesWhere).groupBy(auditLogs.item).orderBy(sql3`2 desc`).limit(8);
+  const ex = await db.select().from(expenses).where(from || to ? inRange(expenses.spentOn) : void 0).orderBy(desc3(expenses.spentOn), desc3(expenses.id)).limit(500);
+  const spent = ex.reduce((a, e) => a + Number(e.amount), 0);
+  return json({
+    sales: sales.total, orders: sales.n, expenses: Math.round(spent * 100) / 100, net: Math.round((sales.total - spent) * 100) / 100,
+    top: top.map((t) => ({ item: t.item, total: t.total, qty: t.qty })),
+    list: ex.map((e) => ({ id: e.id, amount: Number(e.amount), category: e.category, note: e.note, date: e.spentOn.toISOString(), dateText: manilaTime(e.spentOn), by: e.createdBy }))
+  });
+}
+async function saveExpense(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const amount = Number(b.amount);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e8) throw new HttpError(400, "Enter an amount more than 0.");
+  const category = str(b.category, "Where it went", 40).toUpperCase();
+  const note = str(b.note, "Note", 300, false);
+  const spentOn = b.date ? new Date(String(b.date)) : /* @__PURE__ */ new Date();
+  if (Number.isNaN(spentOn.getTime())) throw new HttpError(400, "Choose a valid date.");
+  const [row] = await db.insert(expenses).values({ amount: amount.toFixed(2), category, note, spentOn, createdBy: me }).returning();
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Expense ${category}`, admin: me, note: `${peso(amount)}${note ? " \xB7 " + note : ""}` });
+  return json({ ok: true, id: row.id });
+}
+async function deleteExpense(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const [row] = await db.delete(expenses).where(eq8(expenses.id, Number(b.id) || 0)).returning();
+  if (!row) throw new HttpError(404, "That expense no longer exists.");
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Expense ${row.category}`, admin: me, note: `Deleted ${peso(Number(row.amount))}` });
+  return json({ ok: true });
+}
+
+// ---------- Owner only: delete single entries from a list ----------
+async function handlePurge(req) {
+  const b = await req.json().catch(() => ({}));
+  const ids = [...new Set((Array.isArray(b.ids) ? b.ids : [b.id]).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 500);
+  if (!ids.length) throw new HttpError(400, "Nothing picked to delete.");
+  const list = sql3.join(ids.map((n) => sql3`${n}`), sql3`, `);
+  let n = 0;
+  if (b.kind === "log") {
+    // Keys sold in these orders are removed too, so they can't come back as available stock.
+    await db.execute(sql3`DELETE FROM stock_keys WHERE dispensed_log_id IN (${list})`);
+    n = (await db.delete(auditLogs).where(inArray(auditLogs.id, ids)).returning({ id: auditLogs.id })).length;
+  } else if (b.kind === "ticket") {
+    const rows = await db.select({ id: tickets.id, status: tickets.status }).from(tickets).where(inArray(tickets.id, ids));
+    if (rows.some((t) => t.status === "open")) throw new HttpError(400, "Close open tickets before deleting them.");
+    await db.execute(sql3`DELETE FROM ticket_files WHERE ticket_id IN (${list})`);
+    n = (await db.delete(tickets).where(inArray(tickets.id, ids)).returning({ id: tickets.id })).length;
+  } else if (b.kind === "order") {
+    const rows = await db.select({ id: shopOrders.id, status: shopOrders.status }).from(shopOrders).where(inArray(shopOrders.id, ids));
+    if (rows.some((o) => o.status === "open")) throw new HttpError(400, "Complete or cancel open orders before deleting them.");
+    n = (await db.delete(shopOrders).where(inArray(shopOrders.id, ids)).returning({ id: shopOrders.id })).length;
+  } else if (b.kind === "giveaway") {
+    const rows = await db.select({ id: giveaways.id, status: giveaways.status }).from(giveaways).where(inArray(giveaways.id, ids));
+    if (rows.some((g) => g.status === "running")) throw new HttpError(400, "End or cancel a running giveaway before deleting it.");
+    n = (await db.delete(giveaways).where(inArray(giveaways.id, ids)).returning({ id: giveaways.id })).length;
+  } else throw new HttpError(400, "Unknown list.");
+  return json({ ok: true, deleted: n });
+}
+
+// ---------- Owner only: start fresh (clears data, keeps products, prices, settings and team) ----------
+var RESET_PARTS = ["stock", "logs", "orders", "tickets", "expenses", "giveaways", "rewards"];
+async function handleReset(req, me) {
+  const b = await req.json().catch(() => ({}));
+  if (b.confirm !== "RESET") throw new HttpError(400, "Type RESET to confirm.");
+  const parts = new Set((Array.isArray(b.parts) ? b.parts : []).filter((p) => RESET_PARTS.includes(p)));
+  if (!parts.size) throw new HttpError(400, "Pick at least one thing to clear.");
+  const run = (q) => db.execute(q);
+  const wipe = async (...names) => { for (const n of names) { await run(sql3.raw(`DELETE FROM "${n}"`)); await run(sql3.raw(`DELETE FROM sqlite_sequence WHERE name = '${n}'`)).catch(() => {}); } };
+  if (parts.has("stock")) await wipe("stock_keys");
+  if (parts.has("logs")) {
+    // Sold keys point at log rows; drop them so they can't come back as "available".
+    if (!parts.has("stock")) await run(sql3`DELETE FROM stock_keys WHERE dispensed_log_id IS NOT NULL OR dispensed_at IS NOT NULL`);
+    await run(sql3`DELETE FROM vouches`);
+    await run(sql3`DELETE FROM audit_logs`);
+    await run(sql3`DELETE FROM sqlite_sequence WHERE name IN ('audit_logs', 'vouches')`).catch(() => {});
+  }
+  if (parts.has("orders")) await wipe("shop_orders");
+  if (parts.has("tickets")) await wipe("ticket_files", "tickets");
+  if (parts.has("expenses")) await wipe("expenses");
+  if (parts.has("giveaways")) await wipe("giveaway_entries", "giveaways");
+  if (parts.has("rewards")) {
+    await wipe("rewards");
+    await run(sql3`DELETE FROM discount_codes WHERE user_id IS NOT NULL`);
+  }
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Start fresh", admin: me, note: `Cleared: ${[...parts].join(", ")}` });
+  return json({ ok: true, cleared: [...parts] });
+}
+
+// ---------- Website content edited in the Vault (texts, FAQ, custom CSS, announcement bar) ----------
+async function siteExtras() {
+  const [content, css, announce, ask, guild, look, promo] = await Promise.all([getSetting("site_content"), getSetting("site_css"), getSetting("site_announce"), getSetting("ticket_channel_inquiry"), shopGuildId().catch(() => null), themeSettings(), promoSettings()]);
+  let c = {};
+  try { c = JSON.parse(content || "{}") || {}; } catch {}
+  const wheel = await wheelSettings().catch(() => null), wheelOk = !!(wheel && wheel.on && oauthReady());
+  const music = null; // v57: background music removed
+  const pr = await livePromo(promo);
+  if (pr && pr.reward === "wheel" && !wheelOk) pr.reward = "code";
+  return { content: c, css: css || "", announce: announce || "", askUrl: isId2(ask) && guild ? `https://discord.com/channels/${guild}/${ask}` : null, theme: liveTheme(look), music, promo: pr, wheel: wheelOk ? { title: wheel.title, pages: wheel.pages, launcher: wheel.launcher !== false } : null, referral: (await referralSettings().catch(() => ({}))).on && oauthReady() ? true : false, deal: await dealSettings().catch(() => DEAL_DEFAULT) };
+}
+// ---------- Seasonal themes and the promo pop-up ----------
+var THEMES = ["default", "christmas", "halloween", "newyear", "valentines", "summer"];
+var THEME_DEFAULT = { theme: "default", auto: false, lights: true, particles: true, cardLights: true, scrollbar: true, scene: true, banner: true, bannerTitle: "", bannerText: "" };
+var themeSettings = () => getJsonSetting("site_theme", THEME_DEFAULT);
+// "Switch by date": Halloween Oct 15-31, Christmas Dec 1-26, New Year Dec 27 - Jan 7, Valentine's Feb 7-15 (Manila time).
+function seasonFor(d = /* @__PURE__ */ new Date()) {
+  const m = new Date(d.getTime() + 8 * 36e5), mo = m.getUTCMonth() + 1, day = m.getUTCDate();
+  if (mo === 10 && day >= 15) return "halloween";
+  if (mo === 12 && day <= 26) return "christmas";
+  if ((mo === 12 && day >= 27) || (mo === 1 && day <= 7)) return "newyear";
+  if (mo === 2 && day >= 7 && day <= 15) return "valentines";
+  return "default";
+}
+function liveTheme(t) {
+  const name = t.auto ? seasonFor() : THEMES.includes(t.theme) ? t.theme : "default";
+  const hex = (v) => /^#[0-9a-fA-F]{6}$/.test(v || "") ? v : null;
+  const colors = t.colors && t.colors.on && hex(t.colors.accent) ? { accent: hex(t.colors.accent), accent2: hex(t.colors.accent2) || hex(t.colors.accent) } : null;
+  // Banner words belong to the season they were written for, so a Christmas greeting never shows on New Year.
+  const own = !t.bannerFor || t.bannerFor === name;
+  // Settings saved before v85 have no scene or banner yet: both start switched on.
+  return { name, lights: !!t.lights, particles: !!t.particles, cardLights: !!t.cardLights, scrollbar: !!t.scrollbar, scene: t.scene !== false, banner: t.banner === false ? null : own ? { title: t.bannerTitle || "", text: t.bannerText || "" } : { title: "", text: "" }, colors };
+}
+var PROMO_DEFAULT = { on: false, style: "auto", badge: "", title: "", text: "", code: "", endsAt: null, button: "Shop now", link: "/shop", image: "", cats: [], badgeText: "", pages: "all", every: "visit", version: 1 };
+var promoSettings = () => getJsonSetting("site_promo", PROMO_DEFAULT);
+async function livePromo(p) {
+  if (!p.on) return null;
+  if (p.endsAt && Date.parse(p.endsAt) < Date.now()) return null;
+  // A pop-up that hands out a code stops showing once the code no longer works.
+  if (p.reward !== "wheel" && p.code) { const c = await findCode(p.code).catch(() => null); if (!c || codeProblem(c)) return null; }
+  const { on, codeKind, codeValue, codeUses, ...rest } = p;
+  return rest;
+}
+// Saving a pop-up with a code creates that code in Discount codes (or updates the one it made before).
+async function promoCode(promo, me) {
+  if (promo.reward === "wheel" || !promo.code || !(promo.codeValue > 0)) return null;
+  const ends = promo.endsAt ? new Date(promo.endsAt) : null;
+  const c = await findCode(promo.code);
+  if (!c) {
+    await db.insert(discountCodes).values({ code: promo.code, kind: promo.codeKind, value: String(promo.codeValue), expiresAt: ends, maxUses: promo.codeUses, active: true, source: "promo", createdBy: me });
+    return "created";
+  }
+  if (c.source !== "promo") return "kept";
+  await db.update(discountCodes).set({ kind: promo.codeKind, value: String(promo.codeValue), expiresAt: ends, maxUses: promo.codeUses, active: true }).where(eq8(discountCodes.id, c.id));
+  return "updated";
+}
+async function handleAppearanceSave(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const t = b.theme || {};
+  const hx = (v) => /^#[0-9a-fA-F]{6}$/.test(v || "") ? v : null;
+  const theme = { theme: THEMES.includes(t.theme) ? t.theme : "default", auto: !!t.auto, lights: t.lights !== false, particles: t.particles !== false, cardLights: t.cardLights !== false, scrollbar: t.scrollbar !== false,
+    scene: t.scene !== false, banner: t.banner !== false, bannerTitle: String(t.bannerTitle || "").trim().slice(0, 60), bannerText: String(t.bannerText || "").trim().slice(0, 160), bannerFor: t.auto ? seasonFor() : THEMES.includes(t.theme) ? t.theme : "default",
+    colors: t.colors && hx(t.colors.accent) ? { on: !!t.colors.on, accent: hx(t.colors.accent), accent2: hx(t.colors.accent2) || hx(t.colors.accent) } : null };
+  const p = b.promo || {}, old = await promoSettings();
+  const link = String(p.link || "/shop").trim();
+  if (!/^(\/[^\s]*|https:\/\/[^\s]+)$/.test(link)) throw new HttpError(400, "The button link must start with / (a page on your site) or https://.");
+  const endsAt = p.endsAt ? new Date(p.endsAt) : null;
+  if (endsAt && Number.isNaN(endsAt.getTime())) throw new HttpError(400, "Pick a valid end date.");
+  const image = String(p.image || "").trim();
+  if (image && !/^https:\/\/|^\/api\/media\//.test(image)) throw new HttpError(400, "Upload the picture, or use an https:// link.");
+  const promo = {
+    on: !!p.on, style: ["auto", ...THEMES, "birthday"].includes(p.style) ? p.style : "auto",
+    badge: str(p.badge, "Badge", 20, false), title: str(p.title, "Title", 80, !!p.on), text: str(p.text, "Text", 220, false),
+    code: cleanCodeText(p.code).slice(0, 24), endsAt: endsAt ? endsAt.toISOString() : null,
+    button: str(p.button, "Button text", 30, false) || "Shop now", link, image,
+    cats: (Array.isArray(p.cats) ? p.cats : []).map((x) => String(x).slice(0, 60)).slice(0, 30), badgeText: str(p.badgeText, "Card badge", 12, false),
+    pages: ["all", "home", "shop"].includes(p.pages) ? p.pages : "all", every: ["visit", "day", "once"].includes(p.every) ? p.every : "day",
+    name: str(p.name, "Name", 30, false), reward: p.reward === "wheel" ? "wheel" : "code",
+    codeKind: p.codeKind === "amount" ? "amount" : "percent",
+    codeValue: Math.max(0, Math.min(p.codeKind === "amount" ? 1e5 : 100, Math.round(Number(p.codeValue) * 100) / 100 || 0)),
+    codeUses: Number.isInteger(Number(p.codeUses)) && Number(p.codeUses) > 0 ? Number(p.codeUses) : null,
+    colors: p.colors && p.colors.on && /^#[0-9a-fA-F]{6}$/.test(p.colors.accent || "") ? { on: true, accent: p.colors.accent, accent2: /^#[0-9a-fA-F]{6}$/.test(p.colors.accent2 || "") ? p.colors.accent2 : p.colors.accent } : null,
+    version: old.version || 1
+  };
+  // A changed promo shows again to people who closed the old one.
+  const seen = (x) => [x.title, x.text, x.code, x.badge, x.endsAt, x.image, x.name, x.reward].join("|");
+  if (seen(promo) !== seen(old) || (promo.on && !old.on)) promo.version = (old.version || 1) + 1;
+  let codeNote = null;
+  if (promo.reward === "wheel") { const w = await wheelSettings(); if (!w.on) codeNote = "The pop-up is set to Spin the wheel, but the Discount wheel is off. Turn it on in Website → Discount wheel, or customers see the code instead."; else if (!oauthReady()) codeNote = "Spinning needs Discord login (DISCORD_CLIENT_SECRET). Until then customers see the code instead."; }
+  else if (promo.code) {
+    const made = await promoCode(promo, me);
+    const c = await findCode(promo.code);
+    codeNote = !c ? `Set how much ${promo.code} takes off, and it's created for you in Discount codes.` : made === "kept" ? (codeProblem(c) ? codeProblem(c) + " The pop-up stays hidden until it works." : null) : codeProblem(c);
+    if (made === "created") codeNote = `Created ${promo.code} in Discount codes.`;
+  }
+  await setSetting("site_theme", JSON.stringify(theme));
+  await setSetting("site_promo", JSON.stringify(promo));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Website look", admin: me, note: `Theme ${theme.auto ? "by date" : theme.theme}; promo ${promo.on ? `"${promo.title}"` : "off"}` });
+  return json({ ok: true, theme, promo, live: liveTheme(theme), codeNote });
+}
+async function handleAppearanceGet() {
+  return json({ theme: await themeSettings(), promo: await promoSettings(), live: liveTheme(await themeSettings()), season: seasonFor() });
+}
+async function handleSiteContent(req, me) {
+  const b = await req.json().catch(() => ({}));
+  const set = [];
+  if (b.content !== void 0) {
+    const c = b.content && typeof b.content === "object" && !Array.isArray(b.content) ? b.content : {};
+    const clean = {};
+    for (const [k, v] of Object.entries(c)) {
+      if (!/^[a-z0-9._-]{1,80}$/i.test(k)) continue;
+      if (k === "faq" && Array.isArray(v)) clean.faq = v.slice(0, 60).map((x) => ({ cat: String(x?.cat || "").slice(0, 40), q: String(x?.q || "").slice(0, 200), a: String(x?.a || "").slice(0, 2e3) })).filter((x) => x.q && x.a);
+      else if (typeof v === "string") clean[k] = v.slice(0, 2e3);
+    }
+    const out = JSON.stringify(clean);
+    if (out.length > 15e4) throw new HttpError(400, "The website content is too long.");
+    await setSetting("site_content", out);
+    set.push(`${Object.keys(clean).length} text(s)`);
+  }
+  if (b.css !== void 0) { await setSetting("site_css", str(b.css, "Custom CSS", 2e4, false)); set.push("custom CSS"); }
+  if (b.announce !== void 0) { await setSetting("site_announce", str(b.announce, "Announcement", 300, false)); set.push("announcement bar"); }
+  if (!set.length) throw new HttpError(400, "Nothing to save.");
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Website content", admin: me, note: `Saved ${set.join(", ")}` });
+  return json({ ok: true, ...await siteExtras() });
+}
+
+var vault_api_default = async (req, context) => {
+  const path = new URL(req.url).pathname.replace(/\/+$/, "");
+  const m = req.method;
+  try {
+    if (path === "/api/ping") return new Response(`ok \u00B7 ${SITE_VERSION}`, { headers: { "Cache-Control": "no-store" } });
+    if (path === "/api/shop" && m === "GET") return await publicShop();
+    if (path === "/api/code-check" && m === "POST") return await handleCodeCheck(req);
+    if (path === "/api/cron" && m === "POST") return await handleCron(req);
+    if (path === "/api/tickets/file" && m === "GET") return await handleTicketFile(req);
+    if (path === "/api/banner" && m === "GET") return await handleBannerGet(req);
+    if (path.startsWith("/api/media/") && m === "GET") return await handleMediaGet(path);
+    if (/^\/api\/music\/[a-f0-9]{16}/.test(path) && m === "GET") return await handleSongGet(req, path);
+    if (path === "/api/discord/interactions" && m === "POST") return await handleInteraction(req, context);
+    if (path === "/api/checkout/quote" && m === "POST") return await handleQuote(req);
+    if (path === "/api/me" && m === "GET") return await handleMe(req);
+    if (path === "/api/account" && m === "GET") return await handleAccount(req);
+    if (path === "/api/warranty-claim" && m === "POST") return await handleWarrantyClaim(req, context);
+    if (path === "/api/reseller-deal" && m === "POST") return await handleResellerDeal(req, context);
+    if (path === "/api/wheel" && m === "GET") return await handleWheelGet(req);
+    if (path === "/api/wheel/spin" && m === "POST") return await handleWheelSpin(req, context);
+    if (path === "/api/points/redeem" && m === "POST") return await handlePointsRedeem(req);
+    if (path === "/api/auth/discord" && m === "GET") return await handleAuthStart(req);
+    if (path === "/api/auth/discord/callback" && m === "GET") return await handleAuthCallback(req);
+    if (path === "/api/auth/logout" && m === "POST") return handleAuthLogout();
+    if (path === "/api/ask" && m === "POST") return await handleAsk(req, context);
+    if (path === "/api/reseller-apply" && m === "POST") return await handleResellerApply(req, context);
+    if (path === "/api/track" && m === "GET") return await handleTrack(req, context);
+    if (path === "/api/checkout/member" && m === "POST") return await handleCheckoutMember(req, context);
+    if (path === "/api/checkout" && m === "POST") return await handlePlaceOrder(req, context);
+    if (path === "/api/login" && m === "POST") return await handleLogin(req, context);
+    if (path === "/api/logout" && m === "POST") return await handleLogout(req);
+    const staff = await requireStaff(req);
+    checkAccess(staff, m, path);
+    if (path === "/api/state" && m === "GET") return await handleState(staff);
+    if (path === "/api/pulse" && m === "GET") return await handlePulse();
+    const me = staff.name;
+    if (CATALOG_CHANGES.has(path) && m !== "GET") {
+      const res = await staffRoute(path, m, req, me);
+      if (res.ok) context.waitUntil(refreshProductsPanels());
+      return res;
+    }
+    return await staffRoute(path, m, req, me);
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message }, e.status);
+    console.error("vault-api error", e);
+    return json({ error: "Something went wrong. Please try again." }, 500);
+  }
+};
+async function staffRoute(path, m, req, me) {
+  if (path === "/api/restock" && m === "POST") return await handleRestock(req, me);
+  if (path === "/api/dispense" && m === "POST") return await handleDispense(req, me);
+  if (path === "/api/catalog" && m === "POST") return await handleCatalogAdd(req, me);
+  if (path === "/api/catalog" && m === "DELETE") return await handleCatalogRemove(req, me);
+  if (path === "/api/product" && m === "POST") return await handleProductUpdate(req, me);
+  if (path === "/api/product" && m === "DELETE") return await handleProductDelete(req, me);
+  if (path === "/api/tier" && m === "POST") return await handleTierQuick(req, me);
+  if (path === "/api/tiers/show" && m === "POST") return await handleShowAll(req, me);
+  if (path === "/api/keys" && m === "GET") return await handleKeysList(req);
+  if (path === "/api/keys" && m === "POST") return await handleKeyEdit(req, me);
+  if (path === "/api/keys" && m === "DELETE") return await handleKeysDelete(req, me);
+  if (path === "/api/admins" && m === "GET") return await listAdmins();
+  if (path === "/api/admins" && m === "POST") return await saveAdmin(req, me);
+  if (path === "/api/admins" && m === "DELETE") return await deleteAdmin(req, me);
+  if (path === "/api/category" && m === "POST") return await handleCategoryRename(req, me);
+  if (path === "/api/order" && m === "POST") return await handleOrder(req, me);
+  if (path === "/api/vouch-panel" && m === "POST") return await handleVouchPanel(me);
+  if (path === "/api/verify" && m === "POST") return await saveVerify(req, me);
+  if (path === "/api/member-role" && m === "POST") return await handleMemberRole(req, me);
+  if (path === "/api/vouch-channel" && m === "POST") return await handleVouchChannel(req, me);
+  if (path === "/api/vouch" && m === "DELETE") return await handleVouchDelete(req, me);
+  if (path === "/api/export" && m === "GET") return await handleExport();
+  if (path === "/api/import" && m === "POST") return await handleImport(req, me);
+  if (path === "/api/messages" && m === "GET") return await listMessages();
+  if (path === "/api/announce/sale" && m === "GET") return await handleSaleDraft();
+  if (path === "/api/messages" && m === "POST") return await saveMessage(req, me);
+  if (path === "/api/messages" && m === "DELETE") return await deleteMessage(req, me);
+  if (path === "/api/messages/repost" && m === "POST") return await repost(req, me);
+  if (path === "/api/discord/channels" && m === "GET") return await listChannels();
+  if (path === "/api/order-channel" && m === "POST") return await saveOrderChannel(req, me);
+  if (path === "/api/site-settings" && m === "POST") return await handleSiteSettings(req, me);
+  if (path === "/api/settings" && m === "GET") return await handleSettingsGet();
+  if (path === "/api/settings" && m === "POST") return await handleSettingsSave(req, me);
+  if (path === "/api/commands/sync" && m === "POST") return await handleCommandSync();
+  if (path === "/api/commands/custom" && m === "POST") return await handleCustomCommandsSave(req, me);
+  if (path === "/api/bot/check" && m === "GET") return await handleBotCheck(req);
+  if (path === "/api/resellers" && m === "GET") return await handleResellersGet();
+  if (path === "/api/media" && m === "POST") return await handleMediaUpload(req, me);
+  if (path === "/api/keys/all" && m === "GET") return await handleKeysAll(req, me);
+  if (path === "/api/keys/given" && m === "POST") return await handleKeyGivenFix(req, me);
+  if (path === "/api/sales/fix-prices" && (m === "GET" || m === "POST")) return await handlePriceFix(req, me);
+  if (path === "/api/bot-texts" && m === "GET") return await handleBotTextsGet();
+  if (path === "/api/bot-texts" && m === "POST") return await handleBotTextsSave(req, me);
+  if (path === "/api/music" && m === "GET") return json({ settings: await musicSettings() });
+  if (path === "/api/music" && m === "POST") return await handleMusicSave(req, me);
+  if (path === "/api/music/piece" && m === "POST") return await handleSongPiece(req);
+  if (path === "/api/music/lookup" && m === "POST") return await handleMusicLookup(req);
+  if (path === "/api/appearance" && m === "GET") return await handleAppearanceGet();
+  if (path === "/api/appearance" && m === "POST") return await handleAppearanceSave(req, me);
+  if (path === "/api/resellers/app" && m === "POST") return await handleResellerAppAction(req, me);
+  if (path === "/api/resellers/deal" && m === "POST") return await handleDealAction(req, me);
+  if (path === "/api/blocklist" && m === "POST") return await handleBlocklistSave(req, me);
+  if (path === "/api/customers" && m === "GET") return await handleCustomers(req);
+  if (path === "/api/warranty" && m === "GET") return await handleWarrantyGet();
+  if (path === "/api/wheel/admin" && m === "GET") return await handleWheelAdmin();
+  if (path === "/api/loyalty" && m === "GET") return await handleLoyaltyGet();
+  if (path === "/api/commands/builtin" && m === "POST") return await handleBuiltinSave(req, me);
+  if (path === "/api/loyalty" && m === "POST") return await handleLoyaltySave(req, me);
+  if (path === "/api/wheel/admin" && m === "POST") return await handleWheelSave(req, me);
+  if (path === "/api/warranty" && m === "POST") return await handleWarrantySave(req, me);
+  if (path === "/api/customers/one" && m === "GET") return await handleCustomerOne(req);
+  if (path === "/api/customers/keys" && m === "GET") return await handleCustomerKeys(req);
+  if (path === "/api/customers/wipe" && m === "POST") return await handleCustomerWipe(req, me);
+  if (path === "/api/ops" && m === "POST") return await handleOpsSave(req, me);
+  if (path === "/api/resellers" && m === "POST") return await handleResellersSave(req, me);
+  if (path === "/api/bot/fix" && m === "POST") return await handleBotFix(req);
+  if (path === "/api/site-content" && m === "POST") return await handleSiteContent(req, me);
+  if (path === "/api/category-banner" && m === "POST") return await handleBannerSave(req, me);
+  if (path === "/api/finance" && m === "GET") return await handleFinance(req);
+  if (path === "/api/expenses" && m === "POST") return await saveExpense(req, me);
+  if (path === "/api/reset" && m === "POST") return await handleReset(req, me);
+  if (path === "/api/purge" && m === "POST") return await handlePurge(req);
+  if (path === "/api/expenses" && m === "DELETE") return await deleteExpense(req, me);
+  if (path === "/api/tickets" && m === "GET") return await listTickets();
+  if (path === "/api/tickets/messages" && m === "GET") return await ticketMessages(req);
+  if (path === "/api/tickets/reply" && m === "POST") return await ticketReply(req, me);
+  if (path === "/api/tickets/close" && m === "POST") return await ticketCloseRoute(req, me);
+  if (path === "/api/giveaways" && m === "GET") return await listGiveaways();
+  if (path === "/api/giveaways" && m === "POST") return await saveGiveaway(req, me);
+  if (path === "/api/giveaways/entries" && m === "GET") return await giveawayEntriesRoute(req);
+  if (path === "/api/giveaways/action" && m === "POST") return await giveawayAction(req, me);
+  if (path === "/api/deliver-service" && m === "POST") return await handleDeliverService(req, me);
+  if (path === "/api/checkout" && m === "GET") return await vaultCheckout();
+  if (path === "/api/checkout/options" && m === "GET") return await vaultCheckoutOptions();
+  if (path === "/api/checkout/settings" && m === "POST") return await saveCheckoutSettings(req, me);
+  if (path === "/api/codes" && m === "POST") return await saveCode(req, me);
+  if (path === "/api/codes" && m === "DELETE") return await deleteCode(req, me);
+  if (path === "/api/shop-orders" && m === "POST") return await updateShopOrder(req, me);
+  if (path === "/api/source" && m === "GET") return await handleSourceDownload();
+  if (path === "/api/restore" && m === "POST") return await handleRestoreTable(req, me);
+  return json({ error: "Not found" }, 404);
+}
+// Called by the Worker's cron trigger: sticky messages every minute, the rest every 5 minutes.
+// Posts the bot sent before the newer layout still show their dividers as dashes. This goes through each post channel once
+// and switches the bot's own recent posts over, with the same text and buttons. Nobody is pinged.
+// What Discord returns for a message, reduced to what it accepts back.
+var cleanParts = (c) => Array.isArray(c) ? c.map(cleanParts) : c && typeof c === "object" ? c.proxy_url !== void 0 && c.url ? { url: c.url } : Object.fromEntries(Object.entries(c).filter(([k, v]) => k !== "id" && v !== null).map(([k, v]) => [k, cleanParts(v)])) : c;
+var logoPart = (c) => c.type === 9 && /\/assets\/logo-sm\.png/.test(c.accessory?.media?.url || "");
+// The same post with the logo line where it belongs now; null when it is already right.
+function rebrand(m) {
+  if (!((m.flags || 0) & COMPONENTS_V2)) return null;
+  const now = cleanParts(m.components || []);
+  if (!now.some((b) => b.type === 17)) return null;
+  const next = brandBoxes(now.map((b) => b.type !== 17 ? b : { ...b, components: b.components.flatMap((c) => logoPart(c) ? c.components : [c]) })).map((b) => b.type === 17 ? { ...b, keep: true } : b);
+  const text = (l) => JSON.stringify(l, (k, v) => k === "keep" ? void 0 : v);
+  return text(now) === text(next) ? null : { flags: COMPONENTS_V2, components: next, allowed_mentions: { parse: [] } };
+}
+async function upgradeOldPosts() {
+  let st = await getJsonSetting("layout_upgrade3", {}).catch(() => ({})); const token = botToken();
+  if (st.place !== logoPlace) st = { place: logoPlace };
+  if (st.done || !token || !logoTag) return 0;
+  const me = Buffer.from(token.split(".")[0], "base64").toString();
+  const rows = await db.select({ c: botMessages.channelId }).from(botMessages).where(isNotNull(botMessages.messageId));
+  const gws = await db.select({ c: giveaways.channelId }).from(giveaways).orderBy(desc3(giveaways.id)).limit(20);
+  const chans = [...new Set([await getSetting("verify_channel_id"), ...rows.map((r) => r.c), ...gws.map((r) => r.c), await getVouchChannelId()].filter(isId2))];
+  const seen = new Set(st.seen || []), ch = chans.find((c) => !seen.has(c));
+  if (!ch) { await setSetting("layout_upgrade3", JSON.stringify({ done: 1, place: logoPlace })); return 0; }
+  const bad = new Set(st.bad || []);
+  const r = await discordGet(`/channels/${ch}/messages?limit=100`).catch(() => null);
+  const old = (Array.isArray(r?.data) ? r.data : []).filter((m) => String(m.author?.id) === me && !bad.has(m.id) && (rebrand(m) || !((m.flags || 0) & COMPONENTS_V2) && m.embeds?.length && m.embeds.every((e) => !e.type || e.type === "rich") && !m.attachments?.length));
+  let n = 0;
+  for (const found of old.slice(0, 8)) {
+    // Older posts still say "Seer Shop"; the name is one word now.
+    const m = JSON.parse(JSON.stringify(found).replace(/Seer ?Shop/g, SHOP_NAME));
+    const pick = (e) => ({ title: e.title, url: e.url, description: e.description, color: e.color, fields: e.fields, timestamp: e.timestamp, image: e.image?.url ? { url: e.image.url } : void 0, thumbnail: e.thumbnail?.url ? { url: e.thumbnail.url } : void 0, author: e.author?.name ? { name: e.author.name } : void 0, footer: e.footer?.text ? { text: e.footer.text } : void 0 });
+    const strip = cleanParts;
+    const body = rebrand(m) || styleMsg({ content: m.content || "", embeds: m.embeds.map(pick), components: strip(m.components || []), allowed_mentions: { parse: [] } });
+    const x = (body.flags & COMPONENTS_V2) ? await discordSend("PATCH", `/channels/${ch}/messages/${m.id}`, body) : { ok: false };
+    if (x.ok) n++;
+    // Each post is handled once, whether or not Discord took the change.
+    if (x.status !== 429) bad.add(m.id);
+  }
+  if (old.length <= 8) seen.add(ch);
+  await setSetting("layout_upgrade3", JSON.stringify({ place: logoPlace, seen: [...seen], bad: [...bad].slice(-200) }));
+  return n;
+}
+async function scheduledTick(minute) {
+  await ensureDbSchema();
+  await restickAll().catch((e) => console.error("sticky messages", e));
+  await uploadLogo().catch((e) => console.error("logo emoji", e));
+  if (await getSetting("panel_look") !== `82${logoPlace}${logoTag ? 1 : 0}`) { await refreshProductsPanels(); await setSetting("panel_look", `82${logoPlace}${logoTag ? 1 : 0}`); }
+  if (minute % 5 !== 0) await upgradeOldPosts().catch((e) => console.error("old posts", e));
+  if (minute % 5 === 0) {
+    await handleCron(new Request("https://worker.internal/api/cron", { method: "POST", headers: { "x-cron-key": secretFor("cron") } }));
+    await fixShopName().catch((e) => console.error("shop name", e));
+    await boostRewardV72().catch((e) => console.error("boost reward", e));
+    await syncBoostCodes().catch((e) => console.error("boost codes", e));
+  }
+}
+// The shop is written "seershop": saved texts (also ones restored from an older backup) are kept in line.
+async function boostRewardV72() {
+  if (await getSetting("mig_boost_v72")) return;
+  const cur = await getJsonSetting("reward_boost", {}) || {};
+  await setSetting("reward_boost", JSON.stringify({ ...REWARD_DEFAULT, ...cur, kind: "percent", value: 25, cap: 300, noOpti: true }));
+  await db.update(discountCodes).set({ kind: "percent", value: "25.00", maxDiscount: "300.00", products: [`!${OPTI_CATEGORY}\n*`] })
+    .where(and4(eq8(discountCodes.source, "boost"), eq8(discountCodes.uses, 0)));
+  await setSetting("mig_boost_v72", "1");
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Boost reward", admin: "Discord bot", note: "Set to 25% off, up to P300, not for PC Optimization (unused boost codes updated too)" });
+}
+// Unused boost codes always follow the current boost settings (also ones restored from an older backup).
+async function syncBoostCodes() {
+  const cfg = await rewardSettings("boost");
+  const kind = cfg.kind === "amount" ? "amount" : "percent", value = Number(cfg.value) || 0;
+  if (!(value > 0)) return 0;
+  const cap = kind === "percent" && Number(cfg.cap) > 0 ? Number(cfg.cap).toFixed(2) : null;
+  const products = JSON.stringify(cfg.noOpti ? [`!${OPTI_CATEGORY}\n*`] : []);
+  const changed = await db.update(discountCodes).set({ kind, value: value.toFixed(2), maxDiscount: cap, products: JSON.parse(products) })
+    .where(and4(eq8(discountCodes.source, "boost"), eq8(discountCodes.uses, 0),
+      sql3`(${discountCodes.kind} <> ${kind} or abs(${discountCodes.value} - ${value}) > 0.001 or abs(coalesce(${discountCodes.maxDiscount}, -1) - ${cap == null ? -1 : Number(cap)}) > 0.001 or coalesce(${discountCodes.products}, '[]') <> ${products})`))
+    .returning({ code: discountCodes.code });
+  if (changed.length) await db.insert(auditLogs).values({ type: "CATALOG", item: "Boost reward", admin: "Discord bot", note: `Updated ${changed.length} unused boost code(s) to the current boost settings (${codeLabel({ kind, value, maxDiscount: cap, products: JSON.parse(products) })})` });
+  return changed.length;
+}
+async function fixShopName() {
+  await db.execute(sql3`update settings set value = replace(replace(value, 'Seer Shop', 'seershop'), 'SeerShop', 'seershop') where value like '%Seer Shop%' or value like '%SeerShop%'`);
+  await db.execute(sql3`update bot_messages set data = replace(replace(data, 'Seer Shop', 'seershop'), 'SeerShop', 'seershop'), name = replace(name, 'Seer Shop', 'seershop') where data like '%Seer Shop%' or data like '%SeerShop%' or name like '%Seer Shop%'`);
+}
+export {
+  ensureDbSchema,
+  scheduledTick,
+  vault_api_default as default
+};
