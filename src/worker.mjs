@@ -2,7 +2,7 @@
 // - Website pages, pictures and styles come from /public (free and unlimited on Cloudflare).
 // - /api/* runs the shop's server code: checkout, the Vault, accounts and the Discord bot.
 // - A cron trigger runs every minute: sticky messages, plus giveaways, reminders and alerts every 5 minutes.
-import api, { ensureDbSchema, scheduledTick } from "./api.mjs";
+import api, { ensureDbSchema, requestStore, scheduledTick } from "./api.mjs";
 
 function useEnv(env) {
   globalThis.__SEER_ENV = env;
@@ -29,12 +29,12 @@ export default {
       geo: { country: request.cf && request.cf.country },
       waitUntil: (p) => ctx.waitUntil(Promise.resolve(p).catch((e) => console.error("background job", e)))
     };
-    return api(request, context);
+    return requestStore.run({}, () => api(request, context));
   },
 
   async scheduled(event, env, ctx) {
     useEnv(env);
     if (!env.DB) return;
-    ctx.waitUntil(scheduledTick(new Date(event.scheduledTime).getUTCMinutes()).catch((e) => console.error("scheduled", e)));
+    ctx.waitUntil(requestStore.run({}, () => scheduledTick(new Date(event.scheduledTime).getUTCMinutes())).catch((e) => console.error("scheduled", e)));
   }
 };
