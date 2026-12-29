@@ -471,7 +471,8 @@
     .inv-list { display: flex; flex-direction: column; gap: 8px; }
     .inv-note { font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
     .grip { cursor: grab; color: var(--faint); font-size: 13px; letter-spacing: -3px; padding: 2px 6px 2px 2px; user-select: none; line-height: 1; flex: none; }
-    .grip:hover { color: var(--text); }
+    .grip:hover { color: var(--text); } .grip { touch-action: none; } .grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+    body.is-drag, body.is-drag * { cursor: grabbing !important; user-select: none !important; }
     .grip-demo { color: var(--muted); letter-spacing: -3px; padding-right: 3px; }
     .dragging { opacity: .45; outline: 1px dashed var(--accent); outline-offset: 2px; }
     .tog { width: 24px; height: 24px; flex: none; border-radius: 6px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font: 600 15px/1 var(--mono); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
@@ -1266,6 +1267,10 @@
       #pbar button { flex: 1; min-width: 0; position: relative; display: grid; justify-items: center; gap: 3px; border: 0; background: none; color: var(--muted); font: 600 11.5px Inter, sans-serif; padding: 7px 2px; margin: 0; cursor: pointer; } #pbar svg { width: 21px; height: 21px; } #pbar .on { color: var(--accent); }
       #pbar .bdg { position: absolute; top: 2px; left: calc(50% + 6px); background: #f5c451; color: #1f1500; border-radius: 99px; font-size: 10px; padding: 0 5px; line-height: 15px; } #pbar .bdg:empty { display: none; }
       html body { padding-bottom: 140px; } }
+    .v9-row > .grip, .v9-q .top .grip, .v9-cat .grip, .faq-it > .grip { font-size: 16px; padding: 9px 9px 9px 4px; } .v9-row.drag-row { cursor: grab; } .v9-row.drag-row .btn { cursor: pointer; }
+    .v9-cat { display: flex; align-items: center; } .v9-row.dragging, .v9-q.dragging, .faq-it.dragging { background: var(--raised); opacity: .8; border-radius: 10px; } .v9-cbox.dragging { opacity: .55; } #ch9.wait { pointer-events: none; opacity: .7; }
+    .v9-box[data-type="text"]:empty, .drag-voice .v9-box[data-type="voice"]:empty { border: 1px dashed var(--border-strong); border-radius: 10px; padding: 11px 12px; color: var(--muted); font-size: 12.5px; margin: 4px 0; } .v9-box[data-type="text"]:empty::before, .drag-voice .v9-box[data-type="voice"]:empty::before { content: "Drop a channel here"; }
+    .faq-it { position: relative; } .faq-it > .grip { position: absolute; left: 6px; top: 1px; z-index: 1; } .faq-it > .fold-h { padding-left: 42px; }
     .v9-bad { color: #ff9a8b; font-style: normal; font-weight: 600; }
 </style>
   <link rel="icon" type="image/png" href="/assets/favicon.png">
@@ -1286,7 +1291,7 @@
 
   <div id="toast" class="toast hidden"></div>
   <div id="qj" class="qj hidden" onclick="if (event.target === this) qjClose()" role="dialog" aria-modal="true" aria-label="Jump to">
-    <div class="qj-box"><input id="qj-in" placeholder="Jump to a page, product, order or action…" autocomplete="off" oninput="qjSel=0;qjFilter()" onkeydown="qjKey(event)" /><div id="qj-list" class="qj-list"></div><div class="qj-foot"><span>↑↓ to move · Enter to open · Esc to close</span></div></div>
+    <div class="qj-box"><input id="qj-in" placeholder="Jump to a page, product, order or action…" autocomplete="off" oninput="qjSel=0;qjFilter()" onkeydown="qjKey(event)" /><div id="qj-list" class="qj-list"></div><div class="qj-foot"><span>Enter to open, Esc to close</span></div></div>
   </div>
   <div id="bn-dlg" class="dlg hidden" role="dialog" aria-modal="true" aria-labelledby="bn-title">
     <div class="dlg-box bn-box">
@@ -3789,34 +3794,54 @@
     }
 
     // ---------- Shared: drag to reorder and pages ----------
-    // Makes the direct children matching `sel` draggable by their .grip handle. onEnd gets the new list of data-key values.
-    function sortable(box, sel, onEnd) {
-      const items = () => [...box.children].filter(c => c.matches(sel));
-      const before = items().map(c => c.dataset.key);
-      let dragEl = null;
-      items().forEach(it => {
+    // Makes the direct children matching `sel` draggable: by their .grip with a finger or the mouse, and with o.whole also by
+    // the row itself with the mouse. onEnd(keys, item, box) gets the new order. o.boxes: other lists it can be dropped in.
+    // With the keyboard: Tab to the grip, then the up and down keys.
+    function sortable(box, sel, onEnd, o = {}) {
+      const keysOf = b => [...b.children].filter(c => c.matches(sel)).map(c => c.dataset.key), boxes = () => o.boxes ? o.boxes() : [box];
+      const finish = (it, from, was) => { const to = it.parentElement, now = keysOf(to); if (to !== from || now.join("\u0000") !== was.join("\u0000")) return onEnd(now, it, to); };
+      [...box.children].filter(c => c.matches(sel)).forEach(it => {
         const grip = it.querySelector(":scope > * > .grip, :scope > .grip");
         if (!grip) return;
-        grip.addEventListener("pointerdown", () => { it.draggable = true; });
-        grip.addEventListener("pointerup", () => { it.draggable = false; });
-        it.addEventListener("dragstart", e => { if (!it.draggable) return; e.stopPropagation(); dragEl = it; it.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", it.dataset.key || ""); } catch (x) {} });
-        it.addEventListener("dragend", e => {
-          e.stopPropagation(); it.draggable = false; it.classList.remove("dragging");
-          if (!dragEl) return; dragEl = null;
-          const now = items().map(c => c.dataset.key);
-          if (now.join("\u0000") !== before.join("\u0000")) onEnd(now);
-        });
-      });
-      if (box._sortOver) box.removeEventListener("dragover", box._sortOver);
-      box.addEventListener("dragover", box._sortOver = e => {
-        if (!dragEl || dragEl.parentElement !== box) return;
-        e.preventDefault(); e.stopPropagation();
-        const over = e.target.closest(sel);
-        if (!over || over === dragEl || over.parentElement !== box) return;
-        const r = over.getBoundingClientRect();
-        const horiz = getComputedStyle(box).display.includes("flex") && getComputedStyle(box).flexDirection === "row";
-        const after = horiz ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
-        box.insertBefore(dragEl, after ? over.nextSibling : over);
+        if (!grip.hasAttribute("tabindex")) { grip.tabIndex = 0; grip.setAttribute("role", "button"); grip.setAttribute("aria-label", (it.dataset.name ? "Move " + it.dataset.name : "Move") + ". Drag it, or use the up and down keys"); grip.title = "Drag to move"; }
+        grip.onkeydown = async e => {
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault(); e.stopPropagation();
+          const from = it.parentElement, was = keysOf(from), next = e.key === "ArrowUp" ? it.previousElementSibling : it.nextElementSibling;
+          if (!next || !next.matches(sel)) return;
+          e.key === "ArrowUp" ? next.before(it) : next.after(it); grip.focus();
+          await finish(it, from, was);
+          const again = [...document.querySelectorAll("[data-key]")].find(x => x.dataset.key === it.dataset.key && x.matches(sel)); again && again.querySelector(".grip")?.focus();
+        };
+        const start = e => {
+          if (e.button || e.target.closest(".grip") !== grip && (!o.whole || e.pointerType !== "mouse" || e.target.closest("button, input, select, textarea, a, label"))) return;
+          e.stopPropagation();
+          const from = it.parentElement, was = keysOf(from), back = it.nextSibling, x0 = e.clientX, y0 = e.clientY; let on = false, x = x0, y = y0, raf = 0;
+          const place = () => {
+            const under = document.elementFromPoint(x, y), over = under && under.closest(sel), to = over && over !== it && boxes().includes(over.parentElement) ? over.parentElement : boxes().find(b => { const r = b.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+            if (!to) return;
+            if (!over || over === it || over.parentElement !== to) { if (to !== it.parentElement && !to.querySelector(":scope > " + sel)) to.append(it); return; }
+            const r = over.getBoundingClientRect(), cs = getComputedStyle(to), row = cs.display.includes("flex") && cs.flexDirection.startsWith("row");
+            const after = row ? x > r.left + r.width / 2 : y > r.top + r.height / 2, ref = after ? over.nextElementSibling : over;
+            if (ref !== it && !(after && over.nextElementSibling === it)) to.insertBefore(it, ref);
+          };
+          // The page follows when the row is held near the top or bottom of the screen.
+          const scroll = () => { if (!on) return; const d = y < 90 ? -(90 - y) / 5 : y > innerHeight - 90 ? (y - innerHeight + 90) / 5 : 0; if (d) { scrollBy(0, d); place(); } raf = requestAnimationFrame(scroll); };
+          const move = v => { x = v.clientX; y = v.clientY; if (!on) { if (Math.hypot(x - x0, y - y0) < 5) return; on = true; it.classList.add("dragging"); document.body.classList.add("is-drag"); o.onStart && o.onStart(it); raf = requestAnimationFrame(scroll); } v.preventDefault(); place(); };
+          const end = v => {
+            removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); removeEventListener("keydown", esc2, true); cancelAnimationFrame(raf);
+            if (!on) return; on = false;
+            it.classList.remove("dragging"); document.body.classList.remove("is-drag"); o.onStop && o.onStop();
+            // The press that ends a drag doesn't also open or close the row.
+            const no = c => { c.stopPropagation(); c.preventDefault(); }; addEventListener("click", no, { capture: true, once: true }); setTimeout(() => removeEventListener("click", no, true), 60);
+            if (v.type !== "pointerup") { from.insertBefore(it, back); return; }
+            finish(it, from, was);
+          };
+          const esc2 = k => { if (k.key === "Escape" && on) { k.stopPropagation(); end({ type: "cancel" }); } };
+          addEventListener("pointermove", move, { passive: false }); addEventListener("pointerup", end); addEventListener("pointercancel", end); addEventListener("keydown", esc2, true);
+          if (e.pointerType === "mouse") e.preventDefault();
+        };
+        it.onpointerdown = start; it.classList.toggle("drag-row", !!o.whole);
       });
     }
     // Page buttons: Prev 1 2 3 Next. go(n) returns the onclick code for page n.
@@ -4692,7 +4717,7 @@
       giveawayclaim: card("Community", "Giveaway claim", "Winners claim their prize.", "#giveaways", /giveaway/, "Won a giveaway?", GREEN,
         "Press the button to claim your prize. The bot checks the winner list, then staff hand it out in your private ticket.\n---\n-# Claim before the time shown in the winner post, or the prize is rerolled.", [TK_BTN("giveaway", "Claim my prize", "success")]),
       boost: card("Community", "Boost rewards", "Boosters claim their codes.", "#server-boosts", /boost/, "Boost rewards", ICE,
-        "Boost the server and get a discount code for every boost.\n---\n- **25% off**, up to ₱300\n- A new code for every 30 days you keep boosting\n- Doesn't work on PC Optimization\n---\nType **/claim** or press the button to get your codes.", [{ type: "boost", label: "Claim my reward", style: "primary" }]),
+        "Boost the server and get a discount code for every boost.\n---\n- **20% off**, up to ₱300\n- A new code for every 30 days you keep boosting\n- Doesn't work on PC Optimization\n---\nType **/claim** or press the button to get your codes.", [{ type: "boost", label: "Claim my reward", style: "primary" }]),
       event: card("Community", "Event", "Game nights and server events.", "#announcements", /event|announce/, "Event name here", GREEN,
         "One line about the event.\n---\n**When:** date and time (PH time)\n**Where:** voice channel or game\n**Prize:** what they can win\n---\n### How to join\n- Write the steps here"),
       blank: { g: "Blank", label: "Blank post", desc: "Start from nothing.", ch: "", re: null, kind: "card", name: "", data: { color: ICE } }
@@ -5933,7 +5958,7 @@
       const lay = Object.keys(WE.content).filter(k => k.startsWith("order." + page + "."));
       if (lay.length) h = fold("we-lay", "Layout", `<p class="sub" style="margin-bottom:8px">You moved ${lay.length} block group${lay.length === 1 ? "" : "s"} on this page.</p><button type="button" class="btn btn-sm" onclick="weLayoutReset()">Reset to the original order</button>`) + h;
       document.getElementById("we-fields").innerHTML = h || `<p class="empty">Nothing to edit on this page.</p>`;
-      initFmt();
+      weFaqDrag(); initFmt();
     }
     function weField(ta) {
       const f = WE.fields.find(x => x.key === ta.dataset.k);
@@ -5956,17 +5981,24 @@
     // FAQ: add, edit, move and delete questions.
     function weFaq() { return WE.content.faq || weClone(WE.faqDefault); }
     function weFaqHTML() {
-      return weFaq().map((f, i, all) => `<div class="fold faq-it${FOLDS.has("faq" + i) ? " open" : ""}" data-fold="faq${i}"><button type="button" class="fold-h${FOLDS.has("faq" + i) ? " open" : ""}" onclick="toggleFold(this)"><i></i>${esc((f.cat ? f.cat + " · " : "") + (f.q || "New question"))}</button><div class="fold-b">
+      return `<p class="sub" style="margin:0 0 8px">Drag the dots to change the order.</p><div id="faq9">` + weFaq().map((f, i) => `<div class="fold faq-it${FOLDS.has("faq" + i) ? " open" : ""}" data-fold="faq${i}" data-key="${i}" data-name="question ${i + 1}"><span class="grip">&#8942;&#8942;</span><button type="button" class="fold-h${FOLDS.has("faq" + i) ? " open" : ""}" onclick="toggleFold(this)"><i></i>${esc((f.cat ? f.cat + " · " : "") + (f.q || "New question"))}</button><div class="fold-b">
           <label>Category</label><input data-i="${i}" data-f="cat" value="${esc(f.cat)}" oninput="weFaqSet(this)" />
           <label>Question</label><input data-i="${i}" data-f="q" value="${esc(f.q)}" oninput="weFaqSet(this)" />
           <label>Answer</label><textarea data-i="${i}" data-f="a" rows="3" data-fmt oninput="weFaqSet(this)" style="font-family:inherit;font-size:13px">${esc(f.a)}</textarea>
-          <div class="row"><button type="button" class="btn btn-sm" onclick="weFaqMove(${i},-1)"${i ? "" : " disabled"}>Move up</button><button type="button" class="btn btn-sm" onclick="weFaqMove(${i},1)"${i < all.length - 1 ? "" : " disabled"}>Move down</button><button type="button" class="btn btn-sm btn-danger" onclick="weFaqDel(${i})">Delete</button></div>
-        </div></div>`).join("") + `<button type="button" class="btn btn-sm" onclick="weFaqAdd()" style="width:100%;margin-top:4px">+ Add question</button>` +
+          <div class="row"><button type="button" class="btn btn-sm btn-danger" onclick="weFaqDel(${i})">Delete</button></div>
+        </div></div>`).join("") + `</div><button type="button" class="btn btn-sm" onclick="weFaqAdd()" style="width:100%;margin-top:4px">+ Add question</button>` +
         `<button type="button" class="btn btn-sm" onclick="weFaqSuggest()" style="width:100%;margin-top:6px">✨ Add suggested questions (${FAQ_SUGGEST.filter(x => !weFaq().some(f => f.q.trim().toLowerCase() === x[1].toLowerCase())).length} new)</button>`;
     }
     function weFaqSave(list, redraw) { WE.content.faq = list; weApply(); weCount(); if (redraw) { weRenderFields(); } }
     function weFaqSet(el) { const list = weFaq(); list[Number(el.dataset.i)][el.dataset.f] = el.value; weFaqSave(list); }
-    function weFaqMove(i, d) { const list = weFaq(); const [x] = list.splice(i, 1); list.splice(i + d, 0, x); weFaqSave(list, true); }
+    function weFaqDrag() {
+      const el = document.getElementById("faq9"); if (!el) return;
+      sortable(el, ".faq-it", keys => {
+        const list = weFaq(), open = keys.map((k, n) => FOLDS.has("faq" + k) ? n : -1).filter(n => n >= 0);
+        keys.forEach(k => FOLDS.delete("faq" + k)); open.forEach(n => FOLDS.add("faq" + n));
+        weFaqSave(keys.map(k => list[k]), true);
+      });
+    }
     async function weFaqDel(i) { const list = weFaq(); if (!await ask(`Delete the question "${list[i].q}"?`)) return; list.splice(i, 1); weFaqSave(list, true); }
     // Ready-made questions for accounts, warranty, points, invites, the wheel and reseller packages.
     const FAQ_SUGGEST = [["Account", "Do I need to make an account?", "No sign-up needed. Tap the round account button next to the cart and **log in with Discord**. We only see your Discord username and picture, never your email or password."], ["Account", "What's in My account?", "Your orders, every purchase with its **Transaction ID** and warranty, your tickets, reward codes, points and your invite link, all in one place."], ["Delivery", "How long does delivery take?", "Usually a few minutes after your payment is confirmed. Outside staff hours it can take longer; you're pinged in your private ticket as soon as it's delivered."], ["Ordering", "What is a Transaction ID?", "The 12-character code on your receipt, like `K7QM-4X2P-9HTA`. Use it to check your order, leave a vouch and claim warranty. You'll also find it in **My account → Purchases**."], ["Ordering", "The product I want is out of stock. What now?", "Stock updates live on the site. Turn on notifications for our **#restock** channel in Discord and you'll be pinged the moment it's back."], ["Ordering", "Staff haven't replied to my ticket yet.", "Tickets are answered in order, so please don't open another one. You'll be pinged in your ticket as soon as someone replies."], ["Payment", "Can I get a refund?", "Digital products can't be returned once they're delivered. If something doesn't work, your **warranty** covers a replacement. Report it from **My account → Purchases**."], ["Payment", "Is my information safe?", "We only see your Discord username and picture. Payment details are shared privately in your ticket. Staff will **never** ask for your Discord password."], ["Warranty", "How do I claim warranty?", "Go to **My account → Purchases → Report a problem**, or press **Warranty claim** in our Discord. Enter your Transaction ID; the bot checks your warranty and opens a private ticket. Your warranty starts from delivery."], ["Vouches & rewards", "How do points work?", "You earn points for every ₱100 you spend and for every vouch. Swap them for a discount code in **My account → Points**."], ["Vouches & rewards", "How does Invite friends work?", "Share your link from **My account → Invite friends**. When your friend's first order is delivered, you both get a discount code."], ["Vouches & rewards", "What is the discount wheel?", "During some promos you can spin the wheel once for a one-time discount code that only works on your account."], ["Resellers", "How do reseller packages work?", "Go to **Reseller packages**, pick products (at least 5 of each) and enter the price per piece you're asking for. A private ticket opens where you agree the deal with our staff, then pay and get your stock there."]];
@@ -6279,7 +6311,7 @@
       try { LK = await api("/api/appearance"); } catch (x) { toast(x.message); return; }
       if (!CO && canTab("checkout")) { try { CO = await api("/api/checkout"); } catch (e) {} }
       const t = LK.theme, p = LK.promo;
-      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=92" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
+      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=93" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
       LK.edit = { theme: { ...t }, promo: { ...p, cats: [...(p.cats || [])] } };
       document.getElementById("lk-auto").checked = !!t.auto; document.getElementById("lk-lights").checked = t.lights !== false; document.getElementById("lk-scene").checked = t.scene !== false; document.getElementById("lk-ban").checked = t.banner !== false; document.getElementById("lk-bt").value = t.bannerTitle || ""; document.getElementById("lk-bx").value = t.bannerText || ""; document.getElementById("lk-ban-f").classList.toggle("lk-dim", t.banner === false); document.getElementById("lk-parts").checked = t.particles !== false; document.getElementById("lk-cards").checked = t.cardLights !== false; document.getElementById("lk-scroll").checked = t.scrollbar !== false;
       document.getElementById("pr-tpls").innerHTML = Object.entries(PR_TPL).map(([k, [label]]) => `<button type="button" class="chip" onclick="lkTpl('${k}')">${label}</button>`).join("");
@@ -7244,7 +7276,7 @@
       if (V9 === k) v9draw();
     }
     const V9R = {};
-    function v9draw() { const y = scrollY; V9P().innerHTML = V9R[V9](); if (V9 === "restock") rsDraw(); scrollTo(0, y); }
+    function v9draw() { const y = scrollY; V9P().innerHTML = V9R[V9](); if (V9 === "restock") rsDraw(); if (V9 === "channels") chDrag(); if (V9 === "forms") fqDrag(); scrollTo(0, y); }
     // Sends a change, then draws the page from the answer.
     async function svPost(path, body, okText) { const r = await api("/api/server/" + path, body); SV = r; if (V9P().offsetParent) v9draw(); toast(r.warn || okText); return r; }
     const chLabel = c => (c.type === "voice" ? "Voice: " : "# ") + c.name, svCh = id => SV.channels.find(c => c.id === id);
@@ -7278,9 +7310,9 @@
     const slug9 = v => v.toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 90);
     V9R.channels = () => {
       const cats = SV.categories.filter(c => c.id), panels = (DC.messages || []).filter(m => m.kind === "card" || m.kind === "products");
-      const row = (c, i, L) => `<div class="v9-row keep"><p><b>${esc(chLabel(c))}</b><small>${esc(seeName(c.see))}${c.type === "voice" ? "" : c.write === "all" ? ", everyone can write" : ", only staff write"}${c.used.length ? `. Used for: ${esc(c.used.join(", "))}` : ""}</small></p>
-        <button type="button" class="btn btn-sm v9-ic" aria-label="Move ${esc(c.name)} up" ${i ? "" : "disabled"} onclick="chMove('${c.id}',-1)">↑</button><button type="button" class="btn btn-sm v9-ic" aria-label="Move ${esc(c.name)} down" ${i < L.length - 1 ? "" : "disabled"} onclick="chMove('${c.id}',1)">↓</button>${sbtn(`chEdit('${c.id}')`, "Edit")}${sbtn(`chDel('${c.id}')`, "Delete", "btn-danger")}</div>`;
-      const list = [...SV.categories].map(k => { const all = SV.channels.filter(c => c.cat === k.id), t = all.filter(c => c.type === "text"), v = all.filter(c => c.type === "voice"); return all.length ? `<h4 class="v9-cat">${esc(k.name)}</h4>` + t.map(row).join("") + v.map(row).join("") : ""; }).join("");
+      const row = c => `<div class="v9-row keep" data-key="${c.id}" data-name="${esc(c.name)}"><span class="grip">&#8942;&#8942;</span><p><b>${esc(chLabel(c))}</b><small>${esc(seeName(c.see))}${c.type === "voice" ? "" : c.write === "all" ? ", everyone can write" : ", only staff write"}${c.used.length ? `. Used for: ${esc(c.used.join(", "))}` : ""}</small></p>
+        ${sbtn(`chEdit('${c.id}')`, "Edit")}${sbtn(`chDel('${c.id}')`, "Delete", "btn-danger")}</div>`;
+      const list = `<div id="ch9">` + SV.categories.map(k => { const all = SV.channels.filter(c => c.cat === k.id), box = t => `<div class="v9-box" data-cat="${k.id}" data-type="${t}">${all.filter(c => c.type === t).map(row).join("")}</div>`; return !k.id && !all.length ? "" : `<section class="v9-cbox" data-key="${k.id}" data-name="${esc(k.name)}"><h4 class="v9-cat">${k.id ? `<span class="grip">&#8942;&#8942;</span>` : ""}${esc(k.name)}</h4>${box("text")}${box("voice")}</section>`; }).join("") + `</div>`;
       return canNote() + v9sec("Make a channel", `<div class="v9-grid">
         ${v9in("nc-n", "Name", "", "customer-lounge", `<span id="nc-pv">Spaces become dashes</span>`, `oninput="ncPv()" maxlength="90"`)}
         ${v9sel("nc-t", "Type", [["text", "Text channel"], ["voice", "Voice channel"]], "text", "", "ncType()")}
@@ -7291,7 +7323,7 @@
         <div class="nc-tx">${v9sel("nc-p", "Post a panel in it", [["", "No panel"], ...panels.map(m => [m.id, m.name])], "")}</div>
         <div class="nc-tx">${v9in("nc-d", "Description (optional)", "", "What this channel is for")}</div></div>
         <div class="v9-acts">${sbtn("chMake(this)", "Make channel", "btn-primary")}</div>`) +
-        v9sec("Your channels", `<p class="v9-note">Use the arrows to sort. Renaming a channel also updates it in every post.</p>${list}`);
+        v9sec("Your channels", `<p class="v9-note">Drag a channel to move it, also into another category. Drag a category by its dots to move all of it. Renaming a channel also updates it in every post.</p>${list}`);
     };
     function ncPv() { const n = vq("nc-n").value, v = vq("nc-t").value === "voice"; vq("nc-pv").textContent = n.trim() ? `It will be named ${v ? n.trim() : "# " + slug9(n)}` : "Spaces become dashes"; }
     function ncType() { const v = vq("nc-t").value === "voice"; V9P().querySelectorAll(".nc-tx").forEach(e => e.classList.toggle("hidden", v)); vq("nc-ngw").classList.toggle("hidden", vq("nc-g").value !== "+"); ncPv(); }
@@ -7300,7 +7332,12 @@
       if (!body.name.trim()) return toast("Type a name first."); if (g === "+" && !body.newCategory.trim()) return toast("Name the new category.");
       setBusy(b, true); try { const r = await svPost("channel", body, "The channel is now in your server"); if (body.panel && r.made) loadDiscord(); } catch (x) { toast(x.message); setBusy(b, false); }
     }
-    async function chMove(id, dir) { try { await svPost("move", { id, dir }, "Moved"); } catch (x) { toast(x.message); } }
+    async function chSort(body) { const el = vq("ch9"); el.classList.add("wait"); try { await svPost("move", body, "Moved"); } catch (x) { toast(x.message); v9draw(); } }
+    function chDrag() {
+      const root = vq("ch9"); if (!root) return;
+      sortable(root, ".v9-cbox", keys => chSort({ order: keys.filter(Boolean) }));
+      root.querySelectorAll(".v9-box").forEach(b => sortable(b, ".v9-row", (keys, it, to) => chSort({ id: it.dataset.key, cat: to.dataset.cat, order: keys }), { whole: true, boxes: () => [...root.querySelectorAll(`.v9-box[data-type="${b.dataset.type}"]`)], onStart: () => root.classList.add("drag-" + b.dataset.type), onStop: () => root.classList.remove("drag-text", "drag-voice") }));
+    }
     async function chEdit(id) {
       const c = svCh(id), v = c.type === "voice";
       await v9dlg(`<h3>Edit ${esc(chLabel(c))}</h3><label>Name</label><input name="name" value="${esc(c.name)}" autocomplete="off" /><label>Category</label><select name="category">${v9opt(SV.categories.map(k => [k.id, k.name]), c.cat)}</select><label>Who can see it</label><select name="see">${v9opt(seeList(), c.see)}</select>${v ? "" : `<label>Who can write</label><select name="write">${v9opt([["all", "Everyone who sees it"], ["staff", "Only staff and the bot"]], c.write)}</select><label>Description</label><input name="topic" value="${esc(c.topic)}" autocomplete="off" />`}`, [["ok", "Save", "btn-primary"], ["", "Go back"]], async f => { await svPost("channel", { id, ...f }, "Saved"); });
@@ -7338,7 +7375,7 @@
       const chans = SV ? svText() : [], roles = SV ? SV.roles : [];
       return `<div class="v9-acts" style="margin:0 0 14px">${sbtn("p9back()", "Back to all panels")}</div><div class="v9-two p9"><div>` +
         v9sec(esc(p.name), `<p class="v9-note">${esc(p.where)}.</p>
-          <label for="p9-t">Title</label><input id="p9-t" maxlength="200" value="${esc(d.title)}" autocomplete="off" oninput="PD9.title=this.value;p9pv()" />
+          <label for="p9-t"${p.sm === 2 ? ' class="hidden"' : ""}>Title</label><input id="p9-t"${p.sm === 2 ? ' class="hidden"' : ""} maxlength="200" value="${esc(d.title)}" autocomplete="off" oninput="PD9.title=this.value;p9pv()" />
           <label for="p9-b">Message</label>
           <div class="p9-tools">${[["Bold", "**", "**"], ["Heading", "\\n### ", ""], ["Small text", "\\n-# ", ""], ["List", "\\n- ", ""], ["Divider", "\\n---\\n", ""], ["Code", "\\u0060", "\\u0060"]].map(([l, a, b]) => `<button type="button" onclick="p9ins('${a}','${b}')">${l}</button>`).join("")}${chans.length ? `<select aria-label="Insert a channel" onchange="p9ins('<#'+this.value+'>','');this.value=''">${v9opt([["", "Channel"], ...chans.map(c => [c.id, "# " + c.name])], "")}</select><select aria-label="Insert a role" onchange="p9ins('<@&'+this.value+'>','');this.value=''">${v9opt([["", "Role"], ...roles.map(r => [r.id, "@" + r.name])], "")}</select>` : ""}</div>
           <textarea id="p9-b" maxlength="2500" oninput="PD9.body=this.value;p9pv()">${esc(d.body)}</textarea>
@@ -7375,7 +7412,7 @@
       if (d.img) d.pos === "top" ? secs.unshift(img(d.img)) : secs.push(img(d.img));
       const col = d.color || ({ a: "#5cf0b5" }[/Available/.test(p.sample.products || "") ? "a" : ""] || "#ffb547"), B = { 1: "b", 2: "", 3: "g", 4: "r", 5: "" };
       const T = put(d.title).replace(/\{([a-z]+)\}/g, (m, e) => d.x[e] ?? m), ping = p.key === "restock" ? '<div style="margin-bottom:6px"><span class="men">@stock</span></div>' : "";
-      return `${ping}<div class="bx" style="border-left-color:${esc(col)}"><div class="h1">${dcInl(T)}</div>${secs.join("<hr>")}<hr><div class="sm"><b>seershop</b></div></div>${p.btn.length ? `<div class="v9-btns">${p.btn.map(b => `<span class="${B[d.btn[b.id].s]}">${esc(d.btn[b.id].l || b.l)}</span>`).join("")}</div>` : ""}`;
+      return `${ping}<div class="bx" style="border-left-color:${esc(col)}">${p.sm === 2 ? "" : p.sm ? `<div><b>${dcInl(T)}</b></div>` : `<div class="h1">${dcInl(T)}</div>`}${secs.join("<hr>")}<hr><div class="sm"><b>seershop</b></div></div>${p.btn.length ? `<div class="v9-btns">${p.btn.map(b => `<span class="${B[d.btn[b.id].s]}">${esc(d.btn[b.id].l || b.l)}</span>`).join("")}</div>` : ""}`;
     }
     async function p9save(b) { setBusy(b, true); try { const r = await api("/api/panel-texts", PD9); PT = r.list; PD9 = p9raw(PT.find(p => p.key === PK9)); PO9 = JSON.stringify(PD9); toast(r.warn || (PT.find(p => p.key === PK9).group === "Panels" ? "Saved. The posted panel changed too." : "Saved. New messages use it from now on.")); v9draw(); } catch (x) { toast(x.message); setBusy(b, false); } }
     async function p9reset() { if (!await ask("Go back to the default text for this message?")) return; try { const r = await api("/api/panel-texts", { key: PK9, reset: true }); PT = r.list; PD9 = p9raw(PT.find(p => p.key === PK9)); PO9 = JSON.stringify(PD9); toast(r.warn || "The default text is back"); v9draw(); } catch (x) { toast(x.message); } }
@@ -7388,11 +7425,11 @@
       const f = SVF[FK];
       return `<div class="v9-tabs" role="tablist">${Object.entries(SVF).map(([k, x]) => `<button type="button" role="tab" aria-selected="${k === FK}" class="${k === FK ? "on" : ""}" onclick="fkGo('${k}')">${esc(x.name)}</button>`).join("")}</div>` +
         (FK === "giveaway" ? `<p class="v9-note">The bot checks the winner list by itself, so winners don't fill out this form right now. Their ticket opens straight away with the prize in it.</p>` : "") +
-        `<div class="v9-two"><div>` + v9sec("Questions", f.qs.map((q, i) => `<div class="v9-q"><div class="top"><b>Question ${i + 1}</b><button type="button" class="btn btn-sm v9-ic" aria-label="Move up" ${i ? "" : "disabled"} onclick="fqMove(${i},-1)">↑</button><button type="button" class="btn btn-sm v9-ic" aria-label="Move down" ${i < f.qs.length - 1 ? "" : "disabled"} onclick="fqMove(${i},1)">↓</button>${q.lock ? `<small class="sub">Always asked</small>` : sbtn(`fqDel(${i})`, "Remove", "btn-danger")}</div>
+        `<div class="v9-two"><div>` + v9sec("Questions", `<div id="fq9">` + f.qs.map((q, i) => `<div class="v9-q" data-key="${i}" data-name="question ${i + 1}"><div class="top"><span class="grip">&#8942;&#8942;</span><b>Question ${i + 1}</b>${q.lock ? `<small class="sub">Always asked</small>` : sbtn(`fqDel(${i})`, "Remove", "btn-danger")}</div>
           <input value="${esc(q.q)}" maxlength="45" placeholder="Your question" aria-label="Question ${i + 1}" oninput="fqSet(${i},'q',this.value)" />
           <div class="duo"><select aria-label="Answer type"${q.lock ? " disabled" : ""} onchange="fqSet(${i},'t',this.value,1)">${v9opt(FT9, q.t)}</select><label class="check-row"><input type="checkbox"${q.r !== false ? " checked" : ""}${q.lock ? " disabled" : ""} onchange="fqSet(${i},'r',this.checked)" /> Required</label></div>
           ${q.t === "choice" ? `<input value="${esc((q.o || []).join(", "))}" placeholder="Choices, separated by commas" aria-label="Choices"${q.lock ? " disabled" : ""} oninput="fqSet(${i},'o',this.value.split(',').map(x=>x.trim()).filter(Boolean))" />` : ""}
-          <input value="${esc(q.h || "")}" maxlength="100" placeholder="Small hint (optional)" aria-label="Hint" oninput="fqSet(${i},'h',this.value)" /></div>`).join("") + `<div class="v9-acts">${f.qs.length < 5 ? sbtn("fqAdd()", "Add a question") : ""}</div><div class="hint">${f.qs.length} of 5. Discord allows up to 5 questions in a form.</div>`) +
+          <input value="${esc(q.h || "")}" maxlength="100" placeholder="Small hint (optional)" aria-label="Hint" oninput="fqSet(${i},'h',this.value)" /></div>`).join("") + `</div><div class="v9-acts">${f.qs.length < 5 ? sbtn("fqAdd()", "Add a question") : ""}</div><div class="hint">${f.qs.length} of 5. Discord allows up to 5 questions in a form.</div>`) +
         v9sec("Settings", `<label class="check-row"><input type="checkbox" id="f9-on"${f.on ? " checked" : ""} onchange="SVF[FK].on=this.checked" /> Members can open this</label><div class="v9-grid">${v9sel("f9-ping", "Who gets pinged", [["all", "All staff who aren't away"], ["prod", "Staff for digital products"], ["opti", "Staff for PC Optimization"], ["none", "Nobody"]], f.ping, "", "SVF[FK].ping=this.value")}</div>${FK === "opti" ? "" : `<label for="f9-first">First message in the ticket</label><textarea id="f9-first" rows="3" maxlength="600" oninput="SVF[FK].first=this.value">${esc(f.first)}</textarea>`}`) +
         `<div class="v9-acts">${sbtn("fSave(this)", "Save this form", "btn-primary")}${f.own ? sbtn("fReset()", "Back to the default questions") : ""}</div></div><div class="stick">` + v9sec("What members see", `<div id="f9-pv">${formPv(f)}</div>`) + `</div></div>`;
     };
@@ -7400,7 +7437,7 @@
     function fqSet(i, k, v, draw) { const q = SVF[FK].qs[i]; q[k] = v; if (k === "t" && v === "choice" && !(q.o || []).length) q.o = ["Yes", "No"]; draw ? v9draw() : vq("f9-pv").innerHTML = formPv(SVF[FK]); }
     function fqAdd() { SVF[FK].qs.push({ q: "", t: "short", r: true }); v9draw(); }
     function fqDel(i) { SVF[FK].qs.splice(i, 1); v9draw(); }
-    function fqMove(i, d) { const q = SVF[FK].qs; [q[i], q[i + d]] = [q[i + d], q[i]]; v9draw(); }
+    function fqDrag() { const el = vq("fq9"); if (el) sortable(el, ".v9-q", keys => { SVF[FK].qs = keys.map(k => SVF[FK].qs[k]); v9draw(); toast("Moved. Press Save this form to keep it"); }, { whole: true }); }
     async function fSave(b) { const f = SVF[FK]; setBusy(b, true); try { SVF = (await api("/api/forms", { kind: FK, on: f.on, ping: f.ping, qs: f.qs, first: f.first })).forms; toast("Form saved"); v9draw(); } catch (x) { toast(x.message); setBusy(b, false); } }
     async function fReset() { if (!await ask("Go back to the default questions for this form?")) return; try { SVF = (await api("/api/forms", { kind: FK, reset: true })).forms; toast("Default questions are back"); v9draw(); } catch (x) { toast(x.message); } }
 
@@ -7450,7 +7487,7 @@
     // ---- Boosts
     V9R.boosts = () => {
       const r = VBO.reward, nm = u => esc(VBO.names[u] || "User " + u.slice(-4)), d = t => t ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" }) : "";
-      return v9sec("Reward", `<p class="v9-note">${r.on ? `<b>1 boost = 1 code</b>: ${r.kind === "amount" ? peso(r.value) : r.value + "%"} off${r.cap && r.kind !== "amount" ? ` up to ${peso(r.cap)}` : ""}, and a new code every 30 days for each boost they keep. Codes only work while the member is boosting.` : "Boost rewards are off."}</p><div class="v9-acts">${isOwner() ? sbtn("navGo('d-settings').then(()=>setTimeout(()=>document.getElementById('sdc-boost').scrollIntoView({block:'center'}),300))", "Change the reward") : ""}</div>`) +
+      return v9sec("Reward", `<p class="v9-note">${r.on ? `<b>1 boost = 1 code</b>: ${r.kind === "amount" ? peso(r.value) : r.value + "%"} off${r.cap && r.kind !== "amount" ? ` up to ${peso(r.cap)}` : ""}, and a new code every 30 days for each boost they keep. Codes only work while the member is boosting. If you change the reward, only new codes change. Codes members already have stay as they are, and boosts made before the change to 20% still give the old 25%.` : "Boost rewards are off."}</p><div class="v9-acts">${isOwner() ? sbtn("navGo('d-settings').then(()=>setTimeout(()=>document.getElementById('sdc-boost').scrollIntoView({block:'center'}),300))", "Change the reward") : ""}</div>`) +
         v9sec("Boosts to check", VBO.checks.length ? VBO.checks.map(c => `<div class="v9-row"><p><b>${nm(c.uid)}</b><small>${esc(c.text)}</small></p>${isOwner() ? sbtn(`boDecide('${c.uid}','${c.ref}',true)`, "Approve", "btn-primary") + sbtn(`boDecide('${c.uid}','${c.ref}',false)`, "Reject", "btn-danger") : ""}</div>`).join("") : `<p class="v9-note" style="margin:0">Nothing to check. If someone removes a boost and adds it again, it shows here and in your staff orders channel first.</p>`) +
         v9sec(`Boosters${VBO.total != null ? `: ${VBO.total} boost${VBO.total === 1 ? "" : "s"} in the server` : ""}`, VBO.list.length ? VBO.list.map(b => `<div class="v9-row keep"><p><b>${nm(b.uid)}</b><small>${b.off ? "Stopped boosting. Their codes are paused" : `${b.boosts} boost${b.boosts === 1 ? "" : "s"}, ${b.open ? `${b.open} code${b.open === 1 ? "" : "s"} to claim` : "next code on " + d(b.next)}`}</small></p></div>`).join("") : `<p class="v9-note" style="margin:0">Nobody is boosting yet.</p>`);
     };

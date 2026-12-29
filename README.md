@@ -1,4 +1,4 @@
-# Seer Shop
+# seershop
 
 The website, the staff Vault and the Discord bot, all running on Cloudflare Workers (free plan).
 
@@ -31,5 +31,5 @@ Optional: `DISCORD_CLIENT_ID`, `DISCORD_REDIRECT_URI`.
 
 ## Checks
 
-- `https://www.seerlight.shop/api/ping` shows `ok · v61` when the site is up.
+- `https://www.seerlight.shop/api/ping` shows `ok · v93` when the site is up.
 - Logs: Worker → Observability.
