@@ -1014,7 +1014,7 @@ import { eq as eq2 } from "./d1orm.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 var requestStore = new AsyncLocalStorage();
 var CFG_KEYS = new Set(["checkout_enabled", "checkout_category_id", "checkout_staff_role_id", "checkout_welcome", "order_channel_id", "verify_channel_id", "verify_role_id", "vouch_channel_id", "vouch_role_customer", "vouch_role_optimized", "ticket_forms", ...["checkout", "inquiry", "concern", "giveaway", "warranty", "reseller"].flatMap((k) => [`ticket_channel_${k}`, `ticket_welcome_${k}`]),
-  "panel_texts", "chat_channel_id", "staff_orders_channel_id", "staff_status_channel_id", "staff_people", "staff_names", "staff_avail", "stock_channel_id", "stock_role_id", "stock_sold", "restock_channel_id", "restock_role_id", "boost_panel_channel_id", "boost_channel_id", "reward_vouch", "reward_boost", "pay_info", "pay_hours", "dm_delivery", "dm_ticket", "report_channel_id", "report_hour", "remind_hours", "resellers", "blocklist", "warranty_cfg", "bot_texts", "logo_place", "lowstock_channel_id", "lowstock_threshold", "ticket_quiet_hours", "ticket_done_hours", "ticket_notes", "staff_thread", "mig_v90", "mig_boost_v72", "boost_check", "discord_invite", "staff_ids_cache", "tos_text", "role_buttons"]);
+  "panel_texts", "chat_channel_id", "staff_orders_channel_id", "mig_status96", "staff_people", "staff_names", "staff_avail", "stock_channel_id", "stock_role_id", "stock_sold", "restock_channel_id", "restock_role_id", "boost_panel_channel_id", "boost_channel_id", "reward_vouch", "reward_boost", "pay_info", "pay_hours", "dm_delivery", "dm_ticket", "report_channel_id", "report_hour", "remind_hours", "resellers", "blocklist", "warranty_cfg", "bot_texts", "logo_place", "lowstock_channel_id", "lowstock_threshold", "ticket_quiet_hours", "ticket_done_hours", "ticket_notes", "staff_thread", "mig_v90", "mig_boost_v72", "boost_check", "discord_invite", "staff_ids_cache", "tos_text", "role_buttons"]);
 async function cfgAll() {
   const st = requestStore.getStore();
   if (!st) return null;
@@ -2415,7 +2415,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v95";
+var SITE_VERSION = "v96";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -7364,6 +7364,7 @@ async function scheduledTick(minute) {
   await waitingOrders().catch((e) => console.error("waiting orders", e));
   await ticketWatch().catch((e) => console.error("ticket watch", e));
   await stockUpdates().catch((e) => console.error("stock channel", e));
+  await dropStatusChannel().catch((e) => console.error("status channel", e));
   await statusUpkeep().catch((e) => console.error("staff status", e));
   if (minute % 5 !== 0) await upgradeOldPosts().catch((e) => console.error("old posts", e));
   // Quiet questions and delivered orders. One ticket at a time, on the minutes with less other work, so it stays inside the free plan.
@@ -7400,7 +7401,7 @@ async function getMany(keys) {
   return Object.fromEntries(keys.map((k) => [k, map.has(k) ? map.get(k) : null]));
 }
 var parseJson = (raw, fb) => { try { const v = JSON.parse(raw || ""); return v && typeof v === "object" ? v : fb; } catch { return fb; } };
-var ASSET_V = "95";
+var ASSET_V = "96";
 var asset90 = (p) => `${siteUrl()}/assets/${p}?v=${ASSET_V}`;
 var GREEN90 = 0x5cf0b5, AMBER90 = 0xffb547, GREY90 = 0x949ba4, PINK90 = 0xf47fff;
 var btn90 = (label, custom_id, style = 2, disabled = false) => ({ type: 2, style, label: cut(label, 80), custom_id, ...disabled ? { disabled: true } : {} });
@@ -8231,32 +8232,12 @@ async function staffPing(kind) {
   const on = L.filter((x) => x.s !== "w"), ids = (on.length ? on : L).map((x) => x.id);
   return { text: ids.map((x) => `<@${x}>`).join(" "), users: ids, roles: [] };
 }
-async function statusVars() {
-  const p = await staffPeople(), a = statusOf(p.list, "prod"), o = statusOf(p.list, "opti"), up = (x) => x && "ab".includes(x.s), x = text91("status", await texts91()).x;
-  const who = (k) => p.names ? `\n-# Handled by ${p.list.filter((y) => y[k]).map((y) => md(y.name)).join(" and ")}` : "";
-  return { color: a?.s === "a" && (!o || o.s === "a") ? GREEN90 : !up(a) && !up(o) && o?.s !== "x" ? GREY90 : AMBER90, vars: { products: a ? `**${statusWord(a)}**\n${x["p" + a.s]}${who("prod")}` : "", optimization: o ? `**${statusWord(o)}**\n${x["o" + o.s]}${who("opti")}` : "", updated: `<t:${unixNow()}:R>` } };
-}
-async function statusCard() { const { vars, color } = await statusVars(); return tpl91("status", vars, { date: false, color }); }
-async function availVars() {
-  const p = await staffPeople(), ch = await getSetting("staff_status_channel_id"), a = statusOf(p.list, "prod"), o = statusOf(p.list, "opti");
-  const does = (x) => [x.prod ? "products" : "", x.opti ? "PC Optimization" : ""].filter(Boolean).join(", ");
-  return { channel: isId2(ch) ? `<#${ch}>` : "", staff: p.set ? p.list.map((x) => `**${md(x.name)}** (${does(x)}): ${statusWord(x)}`).join("\n") : "Choose your staff in the Vault first, under Staff status.", customers_see: p.set ? [a ? `Digital products: ${statusWord(a)}` : "", o ? `PC Optimization: ${statusWord(o)}` : ""].filter(Boolean).join("\n") : "" };
-}
-async function availCard() { return tpl91("avail", await availVars(), { date: false, buttons: ["a", "b", "x", "w"].map((k) => ({ k, id: `av:${k}` })) }); }
-async function availPanel() {
-  return keepPost("avail_msg", await staffThread(), availCard);
-}
-async function statusPost(force = false) {
-  const p = await staffPeople(), ch = await getSetting("staff_status_channel_id");
-  return keepPost("status_msg", isId2(ch) && p.set ? ch : null, statusCard, { force });
-}
-async function setPerson(id, s, back = "", { quiet = false } = {}) {
+async function setPerson(id, s, back = "") {
   const p = await staffPeople();
   if (!p.list.some((x) => x.id === String(id))) return false;
   const av = await getJsonSetting("staff_avail", {}) || {};
   av[id] = { s, back: String(back || "").slice(0, 40), seen: Date.now() };
   await setSetting("staff_avail", JSON.stringify(av));
-  if (!quiet) { await statusPost().catch((e) => console.error("status post", e)); await availPanel().catch((e) => console.error("availability", e)); }
   return true;
 }
 // Staff who press order buttons are clearly around, so their 12 hours start again.
@@ -8271,7 +8252,14 @@ async function statusUpkeep() {
   if (!p.set) return;
   const late = p.list.filter((x) => x.s !== "w" && Date.now() - (x.seen || 0) > 12 * 36e5);
   if (late.length) { const av = await getJsonSetting("staff_avail", {}) || {}; for (const x of late) av[x.id] = { s: "w", back: "", seen: Date.now() }; await setSetting("staff_avail", JSON.stringify(av)); }
-  await statusPost(); await availPanel();
+}
+// v96: there is no staff status channel anymore. The bot takes down its own post and the staff-buttons thread once.
+async function dropStatusChannel() {
+  if (await getSetting("mig_status96")) return;
+  for (const slot of ["status_msg", "avail_msg"]) await keepPost(slot, null);
+  const t = await getJsonSetting("staff_thread", null).catch(() => null);
+  if (isId2(t?.id)) await discordSend("DELETE", `/channels/${t.id}`).catch(() => {});
+  await setSetting("staff_thread", ""); await setSetting("staff_status_channel_id", ""); await setSetting("mig_status96", "1");
 }
 async function handleAvail(i, context) {
   const id = i.data?.custom_id || "";
@@ -8301,10 +8289,9 @@ async function handleStaffStatus(req, me) {
       await db.insert(auditLogs).values({ type: "CATALOG", item: "Staff status", admin: me, note: `${out.length} staff` });
     }
     if (typeof b.names === "boolean") await setSetting("staff_names", b.names ? "1" : "0");
-    await statusPost(true).catch((e) => { if (e instanceof HttpError) throw e; }); await availPanel().catch(() => {});
   }
-  const p = await staffPeople(), s = await getMany(["staff_status_channel_id", "staff_orders_channel_id"]);
-  return json({ ok: true, people: p.list.map(({ seen, ...x }) => x), names: p.names, prod: statusOf(p.list, "prod"), opti: statusOf(p.list, "opti"), statusChannelId: s.staff_status_channel_id || null, ordersChannelId: s.staff_orders_channel_id || null });
+  const p = await staffPeople(), ch = await getSetting("staff_orders_channel_id");
+  return json({ ok: true, people: p.list.map(({ seen, ...x }) => x), names: p.names, prod: statusOf(p.list, "prod"), opti: statusOf(p.list, "opti"), ordersChannelId: ch || null });
 }
 
 // ============================================================================
@@ -8671,7 +8658,6 @@ var BOT_BITS = P.view | P.send | P.embed | P.files | P.history | P.react | P.pri
 // [setting, what it is for, channel name to make, category, who sees it, description, who writes]
 var NEED_CH = [
   ["verify_channel_id", "Terms and I agree", "tos", "Start here", "all", "Read the terms, view the roles, then agree"],
-  ["staff_status_channel_id", "Staff status", "staff-status", "Info", "member", "Who can help you right now"],
   ["stock_channel_id", "Stock updates", "stock", "Shop", "member", "Restocks and sold products"],
   ["vouch_channel_id", "Vouches", "vouches", "Shop", "member", "What customers say"],
   ["ticket_channel_checkout", "Order tickets", "tickets", "Support", "member", "Orders, questions, concerns and warranty"],
@@ -8749,8 +8735,6 @@ async function makeRole(d, { name, color = 0, hoist = false, mentionable = false
 // A new channel for a bot feature gets its post straight away.
 async function setupChanged(key) {
   if (key === "stock_channel_id") { await setSetting("stock90", JSON.stringify({ last: (await db.select({ id: auditLogs.id }).from(auditLogs).orderBy(desc3(auditLogs.id)).limit(1))[0]?.id || 0 })); await stockUpdates(true); }
-  if (key === "staff_status_channel_id") await statusPost();
-  if (key === "staff_orders_channel_id") await availPanel();
   if (key === "boost_panel_channel_id") { const g = await boostGuild(), ch = await getSetting(key); await keepLast("boost_msg", isId2(ch) ? ch : null, () => boostPanelBox(g), { force: true }); }
   if (key === "checkout_staff_role_id") await setSetting("staff_ids_cache", "");
 }
@@ -8976,32 +8960,6 @@ async function waitingOrders() {
     await postStaff(o, { title: "This order is still waiting", color: AMBER90, extra: `${what}\n**Waiting since:** <t:${Math.floor(f.at / 1e3)}:R>`, buttons }).catch((e) => console.error("waiting order", o.ref, e));
   }
 }
-// The staff buttons live in a private thread inside the staff status channel. Customers don't see it.
-async function staffThread() {
-  const ch = await getSetting("staff_status_channel_id"), p = await staffPeople();
-  let t = await getJsonSetting("staff_thread", null).catch(() => null);
-  if (!isId2(ch) || !p.set) return null;
-  const ids = p.list.map((x) => x.id);
-  if (!t || t.c !== ch) {
-    const r = await discordSend("POST", `/channels/${ch}/threads`, { name: "staff-buttons", type: 12, invitable: false, auto_archive_duration: 10080 });
-    if (!r.ok || !r.data?.id) { console.error("staff thread", r.status, r.data?.message); return null; }
-    if (t?.id) await discordSend("DELETE", `/channels/${t.id}`).catch(() => {});
-    t = { c: ch, id: String(r.data.id), in: [], at: Date.now() }; await setSetting("staff_thread", JSON.stringify(t));
-  }
-  const add = ids.filter((x) => !t.in.includes(x)), out = t.in.filter((x) => !ids.includes(x));
-  if (add.length || out.length) {
-    for (const x of add) await discordSend("PUT", `/channels/${t.id}/thread-members/${x}`).catch(() => {});
-    for (const x of out) await discordSend("DELETE", `/channels/${t.id}/thread-members/${x}`).catch(() => {});
-    t = { ...t, in: ids }; await setSetting("staff_thread", JSON.stringify(t));
-  }
-  // Discord hides quiet threads after a week, so it's opened again. If someone deleted it, a new one is made.
-  if (Date.now() - (t.at || 0) > 6 * 36e5) {
-    const r = await discordSend("PATCH", `/channels/${t.id}`, { archived: false });
-    if (r.status === 404) { await setSetting("staff_thread", ""); return staffThread(); }
-    await setSetting("staff_thread", JSON.stringify({ ...t, at: Date.now() }));
-  }
-  return t.id;
-}
 // What the bot still needs in a channel, in Discord's own words.
 var PERM_NAMES = [["view", "View Channel"], ["send", "Send Messages"], ["embed", "Embed Links"], ["history", "Read Message History"]], PERM_THREADS = [["privThread", "Create Private Threads"], ["threadSend", "Send Messages in Threads"], ["manageThreads", "Manage Threads"]];
 function botMissing(d, id, key) {
@@ -9012,7 +8970,7 @@ function botMissing(d, id, key) {
   if (p & 8n) return [];
   const O = c.permission_overwrites || [], use = (L) => { let no = 0n, yes = 0n; for (const o of L) { no |= BigInt(o.deny || 0); yes |= BigInt(o.allow || 0); } p = p & ~no | yes; };
   use(O.filter((o) => String(o.id) === d.guild)); use(O.filter((o) => String(o.id) !== d.guild && mine.has(String(o.id)))); use(O.filter((o) => String(o.id) === uid));
-  return [...PERM_NAMES, ...["ticket_channel_checkout", "staff_status_channel_id"].includes(key) ? PERM_THREADS : []].filter(([k]) => !(p & P[k])).map(([, n]) => n);
+  return [...PERM_NAMES, ...key === "ticket_channel_checkout" ? PERM_THREADS : []].filter(([k]) => !(p & P[k])).map(([, n]) => n);
 }
 
 // ============================================================================
@@ -9109,7 +9067,7 @@ async function vaultDelivered(channelId, webId, by, what) {
   else { const { orders } = await staffChannels(); if (orders) await discordSend("POST", `/channels/${orders}/messages`, box90({ title: "Done", color: GREEN90, parts: [`**Customer:** <@${t.userId}> (@${t.userName})\n**Item:** ${md(what)}\n**Ticket:** <#${t.threadId}>`, `**Delivered by:** ${md(by)}\n\nClose the ticket when you are done. The transcript is saved automatically.`], buttons: [btn90("Close ticket", `tk:close:${t.id}`, 4)] })); }
   await stickNow(channelId);
 }
-var statusLines = (p) => [["Digital products", statusOf(p.list, "prod")], ["PC Optimization", statusOf(p.list, "opti")]].filter((x) => x[1]).map(([n, x]) => `**${n}:** ${statusWord(x)}`).join("\n");
+var statusLines = (p) => [["Digital products", statusOf(p.list, "prod"), "prod"], ["PC Optimization", statusOf(p.list, "opti"), "opti"]].filter((x) => x[1]).map(([n, x, k]) => `**${n}:** ${statusWord(x)}${p.names ? `, handled by ${p.list.filter((y) => y[k]).map((y) => md(y.name)).join(" and ")}` : ""}`).join("\n");
 var myStatusBox = (p, uid) => { const x = p.list.find((y) => y.id === uid); return box90({ priv: true, title: "Your status", color: BRAND_COLOR, parts: [x ? `You are now: **${statusWord(x)}**` : "You're not on the staff list yet. Add yourself in the Vault, under Discord, Staff status."], buttons: x ? [["a", "I'm available", 3], ["b", "I'm busy", 2], ["x", "In a session", 1], ["w", "I'm away", 4]].map(([k, l, s]) => btn90(l, `av:${k}`, s)) : [] }); };
 // The button under the sticky message. Customers get the status; staff also get Close ticket, and only they see it.
 async function handleTicketSticky(i) {
@@ -9133,10 +9091,7 @@ var STAT = ["status", "The order status picture"], ITEMS = ["items", "What they 
 var WHATS_ORDERED = "{items}\n\n{coupon}\n---\n**Total to pay: {total}**\n**Pays with:** {method}\n**Order:** {order}";
 var PANELS91 = {
   stock: { g: "Panels", n: "Stock", w: "Always last in the stock channel", ch: "stock_channel_id", c: BRAND_COLOR, t: "Stock", b: "New restocks and sold products show in this channel.\n---\n**View live stock:** everything left right now, and where you place an order\n**View restocks:** the latest restocks\n**View sold:** the latest sold products\n**Notify:** get or remove the restock role", btn: [["live", "View live stock", 1], ["rest", "View restocks", 2], ["sold", "View sold", 2], ["bell", "Notify", 2]], v: [] },
-  status: { g: "Panels", n: "Staff status", w: "Changes by itself when staff change their status", ch: "staff_status_channel_id", c: null, t: "Staff status", b: "See who can help you right now. This updates by itself.\n---\n### Digital products\n{products}\n---\n### PC Optimization\n{optimization}\n---\n-# Tickets are always open. Orders waiting for us are never cancelled.\n-# Updated {updated}", btn: [], v: [["products", "Status of digital products"], ["optimization", "Status of PC Optimization"], ["updated", "When it last changed"]],
-    x: [["pa", "Digital products, available", "Orders, keys and warranty claims are answered now."], ["pb", "Digital products, busy", "We are here, but it may take a little longer."], ["pw", "Digital products, away", "You can still order and pay. We'll deliver when we're back."], ["oa", "PC Optimization, available", "Bookings and session times are answered now."], ["ob", "PC Optimization, busy", "We are here, but it may take a little longer."], ["ox", "PC Optimization, in a session", "You can still book. We'll set your time after this session."], ["ow", "PC Optimization, away", "You can still book and pay. We'll set your session time when we're back."]] },
   boost: { g: "Panels", n: "Boost rewards", w: "Always last in the boosts channel. Follows your boost count and reward", ch: "boost_panel_channel_id", c: PINK90, t: "Boost rewards", b: "Boost seershop and get a discount code for your next order.\n---\n### What you get\n- **1 boost = 1 code**, for {reward}\n- **2 boosts = 2 codes**\n- **A new code every 30 days** for each boost you keep\n- The {role} role\n---\n### How it works\n1. Boost the server\n2. The bot thanks you in your DMs\n3. Press **Claim my reward** to get your code\n4. Use the code when you order, here or on the website\n---\n### Server boosts\n**{boosts}**, {level}. {next_level}.\n---\n-# Each code works once, only with your Discord account and **only while you're boosting**. {rules} Removing a boost and adding it again doesn't give a code early.", btn: [["claim", "Claim my reward", 3], ["status", "My boost status", 2], ["how", "How to boost", 2]], v: [["reward", "The discount, from your boost reward"], ["role", "The Booster role"], ["boosts", "How many boosts the server has"], ["level", "The server's boost level"], ["next_level", "Boosts needed for the next level"], ["rules", "Limits of the code, if there are any"]] },
-  avail: { g: "Panels", n: "Your availability", w: "For staff, in the private staff-buttons thread under the staff status channel", ch: "staff_status_channel_id", c: BRAND_COLOR, t: "Your status", b: "Press what fits you.\nThe post in {channel} changes by itself.\n---\n{staff}\n---\n**Customers see**\n{customers_see}", btn: [["a", "I'm available", 3], ["b", "I'm busy", 2], ["x", "In a session", 1], ["w", "I'm away", 4]], v: [["channel", "The staff status channel"], ["staff", "Your staff and their status"], ["customers_see", "What customers see now"]] },
   order_new: { g: "Orders", n: "New order", w: "First message in an order ticket", c: BRAND_COLOR, t: "New order", b: `Thanks for your order!\n---\n${WHATS_ORDERED}\n**Note:** {note}\n---\n{status}`, btn: [["pay", "Pay now", 3]], v: [ITEMS, CPN, TOTAL, METH, REF, NOTE, STAT], need: ["items", "total"] },
   order_dm: { g: "Orders", n: "Your order details", w: "DM after ordering", c: BRAND_COLOR, t: "Your order details", b: `Thanks for ordering from seershop!\n---\n${WHATS_ORDERED}\n---\n**Pay within {hours} hours, before {pay_before}.** If there's no payment by then, your order is cancelled and your ticket is closed automatically.`, btn: [["view", "View ticket", 5]], v: [ITEMS, CPN, TOTAL, METH, REF, HRS, PB], need: ["items", "total"] },
   away: { g: "Orders", n: "No staff available", w: "In a new ticket while everyone is away", c: GREY90, t: "No staff available right now", b: "We'll be back at **{back}**.\n\nYou can still press **Pay now** and attach your receipt.\n\nNothing is cancelled while your receipt is waiting for us.", btn: [], v: [["back", "When staff said they'd be back"]] },
@@ -9243,13 +9198,11 @@ async function handlePanelTexts(req, me) {
     // Panels that are already posted change right away.
     try {
       if (key === "stock") { const c = await stockCfg(); await keepLast("stock_sticky", c.ch, stockSticky, { force: true }); }
-      if (key === "status") await statusPost(true);
-      if (key === "avail") await availPanel();
       if (key === "boost") { const ch = await getSetting("boost_panel_channel_id"), g = await boostGuild(); await keepLast("boost_msg", isId2(ch) ? ch : null, () => boostPanelBox(g), { force: true }); }
     } catch (e) { warn = `Saved, but the post in Discord couldn't change yet: ${e instanceof HttpError ? e.message : "please try again"}`; if (!(e instanceof HttpError)) console.error("panel text", e); }
   }
   const all = await texts91(), hex = (c) => c == null ? "" : "#" + Number(c).toString(16).padStart(6, "0"), g = await boostGuild();
-  const smp = await samples91({ stock: {}, status: (await statusVars()).vars, avail: await availVars(), boost: await boostVars(g) });
+  const smp = await samples91({ stock: {}, boost: await boostVars(g) });
   return json({ ok: true, warn, list: Object.entries(PANELS91).map(([key, d]) => { const t = text91(key, all), df = text91(key, {}); return { key, group: d.g, name: d.n, where: d.w, sm: d.sm || 0, ch: d.ch || "", own: !!all[key], title: t.title, body: t.body, color: hex(t.color), auto: d.c == null, img: t.img, pos: t.pos, btn: d.btn.map(([id]) => ({ id, ...t.btn[id] })), x: (d.x || []).map(([id, name]) => ({ id, name, t: t.x[id] })), vars: d.v.map(([k, n]) => ({ k, n, need: (d.need || []).includes(k) })), sample: smp[key] || {} }; }) });
 }
 
