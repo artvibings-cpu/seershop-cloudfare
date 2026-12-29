@@ -1236,7 +1236,38 @@
     .v9-step { border: 1px solid rgba(111,211,255,.35); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; } .v9-step > b { font-size: 14px; } .v9-step .sub { font-size: 13px; }
     @media (max-width: 900px) { .v9-two { grid-template-columns: minmax(0, 1fr); } .v9-two .stick { position: static; } }
     @media (max-width: 640px) { .v9-grid { grid-template-columns: minmax(0, 1fr); } .v9-row { flex-wrap: wrap; } .v9-row > p { flex: 1 1 100%; } .v9-row select { flex: 1; width: auto; min-width: 0; } .v9-row.keep > p { flex: 1 1 0; } .v9-row .v9-ok { min-width: 0; } }
-  </style>
+      /* v91: panel editor */
+    .p9-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+    .p9-tools button, .p9-tools select { width: auto; margin: 0; padding: 6px 10px; min-height: 34px; border-radius: 8px; border: 1px solid var(--border-strong); background: none; color: var(--text); font: 500 12.5px Inter, sans-serif; cursor: pointer; }
+    .p9-tools select { max-width: 150px; }
+    .p9-tools button.need { border-color: var(--accent); }
+    .p9 textarea { min-height: 260px; line-height: 1.5; font-size: 14px; }
+    .p9 h4 { font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+    .p9-btn { display: grid; grid-template-columns: 1fr 150px; gap: 10px; }
+    .p9-col { display: flex; gap: 10px; align-items: center; } .p9-col input[type=color] { width: 54px; height: 42px; padding: 4px; margin: 0; flex: none; }
+    .p9-pv { background: #313338; border-radius: 12px; padding: 16px; color: #dbdee1; font: 15px/1.4 "gg sans", "Noto Sans", Inter, sans-serif; overflow-wrap: anywhere; }
+    .p9-pv .bx { background: #242429; border: 1px solid #3a3a42; border-left: 4px solid #6fd3ff; border-radius: 8px; padding: 14px 16px; }
+    .p9-pv .h1 { font-size: 21px; font-weight: 700; color: #fff; margin-bottom: 6px; line-height: 1.25; } .p9-pv .h2 { font-size: 18px; font-weight: 700; color: #fff; margin: 4px 0; } .p9-pv .h3 { font-size: 16px; font-weight: 700; color: #fff; margin: 4px 0; }
+    .p9-pv b { color: #fff; } .p9-pv hr { border: 0; border-top: 1px solid #45454d; margin: 12px 0; } .p9-pv .sm { font-size: 12.5px; color: #a3a6ad; } .p9-pv .li { padding-left: 16px; position: relative; } .p9-pv .li::before { content: "\2022"; position: absolute; left: 3px; } .p9-pv .gp { height: 10px; }
+    .p9-pv code { background: #17171a; border-radius: 4px; padding: 1px 5px; font-size: 13.5px; } .p9-pv pre { background: #17171a; border-radius: 6px; padding: 9px 11px; margin: 6px 0; white-space: pre-wrap; font-size: 13.5px; } .p9-pv .men { background: #3c4270; color: #c9cdfb; border-radius: 4px; padding: 0 3px; }
+    .p9-pv img { display: block; width: 100%; border-radius: 8px; margin-top: 10px; }
+    .p9-pv .unk { background: #6b1f28; color: #fff; border-radius: 4px; padding: 0 4px; }
+    .p9-pv .v9-btns .off { opacity: .6; }
+    @media (max-width: 640px) { .p9-btn { grid-template-columns: 1fr; gap: 0; } }
+  
+    .code-acts { flex-wrap: wrap; } .code-acts .btn { flex: none; }
+    .nav-i { padding: 11px 12px; font-size: 14.5px; margin: 2px 0; } .nav-i svg { width: 19px; height: 19px; }
+    .pg-crumb { text-transform: none; letter-spacing: 0; } .pg-crumb button { border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 600 13px Inter, sans-serif; border-radius: 9px; padding: 7px 13px; margin: 0 0 8px; width: auto; cursor: pointer; }
+    #pg-two { display: flex; gap: 18px; margin: 12px 4px 0; } #pg-two:empty { display: none; } #pg-two button { width: auto; border: 0; background: none; color: var(--muted); font: 600 13px Inter, sans-serif; padding: 4px 0; margin: 0; cursor: pointer; border-bottom: 2px solid transparent; } #pg-two button.on { color: var(--text); border-color: var(--accent); }
+    .ov-h { margin: 18px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--muted); } .ov-h:first-child { margin-top: 4px; }
+    .ov-row small { display: block; margin: 3px 0 0; font-size: 12.5px; } .ov-row em.go { background: var(--accent); color: #04121f; border-radius: 8px; padding: 6px 12px; white-space: nowrap; } .ov-more { margin: 8px 2px 0; }
+    #pbar { display: none; }
+    @media (max-width: 900px) { #pbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; background: #0A111F; border-top: 1px solid var(--border); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+      #pbar button { flex: 1; min-width: 0; position: relative; display: grid; justify-items: center; gap: 3px; border: 0; background: none; color: var(--muted); font: 600 11.5px Inter, sans-serif; padding: 7px 2px; margin: 0; cursor: pointer; } #pbar svg { width: 21px; height: 21px; } #pbar .on { color: var(--accent); }
+      #pbar .bdg { position: absolute; top: 2px; left: calc(50% + 6px); background: #f5c451; color: #1f1500; border-radius: 99px; font-size: 10px; padding: 0 5px; line-height: 15px; } #pbar .bdg:empty { display: none; }
+      html body { padding-bottom: 140px; } }
+    .v9-bad { color: #ff9a8b; font-style: normal; font-weight: 600; }
+</style>
   <link rel="icon" type="image/png" href="/assets/favicon.png">
 </head>
 <body>
@@ -1936,9 +1967,9 @@
         <div class="sd-grp" id="sdg-tickets"><h2>Tickets</h2><p>Which channel each kind of ticket opens in, and the first message in it.</p></div>
         <section class="panel st-card" id="sdc-tickets">
           <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/></svg></span><div><h3>Tickets</h3><p>Private threads in these text channels. The bot needs Create Private Threads, Send Messages in Threads and Manage Threads; staff need Manage Threads.</p></div></div>
-          <div class="edit-grid g3"><div><label for="sd-ac">Auto-close quiet tickets after (hours)</label><input id="sd-ac" type="number" min="0" max="720" placeholder="0 = never" /></div>
-            <div><label for="sd-tac">Staff alerts channel</label><select id="sd-tac"></select></div></div>
-          <div class="hint" style="margin:-4px 0 12px">Every new ticket adds the staff role's members to its private thread by name, so they get pinged and see it in their list. This needs <b>Server Members Intent</b> on (Developer Portal → Bot). With an alerts channel set, each new ticket is also posted there with a link.</div>
+          <div class="edit-grid g3"><div><label for="sd-ac">Close questions with no reply after (hours)</label><input id="sd-ac" type="number" min="0" max="720" placeholder="0 = never" /></div>
+            <div><label for="sd-dc">Close delivered orders after (hours)</label><input id="sd-dc" type="number" min="0" max="720" placeholder="0 = never" /></div></div>
+          <div class="hint" style="margin:-4px 0 12px">Every new ticket adds the staff role's members to its private thread by name, so they get pinged and see it in their list. This needs <b>Server Members Intent</b> on (Developer Portal → Bot). Questions get a reminder an hour before they close. A ticket never closes by itself while the customer is waiting for your answer. 0 turns a rule off.</div>
           <label class="check-row" style="margin:0 0 12px"><input type="checkbox" id="sd-dmt" checked /> DM the customer when their ticket opens, with its details and a button to it</label>
           <div id="sd-tickets"></div>
           <div class="hint">Warranty claim tickets are set with the warranty rules: <button type="button" class="link-btn" onclick="navGo('d-warranty')">Catalog → Warranty</button>.</div>
@@ -3128,7 +3159,7 @@
         { k: "v-setup", label: "Server setup", ic: "gear", desc: "Every part of the bot, and the channel or role it uses.", show: () => owner(), go: () => v9go("setup") },
         { k: "v-channels", label: "Channels", ic: "term", desc: "Make, edit, sort and delete your Discord channels.", show: () => owner(), go: () => v9go("channels") },
         { k: "v-roles", label: "Roles", ic: "users", desc: "Make roles and choose how members get them.", show: () => owner(), go: () => v9go("roles") },
-        { k: "v-panels", label: "Panels", ic: "panel", desc: "The posts with buttons in your channels: edit them or post them somewhere else.", show: () => owner(), go: () => v9go("panels") },
+        { k: "v-panels", label: "Panels", ic: "panel", desc: "Edit every panel, order message and automatic post: text, buttons, color and picture.", show: () => hasPerm("discord"), go: () => v9go("panels") },
         { k: "v-forms", label: "Ticket forms", ic: "ticket", desc: "What each ticket asks before it opens, and who gets pinged.", show: () => hasPerm("discord"), go: () => v9go("forms") },
         { k: "v-restock", label: "Restock", ic: "send", desc: "Add keys for one or more products and tell members in one post.", show: () => hasPerm("restock"), go: () => v9go("restock") },
         { k: "v-status", label: "Staff status", ic: "bell", desc: "What customers see about who can help them right now.", show: () => hasPerm("discord"), go: () => v9go("status") },
@@ -3142,29 +3173,41 @@
     ];
     const navItems = () => NAV.flatMap(g => g.items.map(it => ({ ...it, group: g.g })));
     // v56: the menu shows fewer pages; related pages are tabs at the top of one page.
-    const NAV_TREE = [
-      { g: "Home", items: [{ p: "Overview", ic: "home", subs: ["overview"] }] },
-      { g: "Shop", items: [{ p: "Orders & tickets", ic: "bag", b: "ot", subs: ["c-orders", "tickets", "bot"] }, { p: "Products", ic: "box", subs: ["stock", "c-keys", "d-warranty"] }, { p: "Restock", ic: "send", subs: ["v-restock"] }, { p: "Codes & rewards", ic: "tag", subs: ["c-codes", "loyalty"] }, { p: "Customers", ic: "users", subs: ["customers", "resellers", "blocklist"] }] },
-      { g: "Discord server", items: [{ p: "Server setup", ic: "gear", subs: ["v-setup"] }, { p: "Channels", ic: "term", subs: ["v-channels"] }, { p: "Roles", ic: "users", subs: ["v-roles"] }, { p: "Panels", ic: "panel", subs: ["v-panels", "d-panels", "d-products"] }, { p: "Ticket forms", ic: "ticket", subs: ["v-forms"] }, { p: "Posts", ic: "post", subs: ["d-posts"] }] },
-      { g: "Community", items: [{ p: "Staff status", ic: "bell", subs: ["v-status"] }, { p: "Boosts", ic: "boost", subs: ["v-boosts"] }, { p: "Giveaways", ic: "party", subs: ["d-giveaways"] }, { p: "Vouches", ic: "star", subs: ["d-vouches"] }] },
-      { g: "Website", items: [{ p: "Pages & FAQ", ic: "page", subs: ["w-pages", "w-faq", "w-code"] }, { p: "Themes & pop-up", ic: "palette", subs: ["w-look", "w-wheel"] }] },
-      { g: "Admin", items: [{ p: "Reports", ic: "chart", subs: ["logs"] }, { p: "Team & settings", ic: "gear", subs: ["team", "w-settings", "d-settings", "d-commands"] }] }
-    ];
-    const SUB_LABEL = { bot: "Deliver by hand", "v-panels": "Posted", "d-commands": "Commands", "c-orders": "Orders", tickets: "Tickets", stock: "Inventory", "c-keys": "Stocked keys", "d-warranty": "Warranty", "c-codes": "Discount codes", loyalty: "Referrals & points", customers: "All customers", resellers: "Resellers", blocklist: "Blocklist", "w-look": "Themes & pop-up", "w-wheel": "Discount wheel", "d-posts": "Posts", "d-panels": "Templates", "d-products": "Products panel", "w-pages": "Page editor", "w-faq": "FAQs", "w-code": "Announcement & CSS", "w-settings": "Website", "d-settings": "Discord", team: "Team" };
+    const NAV_TREE = [{ g: "Home", items: [
+      { p: "Home", ic: "home", subs: ["overview", "logs"] },
+      { p: "Orders", ic: "bag", b: "ot", subs: ["c-orders", "tickets", "bot"] },
+      { p: "Products", ic: "box", subs: ["stock", "v-restock", "c-keys", "d-warranty"] },
+      { p: "Customers", ic: "users", subs: ["customers", "d-vouches", "resellers", "blocklist"] },
+      { p: "Promos", ic: "tag", subs: ["c-codes", "d-giveaways", "v-boosts", "loyalty", "w-wheel"] },
+      { p: "Discord", ic: "ticket", subs: ["v-setup", "v-channels", "v-roles", "v-panels", "v-forms", "d-posts", "v-status"], more: { "d-panels": "d-posts", "d-products": "v-panels" } },
+      { p: "Website", ic: "globe", subs: ["w-pages", "w-faq", "w-look", "w-code"] },
+      { p: "Settings", ic: "gear", subs: ["d-settings", "w-settings", "d-commands", "team"] }
+    ] }];
+    const SUB_LABEL = { overview: "Today", logs: "Sales and activity", "c-orders": "Orders", tickets: "Tickets", bot: "Deliver by hand", stock: "All products", "v-restock": "Restock", "c-keys": "Keys", "d-warranty": "Warranty", customers: "All customers", "d-vouches": "Vouches", resellers: "Resellers", blocklist: "Blocklist", "c-codes": "Discount codes", "d-giveaways": "Giveaways", "v-boosts": "Boosts", loyalty: "Referrals and points", "w-wheel": "Discount wheel", "v-setup": "Setup", "v-channels": "Channels", "v-roles": "Roles", "v-panels": "Messages", "v-forms": "Ticket forms", "d-posts": "Posts", "v-status": "Staff status", "d-panels": "Ready-made posts", "d-products": "Products panel", "w-pages": "Pages", "w-faq": "FAQs", "w-look": "Themes and pop-up", "w-code": "Announcement and CSS", "d-settings": "Bot", "w-settings": "Website", "d-commands": "Commands", team: "Team and backups" };
+    const NAV_PAIR = { "d-posts": ["d-posts", "d-panels"], "v-panels": ["v-panels", "d-products"] }, PAIR_LABEL = { "d-posts": "Your posts", "d-panels": "Ready-made posts", "v-panels": "All messages", "d-products": "Products panel" };
+    let NAV_FROM = "";
+    const fromHome = fn => { NAV_FROM = "x"; const r = fn(); setTimeout(() => { NAV_FROM = "home"; syncNav(); }, 60); return r; };
     const NAV_LAST = {};
-    const navParent = k => { for (const g of NAV_TREE) for (const p of g.items) if (p.subs.includes(k)) return { ...p, g: g.g }; return null; };
+    const navParent = k => { for (const g of NAV_TREE) for (const p of g.items) if (p.subs.includes(k) || (p.more || {})[k]) return { ...p, g: g.g }; return null; };
     const navSubs = p => p.subs.map(k => navItems().find(x => x.k === k)).filter(it => it && it.show());
-    function navParentGo(name) {
-      for (const g of NAV_TREE) for (const p of g.items) if (p.p === name) { const subs = navSubs(p), last = subs.find(x => x.k === NAV_LAST[name]); const it = last || subs[0]; if (it) return navGo(it.k); }
+    function navParentGo(name) { NAV_FROM = "";
+      for (const g of NAV_TREE) for (const p of g.items) if (p.p === name) { const subs = navSubs(p), it = subs[0]; if (it) return navGo(it.k); }
+    }
+    // Phone: the pages used most sit at the bottom of the screen.
+    function phoneBar() {
+      let el = document.getElementById("pbar"); if (!el) { el = document.createElement("nav"); el.id = "pbar"; el.setAttribute("aria-label", "Main pages"); document.getElementById("shell").appendChild(el); }
+      const svg = ic => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[ic]}</svg>`;
+      el.innerHTML = ["Home", "Orders", "Products", "Discord"].map(n => NAV_TREE[0].items.find(p => p.p === n)).filter(p => navSubs(p).length).map(p => `<button type="button" data-p="${p.p}" onclick="navParentGo(this.dataset.p)">${svg(p.ic)}<span>${p.p}</span>${p.b ? `<span class="bdg" data-b="${p.b}"></span>` : ""}</button>`).join("") + `<button type="button" onclick="navOpen()">${svg("panel")}<span>More</span></button>`;
+      return "";
     }
     function buildNav() {
       const el = document.getElementById("side-nav"); if (!el || !S) return;
       const shut = navShut(), svg = ic => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[ic]}</svg>`;
       const btn = p => navSubs(p).length ? `<button type="button" class="nav-i" data-p="${esc(p.p)}" onclick="navParentGo(this.dataset.p)">${svg(p.ic)}<span>${esc(p.p)}</span>${p.b ? `<span class="bdg" data-b="${p.b}"></span>` : ""}</button>` : "";
-      el.innerHTML = `<button type="button" class="nav-find" onclick="qjOpen()">${svg("search")}<span>Jump to…</span><kbd>Ctrl K</kbd></button>` + NAV_TREE.map(g => {
+      el.innerHTML = `<button type="button" class="nav-find" onclick="qjOpen()">${svg("search")}<span>Search anything</span><kbd>Ctrl K</kbd></button>` + NAV_TREE.map(g => {
         const items = g.items.filter(p => navSubs(p).length);
         if (!items.length) return "";
-        if (g.g === "Home") return items.map(btn).join("");
+        if (g.g === "Home") return items.map(btn).join("") + phoneBar();
         const off = shut.includes(g.g);
         return `<button type="button" class="nav-g${off ? " shut" : ""}" onclick="navFold('${g.g}')" aria-expanded="${!off}">${g.g}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-grp${off ? " shut" : ""}">${items.map(btn).join("")}</div>`;
       }).join("");
@@ -3190,18 +3233,23 @@
     function syncNav() {
       const k = navKey(), it = navItems().find(x => x.k === k), par = navParent(k);
       if (par) NAV_LAST[par.p] = k;
-      document.querySelectorAll("#side-nav .nav-i").forEach(b => b.classList.toggle("on", !!par && b.dataset.p === par.p));
+      document.querySelectorAll("#side-nav .nav-i, #pbar [data-p]").forEach(b => b.classList.toggle("on", !!par && b.dataset.p === par.p));
       const onBtn = par && [...document.querySelectorAll("#side-nav .nav-i")].find(b => b.dataset.p === par.p), grp = onBtn && onBtn.closest(".nav-grp");
       if (grp && grp.classList.contains("shut")) { grp.classList.remove("shut"); const h = grp.previousElementSibling; if (h) { h.classList.remove("shut"); h.setAttribute("aria-expanded", "true"); } }
       const crumb = document.getElementById("pg-crumb"); if (crumb) { crumb.onclick = null; crumb.title = ""; }
-      const subsEl = document.getElementById("pg-subs");
+      const subsEl = document.getElementById("pg-subs"), hk = par && (par.more || {})[k] || k;
       if (subsEl) {
         const subs = par ? navSubs(par) : [], editingNow = k === "stock" && editing;
-        subsEl.innerHTML = subs.length > 1 && !editingNow ? subs.map(x => `<button type="button" role="tab" aria-selected="${x.k === k}" class="${x.k === k ? "on" : ""}" onclick="navGo('${x.k}')">${esc(SUB_LABEL[x.k] || x.label)}${x.badge ? `<span class="bdg" data-b="${x.badge}"></span>` : ""}</button>`).join("") : "";
+        subsEl.innerHTML = subs.length > 1 && !editingNow ? subs.map(x => `<button type="button" role="tab" aria-selected="${x.k === hk}" class="${x.k === hk ? "on" : ""}" onclick="NAV_FROM='';navGo('${x.k}')">${esc(SUB_LABEL[x.k] || x.label)}${x.badge ? `<span class="bdg" data-b="${x.badge}"></span>` : ""}</button>`).join("") : "";
         subsEl.classList.toggle("hidden", !subsEl.innerHTML);
+        let two = document.getElementById("pg-two"); if (!two) { two = document.createElement("div"); two.id = "pg-two"; subsEl.after(two); }
+        two.innerHTML = (NAV_PAIR[hk] || []).map(x => `<button type="button" class="${x === k ? "on" : ""}" onclick="navGo('${x}')">${PAIR_LABEL[x]}</button>`).join("");
+        const on = subsEl.querySelector(".on"); if (on) subsEl.scrollLeft = on.offsetLeft - 40;
       }
       if (it) {
-        document.getElementById("pg-crumb").textContent = par ? (par.g === "Home" ? "" : par.g) : it.group;
+        const cr = document.getElementById("pg-crumb"), back = NAV_FROM === "home" && k !== "overview";
+        if (k === "overview") NAV_FROM = "";
+        cr.innerHTML = back ? `<button type="button" onclick="navGo('overview')">Back to Home</button>` : "";
         document.getElementById("pg-title").textContent = k === "stock" && editing ? editing.prod : par ? par.p : it.label;
         document.getElementById("pg-desc").textContent = k === "stock" && editing ? `${editing.cat} · edit tiers, prices, features and keys.` : it.desc;
         document.title = (par ? par.p : it.label) + " · seershop Vault";
@@ -4969,7 +5017,7 @@
       ["seertweaks", "Members only", [["#about-seertweaks", /about/, "What the app does"], ["#seertweaks-updates", /tweak.*(update|log)|changelog/, "Update notes"], ["#seertweaks-guide", /guide/, "Redeeming and BIOS setup"]]],
       ["Support", "Members only", [["#tickets", /^(?!.*alert).*(ticket|support|help)/, "One panel with every ticket button"]]],
       ["Community", "Members only", [["#chat", /chat|general|lounge/, "Talk"], ["#giveaways", /giveaway/, "Giveaways and claims"], ["#server-boosts", /boost/, "Boost rewards"]]],
-      ["Staff", "Staff only", [["#staff-orders", /staff-order/, "Every order, step by step"], ["#ticket-alerts", /alert/, "New ticket alerts"], ["#staff-chat", /staff-chat|^staff$/, "Staff talk"]]]
+      ["Staff", "Staff only", [["#staff-orders", /staff-order/, "Every order, step by step"], ["#staff-chat", /staff-chat|^staff$/, "Staff talk"]]]
     ];
     const chFind = re => re ? (DC.channels || []).find(c => c.type !== 4 && re.test(String(c.name || "").toLowerCase())) : null;
     let LP = "";
@@ -6150,8 +6198,7 @@
       const roleOpts = (sel, blank) => `<option value="">${blank}</option>` + (ST.roles || []).map(r => `<option value="${esc(r.id)}"${r.id === sel ? " selected" : ""}>@${esc(r.name)}</option>`).join("");
       document.getElementById("sd-rc").innerHTML = roleOpts(d.vouchRoles?.customer, "None");
       document.getElementById("sd-ro").innerHTML = roleOpts(d.vouchRoles?.optimized, "None");
-      document.getElementById("sd-ac").value = d.autoCloseHours || "";
-      document.getElementById("sd-tac").innerHTML = chOpts(ch, d.ticketAlertChannelId, "Off", "alerts");
+      document.getElementById("sd-ac").value = d.autoCloseHours ?? ""; document.getElementById("sd-dc").value = d.doneCloseHours ?? "";
       { const v = d.verify || {}; VF = v;
         document.getElementById("vf-ch").innerHTML = chOpts(ch, v.channelId, "Choose a channel", "rules");
         document.getElementById("vf-role").innerHTML = roleOpts(v.roleId, "Choose a role");
@@ -6232,7 +6279,7 @@
       try { LK = await api("/api/appearance"); } catch (x) { toast(x.message); return; }
       if (!CO && canTab("checkout")) { try { CO = await api("/api/checkout"); } catch (e) {} }
       const t = LK.theme, p = LK.promo;
-      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=90" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
+      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=92" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
       LK.edit = { theme: { ...t }, promo: { ...p, cats: [...(p.cats || [])] } };
       document.getElementById("lk-auto").checked = !!t.auto; document.getElementById("lk-lights").checked = t.lights !== false; document.getElementById("lk-scene").checked = t.scene !== false; document.getElementById("lk-ban").checked = t.banner !== false; document.getElementById("lk-bt").value = t.bannerTitle || ""; document.getElementById("lk-bx").value = t.bannerText || ""; document.getElementById("lk-ban-f").classList.toggle("lk-dim", t.banner === false); document.getElementById("lk-parts").checked = t.particles !== false; document.getElementById("lk-cards").checked = t.cardLights !== false; document.getElementById("lk-scroll").checked = t.scrollbar !== false;
       document.getElementById("pr-tpls").innerHTML = Object.entries(PR_TPL).map(([k, [label]]) => `<button type="button" class="chip" onclick="lkTpl('${k}')">${label}</button>`).join("");
@@ -6338,7 +6385,7 @@
       low.sort((a, b) => a.t.available - b.t.available);
       const openOrders = co ? co.orders.filter(o => o.status === "open") : [], openTk = tk ? tk.tickets.filter(t => t.status === "open") : [];
       const apps = rs ? (rs.apps || []).filter(a => a.status === "pending") : [];
-      const tile = (n, label, k, warn) => `<button type="button" class="ov-tile${warn ? " warn" : ""}" onclick="navGo('${k}')"><b>${n}</b><span>${label}</span></button>`;
+      const tile = (n, label, k, warn) => `<button type="button" class="ov-tile${warn ? " warn" : ""}" onclick="fromHome(()=>navGo('${k}'))"><b>${n}</b><span>${label}</span></button>`;
       document.getElementById("ov-tiles").innerHTML = [
         canTab("checkout") && tile(p ? p.orders.open : openOrders.length, "Open orders", "c-orders", (p ? p.orders.open : openOrders.length) > 0),
         canTab("tickets") && tile(p ? p.tickets.open : openTk.length, "Open tickets", "tickets", false),
@@ -6348,17 +6395,23 @@
       ].filter(Boolean).join("");
       const age = t => t ? ` <small>${esc(t)}</small>` : "";
       const todo = [];
-      openOrders.slice(0, 5).forEach(o => todo.push(`<button type="button" class="ov-row" onclick="openTicketFor(${o.id})"><span class="ov-dot o"></span><span><b>Order ${esc(o.ref)}</b>${o.flow ? `, ${esc(o.flow.label.toLowerCase())}` : ""} · ${peso(o.total)} · @${esc(String(o.discordName || "").replace(/^@/, ""))}${age(o.time)}</span><em>Open</em></button>`));
-      openTk.filter(t => !t.orderRef).slice(0, 4).forEach(t => todo.push(`<button type="button" class="ov-row" onclick="navGo('tickets').then(()=>openTicket(${t.id}))"><span class="ov-dot t"></span><span><b>${esc(KIND_NAMES[t.kind] || t.kind)} ticket</b> · @${esc(t.userName)}${t.subject ? " · " + esc(t.subject.slice(0, 60)) : ""}${age(t.time)}</span><em>Reply</em></button>`));
-      low.slice(0, 5).forEach(({ r, t }) => todo.push(`<button type="button" class="ov-row" onclick="goDispense(${esc(JSON.stringify(r.cat))}, ${esc(JSON.stringify(r.prod))}, ${esc(JSON.stringify(t.tier))}); setDispMode && setDispMode('restock')"><span class="ov-dot s"></span><span><b>${esc(r.prod)}</b> · ${esc(t.tier)} · ${t.available === 0 ? "sold out" : t.available + " left"}</span><em>Restock</em></button>`));
-      apps.slice(0, 3).forEach(a => todo.push(`<button type="button" class="ov-row" onclick="navGo('resellers')"><span class="ov-dot r"></span><span><b>Reseller application</b> · @${esc(a.username)}</span><em>Review</em></button>`));
-      document.getElementById("ov-todo").innerHTML = todo.length ? todo.join("") : `<p class="ov-clear">All caught up. Nothing needs you right now.</p>`;
+      const NEXT = { receipt: "Check receipt", paid: "Deliver", session: "Finish session", progress: "Finish", sending: "Finish" }, RANK = { receipt: 0, paid: 1, progress: 2, sending: 2, session: 3 };
+      const row = (dot, fn, main, sub, word, big) => `<button type="button" class="ov-row" onclick="fromHome(()=>${fn})"><span class="ov-dot ${dot}"></span><span><b>${main}</b><small>${sub}</small></span><em class="${big ? "go" : ""}">${word}</em></button>`;
+      const who = v => "@" + esc(String(v || "").replace(/^@/, "")), part = (t, L, more) => L.length ? `<h4 class="ov-h">${t}</h4>` + L.join("") + (more || "") : "";
+      const stage = o => o.flow ? o.flow.stage : "", ours = openOrders.filter(o => NEXT[stage(o)] || !o.flow).sort((a, b) => (RANK[stage(a)] ?? 4) - (RANK[stage(b)] ?? 4)), wait = openOrders.filter(o => !ours.includes(o));
+      const oRow = big => o => row("o", `openTicketFor(${o.id})`, `${who(o.discordName)}, ${peso(o.total)}`, `${o.flow ? esc(o.flow.label) + ". " : ""}Order ${esc(o.ref)}`, stage(o) === "paid" && o.flow.opti ? "Set the time" : NEXT[stage(o)] || "Open", big);
+      const q = openTk.filter(t => !t.orderRef);
+      todo.push(part("Do these now", [...ours.slice(0, 6).map(oRow(true)), ...q.slice(0, 5).map(t => row("t", `navGo('tickets').then(()=>openTicket(${t.id}))`, `${who(t.userName)}, ${esc((KIND_NAMES[t.kind] || t.kind).toLowerCase())}`, esc((t.subject || "New ticket").slice(0, 70)), "Reply", true)), ...apps.slice(0, 3).map(a => row("r", "navGo('resellers')", who(a.username), "Wants to be a reseller", "Review", true))]));
+      todo.push(part("Waiting for the customer", wait.slice(0, 5).map(oRow(false))));
+      const byP = new Map(); low.forEach(({ r, t }) => { const k = r.cat + "\n" + r.prod; byP.has(k) || byP.set(k, { r, L: [] }); byP.get(k).L.push(t); });
+      const P = [...byP.values()];
+      todo.push(part("Running out", P.slice(0, 4).map(({ r, L }) => row("s", `rsFor(${esc(JSON.stringify(r.cat))}, ${esc(JSON.stringify(r.prod))}, ${esc(JSON.stringify(L.map(t => t.tier)))})`, `${esc(r.prod)}, ${esc(r.cat)}`, esc([["Sold out: ", L.filter(t => !t.available)], ["Low: ", L.filter(t => t.available)]].filter(x => x[1].length).map(x => x[0] + x[1].map(t => t.tier).join(", ")).join(". ")), "Restock", false)), P.length > 4 ? `<button type="button" class="link-btn ov-more" onclick="fromHome(()=>navGo('stock'))">See all ${P.length} products</button>` : ""));
+      document.getElementById("ov-todo").innerHTML = todo.join("") ? todo.join("") : `<p class="ov-clear">All caught up. Nothing needs you right now.</p>`;
       const act = (label, ic, fn, show = true) => show ? `<button type="button" class="ov-act" onclick="${fn}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[ic]}</svg><span>${label}</span></button>` : "";
       document.getElementById("ov-acts").innerHTML = [
-        act("Deliver an order", "send", "navGo('bot')", canTab("bot")), act("Restock a product", "box", "navGo('v-restock')", hasPerm("restock")), act("Make a channel", "term", "navGo('v-channels')", own), act("Change staff status", "bell", "navGo('v-status')", hasPerm("discord")),
-        act("New product", "box", "showTab('stock').then(openAdd)", hasPerm("inventory")), act("New discount code", "tag", "navGo('c-codes')", canTab("checkout")),
-        act("Post a panel", "panel", "navGo('d-panels')", canTab("discord") && hasPerm("discord")), act("New giveaway", "party", "navGo('d-giveaways')", canTab("discord") && hasPerm("discord")),
-        act("Look up an order", "search", "window.open(SITE + '/track', '_blank')"), act("Open the website", "globe", "window.open(SITE, '_blank')")
+        act("Restock a product", "box", "fromHome(()=>navGo('v-restock'))", hasPerm("restock")), act("Deliver by hand", "send", "fromHome(()=>navGo('bot'))", canTab("bot")),
+        act("New discount code", "tag", "fromHome(()=>navGo('c-codes'))", canTab("checkout")), act("Change staff status", "bell", "fromHome(()=>navGo('v-status'))", hasPerm("discord")),
+        act("New post", "post", "fromHome(()=>navGo('d-posts'))", canTab("discord") && hasPerm("discord")), act("New giveaway", "party", "fromHome(()=>navGo('d-giveaways'))", canTab("discord") && hasPerm("discord"))
       ].join("");
       const topWrap = document.getElementById("ov-topwrap");
       if (canTab("customers")) {
@@ -6373,12 +6426,17 @@
 
     // ---------- Quick jump (Ctrl+K): pages, products, orders and actions ----------
     let QJ = [], qjSel = 0;
+    // Restock opens with the product and its empty tiers already chosen.
+    async function rsFor(cat, prod, tiers) { RSI = tiers.map(t => ({ ...rsRow(), cat, prod, tier: t })); await navGo("v-restock"); }
+    const setAt = id => () => navGo("d-settings").then(() => sdShow(id));
+    const PLAIN = [["GCash, Maya and payment details", "Discord, Setup", () => navGo("v-setup").then(() => { const h = [...document.querySelectorAll("#tab-tools h3, #tab-tools h2")].find(x => /pay/i.test(x.textContent)); if (h) h.scrollIntoView({ block: "start" }); })], ["Ticket rules: auto close", "Settings, Bot", setAt("sdg-tickets")], ["Low stock warning", "Settings, Bot", setAt("sdg-alerts")], ["Daily report", "Settings, Bot", setAt("sdg-alerts")], ["Vouch channel and roles", "Settings, Bot", setAt("sdg-rewards")], ["Terms of service and member role", "Settings, Bot", setAt("sdg-rules")], ["Discord invite link", "Settings, Website", () => navGo("w-settings")], ["Category banners", "Settings, Website", () => navGo("w-settings")], ["Backup", "Settings, Team and backups", () => navGo("team")], ["Transcripts of closed tickets", "Orders, Tickets", () => navGo("tickets")], ["Sale pop-up", "Website, Themes and pop-up", () => navGo("w-look")]];
     function qjItems() {
-      const out = navItems().filter(it => it.show()).map(it => { const par = navParent(it.k), many = par && navSubs(par).length > 1; return { t: par ? par.p + (many ? " · " + (SUB_LABEL[it.k] || it.label) : "") : it.label, s: par ? par.g : it.group, k: "page", go: () => navGo(it.k) }; });
+      const out = navItems().filter(it => it.show()).map(it => { const par = navParent(it.k), many = par && navSubs(par).length > 1; return { t: par ? par.p + (many ? " · " + (SUB_LABEL[it.k] || it.label) : "") : it.label, s: "Page", k: "page", go: () => navGo(it.k) }; });
       if (hasPerm("inventory")) (S.summary || []).forEach(r => out.push({ t: r.prod, s: "Product · " + r.cat, k: "product", go: async () => { await showTab("stock"); openEditBy(r.cat, r.prod, "details"); syncNav(); } }));
       if (CO && CO.orders) CO.orders.slice(0, 50).forEach(o => out.push({ t: "Order " + o.ref, s: `${o.status} · @${String(o.discordName || "").replace(/^@/, "")}`, k: "order", go: () => openTicketFor(o.id) }));
-      [["New product", () => showTab("stock").then(openAdd)], ["Add stock", () => navGo("bot").then(() => setDispMode("restock"))], ["New post", () => navGo("d-panels")], ["New giveaway", () => navGo("d-giveaways")], ["New discount code", () => navGo("c-codes")]]
+      [["New product", () => showTab("stock").then(openAdd)], ["Restock a product", () => navGo("v-restock")], ["New post", () => navGo("d-posts")], ["New giveaway", () => navGo("d-giveaways")], ["New discount code", () => navGo("c-codes")]]
         .forEach(([t, go]) => out.push({ t, s: "Action", k: "action", go }));
+      PLAIN.forEach(([t, w, go]) => out.push({ t, s: w, k: "page", go }));
       return out;
     }
     function qjOpen() {
@@ -7135,9 +7193,9 @@
           const f = n => r.querySelector(`[data-f="${n}"]`);
           rewards[r.dataset.rw] = { on: f("on").checked, kind: f("kind").value, value: f("value").value, cap: f("cap").value, min: f("min").value, days: f("days").value, noOpti: f("noOpti").checked };
         });
-        body = { section, ticketAlertChannelId: document.getElementById("sd-tac").value, staffRoleId: document.getElementById("sd-role").value, vouchChannelId: document.getElementById("sd-vch").value, orderChannelId: document.getElementById("sd-och").value, ticketChannels, welcome, rewards,
+        body = { section, staffRoleId: document.getElementById("sd-role").value, vouchChannelId: document.getElementById("sd-vch").value, orderChannelId: document.getElementById("sd-och").value, ticketChannels, welcome, rewards,
           vouchRoles: { customer: document.getElementById("sd-rc").value, optimized: document.getElementById("sd-ro").value },
-          autoCloseHours: document.getElementById("sd-ac").value, lowStock: { channelId: document.getElementById("sd-lc").value, threshold: document.getElementById("sd-lt").value },
+          autoCloseHours: document.getElementById("sd-ac").value, doneCloseHours: document.getElementById("sd-dc").value, lowStock: { channelId: document.getElementById("sd-lc").value, threshold: document.getElementById("sd-lt").value },
           boostChannelId: document.getElementById("sd-bch")?.value || "" };
       }
       if (!await ask(section === "website" ? "Save the website settings? The live site changes within a few seconds." : "Save the Discord settings? The bot uses them straight away.")) return;
@@ -7174,12 +7232,13 @@
     async function v9show(k) {
       V9 = k; setHash("tools/" + k); const el = V9P(); el.innerHTML = `<p class="empty">Loading…</p>`;
       try {
-        if (["setup", "channels", "roles", "panels"].includes(k)) SV = await api("/api/server");
+        if (["setup", "channels", "roles"].includes(k) || k === "panels" && isOwner()) SV = await api("/api/server");
+        if (k === "panels") { PT = (await api("/api/panel-texts")).list; PK9 = null; }
         if (k === "setup") VPAY = await api("/api/pay-info");
         if (k === "forms") SVF = (await api("/api/forms")).forms;
         if (k === "status") VST = await api("/api/staff-status");
         if (k === "boosts") VBO = await api("/api/boosts");
-        if (["panels", "channels"].includes(k)) await loadDiscord();
+        if (["panels", "channels"].includes(k) && isOwner()) await loadDiscord();
         if (k === "forms" && !S.catalog) await refresh();
       } catch (x) { if (V9 === k) el.innerHTML = v9sec("This page couldn't load", `<p class="v9-note">${esc(x.message)}</p><div class="v9-acts">${sbtn(`v9show('${k}')`, "Try again")}</div>`); return; }
       if (V9 === k) v9draw();
@@ -7197,9 +7256,9 @@
     // ---- Server setup
     V9R.setup = () => {
       SV.needRoles.forEach(n => { n.desc = n.key === "checkout_staff_role_id" ? "Can press the staff buttons and see every ticket" : n.key === "stock_role_id" ? "From the Notify button in the stock channel" : "The bot gives this role"; });
-      const okC = SV.need.filter(n => n.id).length, okR = SV.needRoles.filter(n => n.id).length, missC = SV.need.filter(n => !n.id && !n.found);
+      const okC = SV.need.filter(n => n.id && !(n.missing || []).length).length, okR = SV.needRoles.filter(n => n.id).length, missC = SV.need.filter(n => !n.id && !n.found);
       const chO = n => [["", "Choose a channel"], ...svText().map(c => [c.id, "# " + c.name])], roO = [["", "Choose a role"], ...SV.roles.filter(r => !r.managed).map(r => [r.id, r.name])];
-      const row = (n, list, make) => `<div class="v9-row"><p><b>${esc(n.label)}</b><small>${n.id ? esc(n.desc) : n.found ? `You already have ${make === "role" ? "a role named " : "# "}${esc(n.name)}` : "Not set yet"}</small></p><select aria-label="${esc(n.label)}" onchange="needSet('${n.key}', this)">${v9opt(list, n.id)}</select>${n.id ? `<em class="v9-ok">Ready</em>` : n.found ? sbtn(`needUse('${n.key}','${n.found}')`, "Use it", "btn-primary") : sbtn(`needMake(['${n.key}'])`, `Make ${make === "role" ? "" : "# "}${esc(n.name)}`, "btn-primary")}</div>`;
+      const row = (n, list, make) => `<div class="v9-row"><p><b>${esc(n.label)}</b><small>${n.id ? n.missing && n.missing.length ? `<span class="v9-bad">The bot is missing: ${esc(n.missing.join(", "))}.</span> In Discord, open this channel's settings, Permissions, choose the bot's role and turn ${n.missing.length > 1 ? "them" : "it"} on.` : esc(n.desc) : n.found ? `You already have ${make === "role" ? "a role named " : "# "}${esc(n.name)}` : "Not set yet"}</small></p><select aria-label="${esc(n.label)}" onchange="needSet('${n.key}', this)">${v9opt(list, n.id)}</select>${n.id ? n.missing && n.missing.length ? `<em class="v9-bad">Needs a fix</em>` : `<em class="v9-ok">Ready</em>` : n.found ? sbtn(`needUse('${n.key}','${n.found}')`, "Use it", "btn-primary") : sbtn(`needMake(['${n.key}'])`, `Make ${make === "role" ? "" : "# "}${esc(n.name)}`, "btn-primary")}</div>`;
       return canNote() + `<p class="v9-note">This page reads your real server. If you already have a channel or role for something, choose it. If not, make it here. A part without a channel stays off, and everything else keeps working.</p>` +
         v9sec(`Channels: ${okC} of ${SV.need.length} ready`, SV.need.map(n => row(n, chO(n), "channel")).join(""), missC.length > 1 ? sbtn(`needMakeAll()`, `Make the missing channels (${missC.length})`, "btn-primary") : "") +
         v9sec(`Roles: ${okR} of ${SV.needRoles.length} ready`, SV.needRoles.map(n => row(n, roO, "role")).join("") + `<div class="v9-row"><p><b>While boosting</b><small>${SV.booster ? "Discord gives this role by itself" : "Discord makes this role after your first boost"}</small></p><em class="v9-ok">${SV.booster ? "Ready" : ""}</em></div>`) +
@@ -7260,12 +7319,66 @@
     async function roEdit(id) { const r = SV.roles.find(x => x.id === id); await v9dlg(`<h3>Edit ${esc(r.name)}</h3>${rFields(r)}`, [["ok", "Save", "btn-primary"], ["", "Go back"]], async f => { const b = roBody(f); if (r.plain && b.color === "#99aab5") b.color = ""; await svPost("role", { id, ...b }, "Saved"); }); }
     async function roDel(id) { const r = SV.roles.find(x => x.id === id); await v9dlg(`<h3>Delete ${esc(r.name)}?</h3><p>Everyone who has it loses it. This can't be undone.</p>${r.used.length ? `<p><b>The bot uses this role: ${esc(r.used.join(", ").toLowerCase())}.</b></p>` : ""}<label>Type <b>${esc(r.name)}</b> to confirm</label><input name="confirm" autocomplete="off" />`, [["ok", "Delete role", "btn-danger"], ["", "Go back"]], async f => f.confirm.trim() !== r.name ? "That doesn't match the role name." : void await svPost("role-delete", { id, confirm: f.confirm }, "The role was deleted")); }
 
-    // ---- Panels
-    V9R.panels = () => {
-      const auto = [["Stock", "stock_channel_id", "Always last in the channel"], ["Staff status", "staff_status_channel_id", "Changes when staff change their status"], ["Boost rewards", "boost_panel_channel_id", "Follows your server boosts"], ["Your availability", "staff_orders_channel_id", "For staff"]], L = DC.messages || [];
-      return v9sec("Your panels and posts", L.length ? L.map(m => { const c = SV.channels.find(x => x.id === m.channelId); return `<div class="v9-row"><p><b>${esc(m.name)}</b><small>${m.messageId ? "Posted in" : "Not posted. For"} ${c ? "# " + esc(c.name) : "a channel that no longer exists"}${m.kind === "products" ? ". Follows your prices and stock" : ""}</small></p>${sbtn(m.kind === "products" ? "navGo('d-products')" : `navGo('d-posts').then(()=>openMessage(${m.id}))`, "Edit")}${sbtn(`pnCopy(${m.id})`, "Post in a channel")}${m.messageId && DC.guildId ? `<a class="btn btn-sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://discord.com/channels/${esc(DC.guildId)}/${esc(m.channelId)}/${esc(m.messageId)}">View</a>` : ""}</div>`; }).join("") : `<p class="v9-note">Nothing yet. Start from a template.</p>`, sbtn("navGo('d-panels')", "Start from a template", "btn-primary")) +
-        v9sec("Panels that update by themselves", auto.map(([n, k, t]) => { const x = SV.need.find(y => y.key === k), c = x && x.id && svCh(x.id); return `<div class="v9-row"><p><b>${n}</b><small>${c ? "# " + esc(c.name) : "No channel yet"}. ${t}</small></p>${c ? "" : sbtn("navGo('v-setup')", "Choose a channel")}</div>`; }).join(""));
-    };
+    // ---- v91: Panels: edit every panel and automatic message
+    let PT = null, PK9 = null, PD9 = null, PO9 = "";
+    V9R.panels = () => PK9 ? p9edit() : p9list();
+    function p9list() {
+      const L = DC.messages || [], own = isOwner(), chan = k => { const x = SV && SV.need.find(y => y.key === k); return x && x.id && svCh(x.id); };
+      const row = p => { const c = p.ch && chan(p.ch); return `<div class="v9-row"><p><b>${esc(p.name)}</b><small>${esc(p.where)}${p.ch && SV ? c ? `. In # ${esc(c.name)}` : ". No channel yet" : ""}${p.own ? ". Edited" : ""}</small></p>${p.ch && SV && !c && p.group === "Panels" ? sbtn("navGo('v-setup')", "Choose a channel") : ""}${sbtn(`p9open('${p.key}')`, "Edit", "btn-primary")}</div>`; };
+      const grp = (g, t, note) => v9sec(t, `<p class="v9-note">${note}</p>` + PT.filter(p => p.group === g).map(row).join(""));
+      return grp("Panels", "Panels that update by themselves", "You can change the text, buttons, color and picture. The live numbers keep updating.") +
+        (own ? v9sec("Your own panels and posts", L.length ? L.map(m => { const c = SV.channels.find(x => x.id === m.channelId); return `<div class="v9-row"><p><b>${esc(m.name)}</b><small>${m.messageId ? "Posted in" : "Not posted. For"} ${c ? "# " + esc(c.name) : "a channel that no longer exists"}${m.kind === "products" ? ". Follows your prices and stock" : ""}</small></p>${sbtn(m.kind === "products" ? "navGo('d-products')" : `navGo('d-posts').then(()=>openMessage(${m.id}))`, "Edit", "btn-primary")}${sbtn(`pnCopy(${m.id})`, "Post in a channel")}</div>`; }).join("") : `<p class="v9-note">Nothing yet. Start from a template.</p>`, sbtn("navGo('d-panels')", "Start from a template")) : "") +
+        grp("Orders", "Order messages", "What customers get in their ticket and DMs, in the order they see them.") + grp("PC Optimization", "PC Optimization messages", "The same, for bookings.") + grp("Tickets", "Ticket messages", "In question tickets.") + grp("Channel posts", "Posts the bot makes", "Posted by themselves when something happens.");
+    }
+    const p9raw = p => JSON.parse(JSON.stringify({ key: p.key, title: p.title, body: p.body, color: p.color, img: p.img, pos: p.pos, btn: Object.fromEntries(p.btn.map(b => [b.id, { l: b.l, s: b.s }])), x: Object.fromEntries(p.x.map(e => [e.id, e.t])) }));
+    async function p9open(k) { PK9 = k; PD9 = p9raw(PT.find(p => p.key === k)); PO9 = JSON.stringify(PD9); v9draw(); scrollTo(0, 0); }
+    async function p9back() { if (JSON.stringify(PD9) !== PO9 && !await ask("Leave without saving your changes?")) return; PK9 = null; v9draw(); scrollTo(0, 0); }
+    function p9edit() {
+      const p = PT.find(x => x.key === PK9), d = PD9, STY = [["1", "Blue"], ["2", "Grey"], ["3", "Green"], ["4", "Red"]];
+      const chans = SV ? svText() : [], roles = SV ? SV.roles : [];
+      return `<div class="v9-acts" style="margin:0 0 14px">${sbtn("p9back()", "Back to all panels")}</div><div class="v9-two p9"><div>` +
+        v9sec(esc(p.name), `<p class="v9-note">${esc(p.where)}.</p>
+          <label for="p9-t">Title</label><input id="p9-t" maxlength="200" value="${esc(d.title)}" autocomplete="off" oninput="PD9.title=this.value;p9pv()" />
+          <label for="p9-b">Message</label>
+          <div class="p9-tools">${[["Bold", "**", "**"], ["Heading", "\\n### ", ""], ["Small text", "\\n-# ", ""], ["List", "\\n- ", ""], ["Divider", "\\n---\\n", ""], ["Code", "\\u0060", "\\u0060"]].map(([l, a, b]) => `<button type="button" onclick="p9ins('${a}','${b}')">${l}</button>`).join("")}${chans.length ? `<select aria-label="Insert a channel" onchange="p9ins('<#'+this.value+'>','');this.value=''">${v9opt([["", "Channel"], ...chans.map(c => [c.id, "# " + c.name])], "")}</select><select aria-label="Insert a role" onchange="p9ins('<@&'+this.value+'>','');this.value=''">${v9opt([["", "Role"], ...roles.map(r => [r.id, "@" + r.name])], "")}</select>` : ""}</div>
+          <textarea id="p9-b" maxlength="2500" oninput="PD9.body=this.value;p9pv()">${esc(d.body)}</textarea>
+          ${p.vars.length ? `<h4>Live parts</h4><p class="v9-note" style="margin-bottom:8px">The bot fills these in. Press one to add it where your cursor is. A line disappears by itself when its part has nothing to show.</p><div class="p9-tools">${p.vars.map(v => `<button type="button" class="${v.need ? "need" : ""}" title="${esc(v.n)}" onclick="p9ins('{${v.k}}','')">${esc(v.n)}${v.need ? " (must stay)" : ""}</button>`).join("")}</div>` : ""}`) +
+        (p.btn.length ? v9sec("Buttons", p.btn.map(b => `<div class="p9-btn"><div><label for="p9-l-${b.id}">Label</label><input id="p9-l-${b.id}" maxlength="80" value="${esc(d.btn[b.id].l)}" oninput="PD9.btn['${b.id}'].l=this.value;p9pv()" /></div><div><label for="p9-s-${b.id}">Color</label>${b.s === 5 ? `<select id="p9-s-${b.id}" disabled><option>Link</option></select>` : `<select id="p9-s-${b.id}" onchange="PD9.btn['${b.id}'].s=+this.value;p9pv()">${v9opt(STY, d.btn[b.id].s)}</select>`}</div></div>`).join("") + `<div class="hint">What each button does stays the same.</div>`) : "") +
+        (p.x.length ? v9sec("Other lines", p.x.map(e => `<label for="p9-x-${e.id}">${esc(e.name)}</label><input id="p9-x-${e.id}" maxlength="200" value="${esc(d.x[e.id])}" oninput="PD9.x['${e.id}']=this.value;p9pv()" />`).join("")) : "") +
+        v9sec("Look", `<label for="p9-c">Side color</label>${p.auto ? `<label class="check-row"><input type="checkbox" ${d.color ? "" : "checked"} onchange="PD9.color=this.checked?'':'#6fd3ff';v9draw()" /> Follow the status (green, orange or grey)</label>` : ""}${p.auto && !d.color ? "" : `<div class="p9-col"><input type="color" id="p9-c" value="${esc(d.color || "#6fd3ff")}" oninput="PD9.color=this.value;p9pv()" /></div>`}
+          <div class="v9-grid" style="margin-top:12px"><div>${v9in("p9-i", "Picture link (optional)", d.img, "https://", "", `oninput="PD9.img=this.value.trim();p9pv()"`).slice(5)}<div>${v9sel("p9-p", "Picture place", [["top", "Top"], ["bottom", "Bottom"]], d.pos, "", "PD9.pos=this.value;p9pv()").slice(5)}</div>`) +
+        `<div class="v9-acts">${sbtn("p9save(this)", "Save", "btn-primary")}${p.own ? sbtn("p9reset()", "Back to the default text") : ""}</div></div>
+        <div class="stick">` + v9sec("Preview", `<div class="p9-pv" id="p9-pv">${p9html(p, d)}</div><p class="v9-note" style="margin:10px 0 0">${p.group === "Panels" ? "Shows what is true right now." : "Uses a sample order."}</p>`) + `</div></div>`;
+    }
+    function p9ins(a, b) { const t = vq("p9-b"), i = t.selectionStart, j = t.selectionEnd; if (a[0] === "\n" && (!i || t.value[i - 1] === "\n")) a = a.slice(1); const m = t.value.slice(i, j); t.value = t.value.slice(0, i) + a + m + b + t.value.slice(j); t.focus(); t.setSelectionRange(i + a.length, i + a.length + m.length); PD9.body = t.value; p9pv(); }
+    function p9pv() { vq("p9-pv").innerHTML = p9html(PT.find(x => x.key === PK9), PD9); }
+    // Discord text to HTML: what members see.
+    function dcInl(t) {
+      const nm = (L, id) => (L || []).find(x => x.id === id)?.name, tm = (s, f) => { const d = new Date(s * 1000), z = { timeZone: "Asia/Manila" }; return f === "R" ? Math.abs(d - Date.now()) < 9e4 ? "just now" : "in a few hours" : f === "D" ? d.toLocaleDateString("en-US", { ...z, dateStyle: "long" }) : d.toLocaleTimeString("en-US", { ...z, hour: "numeric", minute: "2-digit" }); };
+      return esc(t).replace(/&lt;@&amp;(\d+)&gt;/g, (m, i) => `<span class="men">@${esc(nm(SV && SV.roles, i) || "role")}</span>`).replace(/&lt;@(\d+)&gt;/g, '<span class="men">@Juan</span>').replace(/&lt;#(\d+)&gt;/g, (m, i) => `<span class="men"># ${esc(nm(SV && SV.channels, i) || "channel")}</span>`).replace(/&lt;t:(\d+)(?::(\w))?&gt;/g, (m, s, f) => tm(+s, f))
+        .replace(/\{([a-z_]*)\}/gi, '<span class="unk">{$1}</span>').replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/__(.+?)__/g, "<u>$1</u>").replace(/(^|\W)\*([^*\n]+)\*/g, "$1<i>$2</i>").replace(/~~(.+?)~~/g, "<s>$1</s>").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<u>$1</u>').replace(/\\([*_~`|>#[\]()-])/g, "$1");
+    }
+    function dcHtml(t) {
+      return String(t).split(/```\n?([\s\S]*?)\n?```/).map((x, k) => k % 2 ? `<pre>${esc(x)}</pre>` : x.replace(/^\n+|\n+$/g, "").split("\n").map(l => { const h = l.match(/^(#{1,3}) (.+)/); return h ? `<div class="h${h[1].length}">${dcInl(h[2])}</div>` : l.startsWith("-# ") ? `<div class="sm">${dcInl(l.slice(3))}</div>` : /^\s*[-*] /.test(l) ? `<div class="li">${dcInl(l.replace(/^\s*[-*] /, ""))}</div>` : l.trim() ? `<div>${dcInl(l)}</div>` : `<div class="gp"></div>`; }).join("")).join("");
+    }
+    // Same rules as the bot: empty parts drop their line, and a section with only empty parts disappears.
+    function p9html(p, d) {
+      const S = {}; for (const v of p.vars) S[v.k] = p.sample[v.k]; for (const k in S) if (typeof S[k] === "string") S[k] = S[k].replace(/\{([a-z]+)\}/g, (m, e) => d.x[e] ?? m);
+      if (p.key === "status") for (const [k, a] of [["products", "p"], ["optimization", "o"]]) if (S[k]) { const old = PT.find(x => x.key === "status").x.find(e => e.id[0] === a && S[k].includes("\n" + e.t)); if (old) S[k] = S[k].replace("\n" + old.t, "\n" + d.x[old.id]); }
+      const known = k => p.vars.some(v => v.k === k), has = k => !known(k) || (Array.isArray(S[k]) ? S[k].length > 0 : !!S[k]), put = t => t.replace(/\{([a-z_]+)\}/g, (m, k) => known(k) ? S[k] || "" : m), img = u => `<img alt="" src="${esc(u)}" onerror="this.outerHTML='<div class=&quot;sm&quot;>This picture link doesn&#39;t open.</div>'" />`;
+      const secs = d.body.split(/^[ \t]*---[ \t]*$/m).map(sec => {
+        const n = [...sec.matchAll(/\{([a-z_]+)\}/g)].map(m => m[1]); if (n.length && !n.some(has)) return "";
+        let h = "", L = []; const fl = () => { const t = L.join("\n").replace(/\n{3,}/g, "\n\n").trim(); if (t) h += dcHtml(t); L = []; };
+        for (const l of sec.split("\n")) { const o = [...l.matchAll(/\{([a-z_]+)\}/g)].map(m => m[1]); if (o.length && !o.some(has)) continue; const a = o.find(k => Array.isArray(S[k])); if (a) { fl(); h += S[a].map(x => typeof x === "string" ? dcHtml(x) : img(x.img)).join(""); } else L.push(put(l).replace(/(\S) {2,}/g, "$1 ")); }
+        fl(); return h;
+      }).filter(Boolean);
+      if (d.img) d.pos === "top" ? secs.unshift(img(d.img)) : secs.push(img(d.img));
+      const col = d.color || ({ a: "#5cf0b5" }[/Available/.test(p.sample.products || "") ? "a" : ""] || "#ffb547"), B = { 1: "b", 2: "", 3: "g", 4: "r", 5: "" };
+      const T = put(d.title).replace(/\{([a-z]+)\}/g, (m, e) => d.x[e] ?? m), ping = p.key === "restock" ? '<div style="margin-bottom:6px"><span class="men">@stock</span></div>' : "";
+      return `${ping}<div class="bx" style="border-left-color:${esc(col)}"><div class="h1">${dcInl(T)}</div>${secs.join("<hr>")}<hr><div class="sm"><b>seershop</b></div></div>${p.btn.length ? `<div class="v9-btns">${p.btn.map(b => `<span class="${B[d.btn[b.id].s]}">${esc(d.btn[b.id].l || b.l)}</span>`).join("")}</div>` : ""}`;
+    }
+    async function p9save(b) { setBusy(b, true); try { const r = await api("/api/panel-texts", PD9); PT = r.list; PD9 = p9raw(PT.find(p => p.key === PK9)); PO9 = JSON.stringify(PD9); toast(r.warn || (PT.find(p => p.key === PK9).group === "Panels" ? "Saved. The posted panel changed too." : "Saved. New messages use it from now on.")); v9draw(); } catch (x) { toast(x.message); setBusy(b, false); } }
+    async function p9reset() { if (!await ask("Go back to the default text for this message?")) return; try { const r = await api("/api/panel-texts", { key: PK9, reset: true }); PT = r.list; PD9 = p9raw(PT.find(p => p.key === PK9)); PO9 = JSON.stringify(PD9); toast(r.warn || "The default text is back"); v9draw(); } catch (x) { toast(x.message); } }
     async function pnCopy(id) { const m = DC.messages.find(x => x.id === id); await v9dlg(`<h3>Post this panel</h3><p><b>${esc(m.name)}</b> is added as a new post, and the one you have stays.</p><label>Channel</label><select name="channelId">${v9opt([["", "Choose a channel"], ...svText().map(c => [c.id, "# " + c.name])], "")}</select>`, [["ok", "Post", "btn-primary"], ["", "Go back"]], async f => { if (!f.channelId) return "Choose a channel."; await api("/api/panels/copy", { id, channelId: f.channelId }); toast("Posted"); await loadDiscord(); v9draw(); }); }
 
     // ---- Ticket forms
@@ -7325,7 +7438,7 @@
     V9R.status = () => {
       const P = VST.people;
       return `<div class="v9-two"><div>` + v9sec("Your staff", (P.length ? P.map((p, i) => `<div class="v9-row"><p><b>${esc(p.name)}</b><small>${[p.prod && "Digital products", p.opti && "PC Optimization"].filter(Boolean).join(", ")}</small></p><select aria-label="Status of ${esc(p.name)}" onchange="stSet('${p.id}', this.value)">${v9opt([["a", "Available"], ["b", "Busy"], ["x", "In a session"], ["w", "Away"]], p.s)}</select>${sbtn(`stEdit(${i})`, "Edit")}${sbtn(`stDel(${i})`, "Remove", "btn-danger")}</div>`).join("") : `<p class="v9-note">Add the staff who answer orders. New orders ping whoever isn't away, and PC Optimization only pings the staff who do it.</p>`), sbtn("stEdit(-1)", "Add staff", "btn-primary")) +
-        v9sec("Settings", `<label class="check-row"><input type="checkbox"${VST.names ? " checked" : ""} onchange="stNames(this.checked)" /> Show staff names to customers</label><p class="v9-note" style="margin:0">Staff can also change this with the buttons in the staff orders channel. Anyone who forgets is set to away after 12 hours.${VST.statusChannelId ? "" : ` <button type="button" class="link-btn" onclick="navGo('v-setup')">Choose the status channel</button> so members can see it.`}</p>`) +
+        v9sec("Settings", `<label class="check-row"><input type="checkbox"${VST.names ? " checked" : ""} onchange="stNames(this.checked)" /> Show staff names to customers</label><p class="v9-note" style="margin:0">Staff can also change this in Discord, in the private <b>staff-buttons</b> thread under the staff status channel. Anyone who forgets is set to away after 12 hours.${VST.statusChannelId ? "" : ` <button type="button" class="link-btn" onclick="navGo('v-setup')">Choose the status channel</button> so members can see it.`}</p>`) +
         `</div><div class="stick">` + v9sec("What customers see", `<div class="dpv"><div class="dpv-box" style="margin:0;border-left-color:${VST.prod && VST.prod.s === "a" ? "#5cf0b5" : "#ffb547"}"><h1>Staff status</h1><div>See who can help you right now. This updates by itself.</div>${[["Digital products", VST.prod], ["PC Optimization", VST.opti]].filter(x => x[1]).map(([n, x]) => `<hr><h3>${n}</h3><div><b>${esc(stWord(x))}</b></div>`).join("")}</div></div>`) + `</div></div>`;
     };
     const stSave = async (body, t) => { try { VST = await api("/api/staff-status", body); toast(t); v9draw(); } catch (x) { toast(x.message); v9draw(); } };
@@ -7356,7 +7469,7 @@
       if (act === "session") { if (await v9dlg(`<h3>Session time</h3><label>Date and time (PH time)</label><input name="when" maxlength="80" placeholder="December 28, 7:00 PM" autocomplete="off" /><label>How long, about</label><input name="len" maxlength="40" placeholder="2 hours" autocomplete="off" />`, [["ok", "Save", "btn-primary"], ["", "Go back"]], async f => f.when.trim() ? void (more = f) : "Type the date and time.") !== true) return; }
       else if (!await ask(say)) return;
       try { await api("/api/order-step", { id, act, ...more }); toast("Done"); } catch (x) { toast(x.message); }
-      await loadCheckout(); refresh().catch(() => {});
+      await loadCheckout(); if (!document.getElementById("tab-tickets").classList.contains("hidden") && tkCur) openTicket(tkCur.id); refresh().catch(() => {});
     }
     async function oRefund(id) {
       const o = CO.orders.find(x => x.id === id), left = Math.round((o.total - o.refund) * 100) / 100, half = Math.round(o.total * 50) / 100, now = new Date(Date.now() + 288e5), from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) - 288e5).toISOString();
@@ -7387,6 +7500,7 @@
       TK_IDS = list.filter(t => t.status === "closed").map(t => t.id);
       if (isOwner() && TK_IDS.length && tkStatus !== "open") document.getElementById("tk-list").insertAdjacentHTML("beforeend", `<div class="list-foot">${delBtn(`Delete transcripts shown (${TK_IDS.length})`, "tkDelShown()")}</div>`);
     }
+    const tkTime = h => String(h).replace(/&lt;t:(\d+)(?::(\w))?&gt;/g, (m, n, f) => new Date(n * 1e3).toLocaleString("en-US", { timeZone: "Asia/Manila", ...(f === "t" ? {} : { month: "short", day: "numeric", year: "numeric" }), ...(f === "D" ? {} : { hour: "numeric", minute: "2-digit" }) }));
     const tkMention = s => s.replace(/&lt;@!?(\d{17,20})&gt;/g, (_, id) => `<span class="dpv-ment">@${esc(tkName(id))}</span>`).replace(/&lt;@&amp;(\d{17,20})&gt;/g, '<span class="dpv-ment">@staff</span>').replace(/&lt;#(\d{17,20})&gt;/g, '<span class="dpv-ch">#channel</span>');
     function tkName(id) { const m = tkMsgs.find(x => x.author.id === id); return m ? m.author.name : tkCur && tkCur.userId === id ? tkCur.userName : "user"; }
     function msgHTML(m) {
@@ -7394,12 +7508,13 @@
       const av = m.author.avatar ? `<img src="${esc(m.author.avatar)}" alt="" onerror="this.remove()">` : "";
       return `<div class="tk-m"><div class="tk-av">${esc((m.author.name || "?").slice(0, 1).toUpperCase())}${av}</div><div>
         <div class="tk-who">${esc(m.author.name)}${m.author.bot ? ' <span class="dpv-app">APP</span>' : ""}<small>${esc(m.time || "")}</small></div>
-        ${m.content ? `<div class="tk-txt">${tkMention(mdBlock(m.content))}</div>` : ""}
-        ${(m.embeds || []).map(e => `<div class="tk-emb"${e.color ? ` style="border-left-color:${esc(e.color)}"` : ""}>${e.title ? `<b class="t">${esc(e.title)}</b>` : ""}${e.description ? tkMention(mdBlock(e.description.replace(/^\u2500{6,}$/gm, "---"))) : ""}${(e.fields || []).map(f => `<div class="tk-f"><b>${esc(f.name)}</b><div>${tkMention(mdBlock(f.value))}</div></div>`).join("")}${e.image ? `<img class="dpv-img" src="${esc(e.image)}" alt="">` : ""}${e.footer ? `<div class="sm" style="margin-top:6px">${esc(e.footer)}</div>` : ""}</div>`).join("")}
+        ${m.content ? `<div class="tk-txt">${tkTime(tkMention(mdBlock(m.content)))}</div>` : ""}
+        ${(m.embeds || []).map(e => `<div class="tk-emb"${e.color ? ` style="border-left-color:${esc(e.color)}"` : ""}>${e.title ? `<b class="t">${esc(e.title)}</b>` : ""}${e.description ? tkTime(tkMention(mdBlock(e.description.replace(/^\u2500{6,}$/gm, "---")))) : ""}${(e.fields || []).map(f => `<div class="tk-f"><b>${esc(f.name)}</b><div>${tkTime(tkMention(mdBlock(f.value)))}</div></div>`).join("")}${e.image ? `<img class="dpv-img" src="${esc(e.image)}" alt="">` : ""}${e.footer ? `<div class="sm" style="margin-top:6px">${esc(e.footer)}</div>` : ""}</div>`).join("")}
         ${(m.attachments || []).map(a => `<div class="tk-att"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a></div>`).join("")}
       </div></div>`;
     }
     async function openTicket(id, byOrder) {
+      if (typeof CO === "undefined" || !CO) await loadCheckout().catch(() => {});
       clearInterval(tkTimer);
       const view = document.getElementById("tk-view");
       view.innerHTML = `<p class="empty">Loading…</p>`;
@@ -7416,7 +7531,7 @@
           <div class="tk-acts">${tkCur.userId && /^\d{17,20}$/.test(tkCur.userId) ? `<button type="button" class="btn btn-sm" onclick="cuGo('${esc(tkCur.userId)}')">Customer</button>` : ""}${link}${tkCur.id && tkCur.status !== "closed" ? `<button type="button" class="btn btn-sm btn-danger" onclick="tkClose()">Close ticket</button>` : ""}${!r.live && tkCur.id && tkCur.status === "closed" && isOwner() ? delBtn("Delete transcript", `tkDel(${tkCur.id})`) : ""}</div></div>
         ${fold("tk-det", "Details", `<div class="kv">${det.map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join("")}</div>
           <div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-sm" onclick="tkCopy()">Copy transcript</button><button type="button" class="btn btn-sm" onclick="tkDownload()">Download .txt</button></div>`)}
-        ${r.live && hasPerm("dispense") ? fold("tk-disp", tkOrder ? `Deliver order ${tkOrder.ref}` : "Dispense", tkDispHTML()) : ""}
+        ${(() => { const o = tkOrder && CO && CO.orders.find(x => x.ref === tkOrder.ref); return o && o.flow && o.status === "open" ? orderSteps(o) + (r.live && hasPerm("dispense") ? fold("tk-other", "Send something else", tkDispHTML()) : "") : r.live && hasPerm("dispense") ? fold("tk-disp", tkOrder ? `Deliver order ${tkOrder.ref}` : "Send keys", tkDispHTML()) : ""; })()}
         ${r.issue ? `<div class="preview-warn" style="margin:0 0 10px">${esc(r.issue)}</div>` : ""}
         <div class="tk-msgs" id="tk-msgs">${tkMsgs.length ? tkMsgs.map(msgHTML).join("") : `<p class="empty" style="color:#949ba4">No messages yet.</p>`}</div>
         ${r.live ? `<form class="tk-reply" onsubmit="tkSend(event)">
@@ -7428,6 +7543,7 @@
             <div><label for="tk-ef">Footer (optional)</label><input id="tk-ef" type="text" maxlength="200" /></div></div></div>
           <div class="btn-row"><button type="submit" class="btn btn-primary" id="tk-send">Send</button><button type="button" class="btn" onclick="openTicket(${tkCur.id || 0}${byOrder ? "," + byOrder : ""})" style="flex:0 0 auto">Refresh</button></div></form>` : `<div class="hint" style="margin-top:10px">Closed. Saved transcript.</div>`}`;
       const box = document.getElementById("tk-msgs"); box.scrollTop = box.scrollHeight;
+      if (innerWidth < 900) setTimeout(() => scrollTo({ top: view.getBoundingClientRect().top + scrollY - 76 }), 120);
       tdFill("cat");
       initFmt();
       if (r.live) tkTimer = setInterval(() => tkPoll(byOrder), 6000);
