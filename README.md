@@ -31,5 +31,5 @@ Optional: `DISCORD_CLIENT_ID`, `DISCORD_REDIRECT_URI`.
 
 ## Checks
 
-- `https://www.seerlight.shop/api/ping` shows `ok · v101` when the site is up.
+- `https://www.seerlight.shop/api/ping` shows `ok · v104` when the site is up.
 - Logs: Worker → Observability.

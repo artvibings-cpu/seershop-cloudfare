@@ -2232,7 +2232,7 @@ async function placeOrder({ items, codeText, note, payment, member, guildId, ipH
     await undoCode();
     throw over ? new HttpError(409, "Someone just took the last one. Please choose another tier.") : new HttpError(502, "We couldn't post your order in Discord. Please open a ticket in our Discord instead.");
   }
-  return { id: saved.id, ref, total: q.total, channelId, dm: (await opsSettings()).dmTicket, ticketUrl: `https://discord.com/channels/${guildId}/${channelId}` };
+  return { id: saved.id, ref, total: q.total, channelId, ticketId, dm: (await opsSettings()).dmTicket, ticketUrl: `https://discord.com/channels/${guildId}/${channelId}` };
 }
 async function handleTicketInteraction(i, context) {
   const id = i.data?.custom_id || "";
@@ -2436,7 +2436,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v101";
+var SITE_VERSION = "v104";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -4285,8 +4285,8 @@ async function ticketOpenDm(t) {
     }
   } else if (t.subject) fields.push({ name: t.kind === "giveaway" ? "Prize" : "Subject", value: cut(t.subject, 1024), inline: false });
   await dmUser(t.userId, {
-    embeds: [{ title: await tx("dm_ticket_title"), description: await tx("dm_ticket_text"), color: BRAND_COLOR, fields, timestamp: (/* @__PURE__ */ new Date()).toISOString() }],
-    components: guild ? [{ type: 1, components: [{ type: 2, style: 5, label: "View ticket", url: `https://discord.com/channels/${guild}/${t.threadId}` }] }] : []
+    embeds: [{ title: await tx("dm_ticket_title"), description: (await tx("dm_ticket_text")).replace(/Tap (\*\*)?Go to my ticket/i, "Press $1View ticket"), color: BRAND_COLOR, fields, timestamp: (/* @__PURE__ */ new Date()).toISOString() }],
+    components: guild ? ticketRow(guild, t.threadId) : []
   });
 }
 // Order tickets show where the order is: Pending until everything is delivered, then Delivered (or Cancelled).
@@ -4376,7 +4376,7 @@ function ticketOpenMessage(t, cfg, details, form) {
     content: pings,
     allowed_mentions: { users: [t.userId, ...staff], roles: !staff.length && role ? [role] : [] },
     embeds: [welcome ? { ...e, description: welcome } : e],
-    components: [{ type: 1, components: [callBtn(), statusBtn()] }]
+    components: [{ type: 1, components: [helpBtn()] }]
   };
 }
 // Messages in the newer layout have no embeds; read their boxes back as one embed each (dividers become "---").
@@ -4561,12 +4561,13 @@ var COMMANDS = [
   { name: "stock", description: "See what's in stock right now" },
   { name: "order", description: "Look up one of your orders", options: [{ type: 3, name: "transaction_id", description: "The 12-character code on your receipt, like K7QM-4X2P-9HTA", required: true, max_length: 20 }] },
   { name: "ticket", description: "Open a support ticket" },
+  { name: "callstaff", description: "Waiting for a reply? Tell our staff and see who is available" },
   { name: "help", description: "See everything the bot can do" },
   // Staff only
   { name: "orders", description: "Staff: open website orders", staff: true },
   { name: "lowstock", description: "Staff: products running low", staff: true },
   { name: "customer", description: "Staff: a member's orders, vouches, codes and tickets", staff: true, options: [{ type: 6, name: "member", description: "The member", required: true }] },
-  { name: "close", description: "Staff: close the ticket you're in (the transcript is saved)", staff: true }
+  { name: "close", description: "Staff: close the ticket you're in (asks first, saves the transcript)", staff: true }
 ].map(({ staff, ...c }) => ({ type: 1, contexts: [0], ...c, ...staff ? { default_member_permissions: STAFF_PERMS } : {} }));
 // ---------- Bot messages: every customer-facing reply has a default here and can be reworded in the Vault ----------
 // [group, key, where it shows, default text, placeholders]
@@ -4575,7 +4576,7 @@ var BOT_TEXTS = [
   ["Tickets", "tk_already", "They already have an open ticket of that kind", "You already have an open {kind} ticket: {ticket}", "{kind} {ticket}"],
   ["Tickets", "tk_off", "That ticket type has no channel yet", "Tickets for this aren't set up yet. Please message a staff member.", ""],
   ["Tickets", "tk_blocked", "A blocked account presses a ticket button", "You can't open tickets with this account. If you think this is a mistake, message a staff member.", ""],
-  ["Tickets", "tk_close_ask", "Someone presses Close", "Close this ticket? A transcript is saved and the thread is deleted.", ""],
+  ["Tickets", "tk_close_ask", "Someone presses Close", "The transcript is saved, then this ticket is removed.", ""],
   ["Tickets", "tk_close_who", "Someone else's ticket: Close pressed", "Only staff or the person who opened this ticket can close it.", ""],
   ["Tickets", "tk_closing", "While the ticket closes", "Closing this ticket…", ""],
   ["Giveaways", "gw_win", "Winners announcement", "Congratulations! You won **{prize}**.", "{winners} {prize}"],
@@ -4591,7 +4592,7 @@ var BOT_TEXTS = [
   ["Warranty", "wa_not_yours", "Transaction ID from another account", "That Transaction ID belongs to a different Discord account.", ""],
   ["Warranty", "wa_off", "Warranty claims have no channel yet", "Warranty claims aren't set up yet. Please message a staff member.", ""],
   ["Tickets", "dm_ticket_title", "DM when a ticket opens: title", "Your ticket is open", ""],
-  ["Tickets", "dm_ticket_text", "DM when a ticket opens: text", "Staff will reply in your ticket. Tap **Go to my ticket** to open it.", ""],
+  ["Tickets", "dm_ticket_text", "DM when a ticket opens: text", "Staff will reply in your ticket. Press **View ticket** to open it.", ""],
   ["Orders", "done_title", "Last message in the ticket when the whole order is delivered: title", "Order completed", ""],
   ["Orders", "st_delivered", "Last message in the ticket when the whole order is delivered: text", "Everything in this order has been delivered. Thank you for buying from seershop!", ""],
   ["Orders", "warranty_line", "Warranty line in the completed message and delivery DM", "Your **{days}-day warranty** starts from delivery.", "{days}"],
@@ -5876,11 +5877,12 @@ var COMMAND_HELP = {
   stock: "What's in stock right now, by category. Green = in stock, red = out of stock.",
   order: "Looks up one of the member's own orders by Transaction ID, with a Copy keys button.",
   ticket: "Buttons to open a private ticket (only the ticket types that have a channel set).",
+  callstaff: "For customers in a ticket. Mentions all staff in the staff orders channel and shows the customer who is available. Only they see the reply.",
   help: "Lists every command.",
   orders: "Staff only. Open website orders, oldest first, with links to their tickets.",
   lowstock: "Staff only. Products at or below your low-stock number, sold out first.",
   customer: "Staff only. A member's orders, money spent, vouches, unused codes, open tickets, and whether they're a reseller or blocked.",
-  close: "Staff only. Closes the ticket thread it's used in and saves the transcript. Staff can also right-click any message in the ticket, then Apps, Close ticket."
+  close: "Staff only. Asks first, then saves the transcript and removes the ticket. Only the staff member sees the question. Staff can also right-click any message in the ticket, then Apps, Close ticket."
 };
 async function handleCommandSync() {
   const r = await syncCommands(true);
@@ -5990,12 +5992,13 @@ async function handleCommand(i, context) {
     if (name === "close") return later(async () => {
       const [t] = await db.select({ id: tickets.id, status: tickets.status }).from(tickets).where(eq8(tickets.threadId, String(i.channel_id))).limit(1);
       if (!t) return { content: "Use `/close` inside a ticket thread." };
-      const ask = t.status === "closed" ? null : await closeQuestion(t.id);
-      if (ask) return ask;
+      // A ticket that is closed but stuck in Discord is removed right away.
+      if (t.status !== "closed") return await closeConfirm(t.id);
       try { await closeTicket(t.id, String(user.global_name || user.username)); } catch (e) { if (e instanceof HttpError) return { content: e.message }; throw e; }
       return { content: `Ticket #${t.id} closed. The transcript is saved in the Vault.` };
     });
   }
+  if (name === "callstaff") return later(() => cmdCallStaff(i, uid));
   if (name === "codes") return later(() => cmdCodes(uid));
   if (name === "stock") return later(() => cmdStock());
   if (name === "order") return later(() => cmdOrder(uid, i.data?.options?.find((o) => o.name === "transaction_id")?.value));
@@ -6010,7 +6013,7 @@ async function handleCommand(i, context) {
     "**Commands**",
     ...(await customCommands().catch(() => [])).filter((c) => c.on !== false && !c.staff).map((c) => `\`/${c.name}\` ${c.description}`),
     "`/shop` Open the shop", "`/stock` See what's in stock", "`/order` Look up one of your orders and copy its keys",
-    "`/ticket` Open a support ticket", "`/codes` See your unused reward codes", "`/claim` Claim your server boost reward codes",
+    "`/ticket` Open a support ticket", "`/callstaff` Tell our staff you're waiting in your ticket", "`/codes` See your unused reward codes", "`/claim` Claim your server boost reward codes",
     ...isStaffMember(i, (await ticketSettings().catch(() => ({}))).staffRoleId) ? ["", "**Staff**", "`/orders` Open website orders", "`/lowstock` Products running low", "`/customer` A member's orders, vouches and codes", "`/close` Close the ticket you're in"] : [],
     "", "-# Boost rewards: 1 code per boost, then 1 more for every 30 days you keep boosting. Every code works once."
   ].join("\n") });
@@ -6148,18 +6151,18 @@ async function handleSupportInteraction(i, context) {
           const wa = formAnswers(await ticketForm("warranty"), vals).filter((x) => x.id !== "ref"), main = wa.find((x) => x.id === "subject") || wa[0];
           const r = await openWarrantyClaim({ id: String(user.id), username: String(user.username) }, d, main?.a || "", i.channel_id ? String(i.channel_id) : null, wa.filter((x) => x !== main));
           if (!r) return done(await tx("wa_off"));
-          return done(`${r.existing ? "Added to your warranty ticket" : "Your warranty ticket is open"}: <#${r.threadId}>\n${r.ws.why}`, [{ type: 1, components: [{ type: 2, style: 5, label: "View ticket", url: `https://discord.com/channels/${i.guild_id}/${r.threadId}` }] }]);
+          return done(`${r.existing ? "Added to your warranty ticket" : "Your warranty ticket is open"}: <#${r.threadId}>\n${r.ws.why}`, ticketRow(i.guild_id, r.threadId));
         } catch (e) { console.error("warranty claim", e); return done(e instanceof HttpError ? e.message : "Something went wrong. Please try again."); }
       }
       try {
-        const goTo = (threadId) => [{ type: 1, components: [{ type: 2, style: 5, label: "View ticket", url: `https://discord.com/channels/${i.guild_id}/${threadId}` }] }];
+        const goTo = (threadId) => ticketRow(i.guild_id, threadId);
         if (["inquiry", "concern", "reseller"].includes(kind)) { const r = await openFormTicket(i, kind, vals); return done(r.text, r.threadId ? goTo(r.threadId) : []); }
         const th = await openThreadTicket(kind, { id: String(user.id), username: String(user.username) }, subject, null, i.channel_id ? String(i.channel_id) : null);
         if (!th) return done(await tx("tk_off"));
         const msg = ticketOpenMessage(th.ticket, th.cfg);
         if (kind === "giveaway") msg.embeds[0].description = [msg.embeds[0].description, await winnerNote(String(user.id))].filter(Boolean).join("\n\n");
         await discordSend("POST", `/channels/${th.threadId}/messages`, msg);
-        return done(await tx("tk_opened", { ticket: `<#${th.threadId}>` }) + await openedStatus(), [{ type: 1, components: [{ type: 2, style: 5, label: "View ticket", url: `https://discord.com/channels/${i.guild_id}/${th.threadId}` }] }]);
+        return done(await tx("tk_opened", { ticket: `<#${th.threadId}>` }) + await openedStatus(), ticketRow(i.guild_id, th.threadId));
       } catch (e) {
         console.error("ticket open", e);
         return done(e instanceof HttpError ? e.message : "Something went wrong opening your ticket. Please try again.");
@@ -6192,15 +6195,16 @@ async function handleSupportInteraction(i, context) {
     })().catch((e) => console.error("still needs help", e)));
     return Response.json({ type: 7, data: box90({ title: "Your ticket stays open", color: BRAND_COLOR, parts: ["We told our staff that you still need help. They'll reply in your ticket."], buttons: i.guild_id ? [] : [link90("View ticket", threadUrl(await shopGuildId(), t.threadId))] }) });
   }
+  if (i.type === 3 && id === "tk:stay") return Response.json({ type: 7, data: box90({ priv: true, parts: ["The ticket stays open."] }) });
   if (i.type === 3 && (id.startsWith("tk:close:") || id.startsWith("tk:closeok:"))) {
     const tid = Number(id.split(":")[2]) || 0;
     const [t] = await db.select({ id: tickets.id, status: tickets.status, threadId: tickets.threadId }).from(tickets).where(eq8(tickets.id, tid)).limit(1);
     if (!t) return eph("This ticket isn't in the Vault anymore.");
     const cfg = await ticketSettings();
     if (!isStaffMember(i, cfg.staffRoleId)) return eph("Our staff close tickets when you're done here. If you don't need help anymore, just tell us.");
+    if (id.startsWith("tk:close:") && t.status !== "closed") return privBox(await closeConfirm(t.id));
     const ask = t.status === "closed" ? null : await closeQuestion(t.id);
-    if (ask) return privBox(ask);
-    if (id.startsWith("tk:close:")) return eph(await tx("tk_close_ask"), [{ type: 1, components: [{ type: 2, style: 4, label: "Yes, close it", custom_id: `tk:closeok:${t.id}` }] }]);
+    if (ask) return Response.json({ type: 7, data: ask });
     const by = String(user.global_name || user.username);
     context.waitUntil(closeTicket(t.id, by).catch(async (e) => { console.error("ticket close", e); await editOriginalData(i, box90({ priv: true, title: "The ticket is still open", color: AMBER90, parts: [e instanceof HttpError ? e.message : "Something went wrong. Please try again in a minute."] })); }));
     return Response.json({ type: 7, data: box90({ priv: true, parts: [await tx("tk_closing")] }) });
@@ -7440,7 +7444,7 @@ async function getMany(keys) {
   return Object.fromEntries(keys.map((k) => [k, map.has(k) ? map.get(k) : null]));
 }
 var parseJson = (raw, fb) => { try { const v = JSON.parse(raw || ""); return v && typeof v === "object" ? v : fb; } catch { return fb; } };
-var ASSET_V = "101";
+var ASSET_V = "104";
 var asset90 = (p) => `${siteUrl()}/assets/${p}?v=${ASSET_V}`;
 var GREEN90 = 0x5cf0b5, AMBER90 = 0xffb547, GREY90 = 0x949ba4, PINK90 = 0xf47fff;
 var btn90 = (label, custom_id, style = 2, disabled = false) => ({ type: 2, style, label: cut(label, 80), custom_id, ...disabled ? { disabled: true } : {} });
@@ -7477,8 +7481,7 @@ async function follow90(i, payload) {
   } catch { return false; }
 }
 // The same message without its buttons (a step that is done).
-// Call staff and Staff status stay: they work for as long as the ticket is open.
-var withoutRows = (m) => ({ flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: cleanParts(m.components || []).map((c) => c.type === 1 ? { ...c, components: (c.components || []).filter((b) => ["ts:st", "ts:call"].includes(b.custom_id)) } : c).filter((c) => c.type !== 1 || c.components.length).map((c) => c.type === 17 ? { ...c, keep: true } : c) });
+var withoutRows = (m) => ({ flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: cleanParts(m.components || []).map((c) => c.type === 1 ? { ...c, components: (c.components || []).filter((b) => /^ts:/.test(b.custom_id || "")) } : c.type === 17 ? { ...c, keep: true } : c).filter((c) => c.type !== 1 || c.components.length) });
 async function dropButtons(msg, channelId) {
   if (!msg?.id || !((msg.flags || 0) & COMPONENTS_V2) || !(msg.components || []).some((c) => c.type === 1)) return;
   await discordSend("PATCH", `/channels/${channelId}/messages/${msg.id}`, withoutRows(msg)).catch(() => {});
@@ -7570,7 +7573,7 @@ var toTicket = (o, msg) => o.channelId ? discordSend("POST", `/channels/${o.chan
 // ---- 1. the order is placed
 async function orderOpenBox(o, welcome, staff = []) {
   const f = flowOf(o), opti = optiOrder(o), key = opti ? "book_new" : "order_new", v = { ...orderVars(o), status: statusPart(o, 0) };
-  const box = await tpl91(key, v, { ping: [o.discordUserId, ...staff].map((x) => `<@${x}>`).join(" "), users: [o.discordUserId, ...staff], buttons: [...Number(o.total) <= 0 ? [] : f.pay ? [{ k: "pay", id: `o:pay:${o.id}` }] : PAY_WITH.map((p) => ({ k: "pay", label: `Pay with ${p}`, id: `o:pay:${o.id}:${p}` })), callBtn(), statusBtn()] });
+  const box = await tpl91(key, v, { ping: [o.discordUserId, ...staff].map((x) => `<@${x}>`).join(" "), users: [o.discordUserId, ...staff], buttons: [...Number(o.total) <= 0 ? [] : f.pay ? [{ k: "pay", id: `o:pay:${o.id}` }] : PAY_WITH.map((p) => ({ k: "pay", label: `Pay with ${p}`, id: `o:pay:${o.id}:${p}` })), helpBtn()] });
   // A first message set in the ticket settings still replaces the first line, until this text is edited itself.
   if (welcome && !(await texts91())[key]) { const c = box.components.find((x) => x.type === 17).components[0], d = PANELS91[key].b.split("\n")[0]; c.content = c.content.replace(d, () => welcome); }
   return box;
@@ -7820,7 +7823,7 @@ async function handleOrderButtons(i, context) {
     })());
     return deferEdit();
   };
-  if (act === "pay") return run(() => orderPay(oid, arg));
+  if (act === "pay") return run(async () => { await orderPay(oid, arg); return { say: await helpLine(ch) }; });
   if (act === "paid") return run(async () => { const r = await orderPaid(oid); return r.missing ? { missing: true, say: box90({ priv: true, title: "No receipt attached yet", color: AMBER90, parts: ["Please attach a photo of your payment receipt in this ticket.\n\nThen press **I've paid** again."] }) } : r; });
   if (act === "ok") return run(() => orderMarkPaid(oid, by));
   if (act === "no") return privBox(box90({ priv: true, title: "Payment not received?", color: AMBER90, parts: ["The customer is asked to check the payment and attach the correct receipt."], buttons: [btn90("Yes, ask again", `o:noy:${oid}`, 4), btn90("Go back", `o:back:${oid}`)] }));
@@ -7855,6 +7858,10 @@ async function handleOrderButtons(i, context) {
   return no("This button isn't active anymore.");
 }
 // Closing a ticket whose order isn't finished asks what should happen to the order.
+// Closing always asks first, and only the staff member sees the question.
+async function closeConfirm(ticketId) {
+  return await closeQuestion(ticketId) || box90({ priv: true, title: "Close this ticket?", color: AMBER90, parts: [await tx("tk_close_ask")], buttons: [btn90("Close ticket", `tk:closeok:${ticketId}`, 4), btn90("Keep it open", "tk:stay")] });
+}
 async function closeQuestion(ticketId) {
   const [o] = await db.select().from(shopOrders).where(and4(eq8(shopOrders.ticketId, ticketId), eq8(shopOrders.status, "open"))).limit(1);
   if (!o) return null;
@@ -9048,14 +9055,21 @@ async function clearTempPosts() {
   for (const t of due) await discordSend("DELETE", `/channels/${t.c}/messages/${t.m}`).catch(() => {});
   await setSetting("temp_posts", JSON.stringify((await tempPosts()).filter((t) => !due.some((d) => d.m === t.m))));
 }
-// Under the first message of every ticket. What it shows is only seen by the person who presses it, and they can dismiss it.
-var statusBtn = () => btn90("Staff status", "ts:st"), callBtn = () => btn90("Call staff", "ts:call", 1);
+// One small button under the first message of every ticket. It opens a private one-liner with Call staff and Staff status.
+// Discord can't hide a button from some people in the same ticket, so staff see "Need help?" too, but nothing happens for them.
+var helpBtn = () => btn90("Need help?", "ts:help");
+var custBtns = (th, only) => [only !== "st" && btn90("Call staff", `ts:call:${th}`, 1), only !== "call" && btn90("Staff status", `ts:st:${th}`)].filter(Boolean);
+// Only the customer sees it, and they can dismiss it. It's just one line, so it has no shop line.
+async function helpLine(th) {
+  const t = text91("helpline", await texts91());
+  return { flags: COMPONENTS_V2 | 64, keepText: true, allowed_mentions: { parse: [] }, components: [{ type: 17, accent_color: t.color ?? BRAND_COLOR, components: [{ type: 10, content: cut(t.body, 1000) }] }, { type: 1, components: custBtns(th).map((b, k) => ({ ...b, label: cut(Object.values(t.btn)[k]?.l || b.label, 80) })) }] };
+}
+var ticketRow = (guild, threadId) => [{ type: 1, components: [link90("View ticket", threadUrl(guild, threadId))] }];
 var CALL_WAIT = 15 * 6e4;
 // Call staff: staff are mentioned in the staff orders channel, and only the customer sees the answer here.
 // Pressing it again within 15 minutes shows the status again, without another mention.
-async function callStaff(i, p) {
-  const uid = String((i.member?.user || i.user)?.id || ""), th = String(i.channel_id || i.channel?.id || "");
-  const [t] = await db.select().from(tickets).where(eq8(tickets.threadId, th)).limit(1);
+async function callStaff(uid, t, p) {
+  const th = String(t?.threadId || "");
   if (!t || t.status !== "open") return box90({ priv: true, color: AMBER90, parts: ["This ticket is already closed."] });
   const at = Number((await ticketNotes())[t.id]?.call) || 0, again = Date.now() - at < CALL_WAIT;
   if (!again) {
@@ -9066,23 +9080,29 @@ async function callStaff(i, p) {
     let r = await post(orders || th);
     // The staff channel is gone or closed to the bot: staff are mentioned in the ticket instead.
     if (!r.ok && orders) r = await post(th);
-    if (!r.ok) { console.error("call staff", r.status, r.data?.message); await noteTicket(t.id, { call: at }); return box90({ priv: true, color: AMBER90, parts: ["We couldn't reach our staff right now. Please press **Call staff** again in a minute."] }); }
+    if (!r.ok) { console.error("call staff", r.status, r.data?.message); await noteTicket(t.id, { call: at }); return box90({ priv: true, color: AMBER90, parts: ["We couldn't reach our staff right now. Please try again in a minute."] }); }
   }
   const L = p.list.filter((x) => x.id !== uid), here = L.filter((x) => x.s === "a"), off = L.filter((x) => x.s !== "a");
   const lines = [...off.map((x) => again ? awayLine(x).replace(" right now**", "**").replace(" is ", " is still ") : awayLine(x)), ...here.map((x) => `**${md(x.name)} is available**.`)].join("\n");
   return tpl91(again ? "called" : "call", { staff_status: lines, called: again ? `<t:${Math.floor(at / 1e3)}:R>` : "" }, { priv: true, color: here.length ? GREEN90 : AMBER90 });
 }
-// Tickets opened before v98 get the buttons under their first message, two at a time.
-async function addCallButtons(open, all, done) {
-  for (const t of open.filter((t) => !all[t.id]?.cb).slice(0, 2)) {
+// Open tickets from older versions get the one small button too, two tickets at a time.
+var OLD_HINT = /^-# Waiting for a reply\? Use Call staff in your DMs[^\n]*\n?/gm;
+async function giveCallButtons(open, all, done) {
+  for (const t of open.filter((t) => !all[t.id]?.cz).slice(0, 2)) {
     const r = await discordGet(`/channels/${t.threadId}/messages?limit=10&after=${t.threadId}`).catch(() => null);
     if (r?.status !== 200 || !Array.isArray(r.data)) continue;
-    done[t.id] = { ...done[t.id] || {}, cb: 1 };
     const m = [...r.data].sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1).find((m) => m.author?.bot && (m.flags || 0) & COMPONENTS_V2 && (m.components || []).some((c) => c.type === 17));
-    if (!m || JSON.stringify(m.components).includes('"ts:call"')) continue;
-    const parts = cleanParts(m.components).map((c) => c.type === 17 ? { ...c, keep: true } : c), row = parts.find((c) => c.type === 1 && c.components.every((b) => b.type === 2)), had = (row?.components || []).filter((b) => b.custom_id !== "ts:st");
-    if (row && had.length <= 3) row.components = [...had, callBtn(), statusBtn()]; else parts.push({ type: 1, components: [callBtn(), statusBtn()] });
-    await discordSend("PATCH", `/channels/${t.threadId}/messages/${m.id}`, { flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: parts }).catch(() => {});
+    let ok = true;
+    if (m && !JSON.stringify(m.components).includes('"ts:help"')) {
+      const noHint = (c) => c.type === 10 ? { ...c, content: c.content.replace(OLD_HINT, "") } : c;
+      const parts = cleanParts(m.components).map((c) => c.type === 17 ? { ...c, keep: true, components: c.components.map(noHint).filter((x) => x.type !== 10 || x.content.trim()) } : c);
+      const row = parts.find((c) => c.type === 1 && c.components.every((b) => b.type === 2)), had = (row?.components || []).filter((b) => !/^ts:/.test(b.custom_id || ""));
+      if (row && had.length <= 4) row.components = [...had, helpBtn()]; else parts.push({ type: 1, components: [helpBtn()] });
+      const x = await discordSend("PATCH", `/channels/${t.threadId}/messages/${m.id}`, { flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: parts }).catch(() => null);
+      if (!x || x.status === 429 || x.status >= 500) ok = false;
+    }
+    if (ok) done[t.id] = { ...done[t.id] || {}, cz: 1 };
   }
 }
 // Staff mentioned in a message who can't answer right now. Nobody is listed when one of them is available.
@@ -9134,7 +9154,7 @@ async function ticketWatch() {
   const all = await ticketNotes(), done = {};
   // v97: the old "Waiting for a reply?" posts are taken down.
   for (const t of open.filter((t) => all[t.id]?.st).slice(0, 5)) { const d = await discordSend("DELETE", `/channels/${t.threadId}/messages/${all[t.id].st}`).catch(() => null); if (d && (d.ok || d.status === 404 || d.status === 403)) done[t.id] = { st: "" }; }
-  await addCallButtons(open, all, done).catch((e) => console.error("call buttons", e));
+  await giveCallButtons(open, all, done).catch((e) => console.error("call buttons", e));
   for (const t of p.set ? open.filter((t) => last.get(t.threadId) !== all[t.id]?.lm).slice(0, 4) : []) {
     const n = all[t.id] || {}, r = await discordGet(`/channels/${t.threadId}/messages?limit=20`).catch(() => null);
     if (r?.status !== 200 || !Array.isArray(r.data)) continue;
@@ -9153,20 +9173,43 @@ async function vaultDelivered(channelId, webId, by, what) {
 }
 var openedStatus = async () => { const t = statusLines(await staffPeople()); return t ? `\n\n**Staff status**\n${t}` : ""; };
 var statusLines = (p) => [["Digital products", statusOf(p.list, "prod"), "prod"], ["PC Optimization", statusOf(p.list, "opti"), "opti"]].filter((x) => x[1]).map(([n, x, k]) => `**${n}:** ${statusWord(x)}${p.names ? `, handled by ${p.list.filter((y) => y[k]).map((y) => md(y.name)).join(" and ")}` : ""}`).join("\n");
-// Customers get the staff status; staff get Close ticket. Only the person who pressed it sees it.
+// The customer's buttons in a ticket: ts:call and ts:st (with the ticket's thread at the end in DMs sent by v102)
+async function customerHelp(uid, t, what) {
+  const p = await staffPeople();
+  if (what === "call") return await callStaff(uid, t, p);
+  if (!t || t.status !== "open") return box90({ priv: true, color: AMBER90, parts: ["This ticket is already closed."] });
+  const up = (x) => !x || x.s === "a";
+  return box90({ priv: true, title: "Staff status", color: up(statusOf(p.list, "prod")) && up(statusOf(p.list, "opti")) ? GREEN90 : AMBER90, parts: [statusLines(p) || "Our staff will reply in your ticket.", "Your ticket stays open. We'll reply as soon as we can."] });
+}
 async function handleTicketSticky(i, context) {
   const id = i.data?.custom_id || "";
   if (i.type !== 3 || !id.startsWith("ts:")) return null;
-  const p = await staffPeople(), cfg = await ticketSettings(), staff = isStaffMember(i, cfg.staffRoleId);
-  if (id === "ts:call" && !staff) {
-    context.waitUntil((async () => { let b; try { b = await callStaff(i, p); } catch (e) { console.error("call staff", e); b = box90({ priv: true, color: AMBER90, parts: ["Something went wrong. Please press **Call staff** again in a minute."] }); } await editOriginalData(i, b); })());
-    return Response.json({ type: 5, data: { flags: 64 } });
-  }
-  const a = statusOf(p.list, "prod"), o = statusOf(p.list, "opti"), up = (x) => !x || x.s === "a";
-  const base = { priv: true, title: "Staff status", color: up(a) && up(o) ? GREEN90 : AMBER90 };
-  if (!staff) return privBox(box90({ ...base, parts: [statusLines(p) || "Our staff will reply here.", "Your ticket stays open. We'll reply here as soon as we can."] }));
-  const [t] = await db.select({ id: tickets.id }).from(tickets).where(eq8(tickets.threadId, String(i.channel_id || i.channel?.id || ""))).limit(1);
-  return privBox(box90({ priv: true, title: "For staff", color: BRAND_COLOR, parts: ["Close ticket saves the transcript, then removes this ticket."], buttons: t ? [btn90("Close ticket", `tk:close:${t.id}`, 4)] : [] }));
+  const [, what, sub] = id.split(":"), uid = String((i.member?.user || i.user)?.id || ""), th = sub || String(i.channel_id || i.channel?.id || "");
+  // Pressed in the private one-liner: the answer takes its place, so messages don't pile up.
+  const here = !!((i.message?.flags || 0) & 64);
+  context.waitUntil((async () => {
+    let b;
+    try {
+      const [t] = await db.select().from(tickets).where(eq8(tickets.threadId, th)).limit(1);
+      if (t && t.userId !== uid) b = box90({ priv: true, color: GREY90, parts: ["This button is only for the customer. Nothing was sent.\n-# Staff: to close this ticket, type /close. You can also right-click a message, then Apps, Close ticket."] });
+      else if (what === "help") b = t?.status === "open" ? await helpLine(th) : box90({ priv: true, color: AMBER90, parts: ["This ticket is already closed."] });
+      else {
+        b = await customerHelp(uid, t, what);
+        // The other button stays, so they don't have to press Need help? again.
+        if (here && t?.status === "open") b.components.push({ type: 1, components: custBtns(th, what === "call" ? "st" : "call") });
+      }
+    } catch (e) { console.error("customer button", e); b = box90({ priv: true, color: AMBER90, parts: ["Something went wrong. Please try again in a minute."] }); }
+    await editOriginalData(i, b);
+  })());
+  return here ? deferEdit() : Response.json({ type: 5, data: i.guild_id ? { flags: 64 } : {} });
+}
+// /callstaff: the same answer without the button. Outside a ticket it uses their newest open ticket.
+async function cmdCallStaff(i, uid) {
+  const [here] = await db.select().from(tickets).where(eq8(tickets.threadId, String(i.channel_id || ""))).limit(1);
+  if (here && here.userId !== uid && isStaffMember(i, (await ticketSettings()).staffRoleId)) return box90({ priv: true, color: AMBER90, parts: ["This command is for customers. To close this ticket, use `/close`."] });
+  const [mine] = here ? [here] : await db.select().from(tickets).where(and4(eq8(tickets.userId, uid), eq8(tickets.status, "open"))).orderBy(desc3(tickets.id)).limit(1);
+  if (!mine) return box90({ priv: true, color: AMBER90, parts: ["You don't have an open ticket. Use `/ticket` to open one."] });
+  return await customerHelp(uid, mine, "call");
 }
 
 // ============================================================================
@@ -9179,7 +9222,7 @@ var WHATS_ORDERED = "{items}\n\n{coupon}\n---\n**Total to pay: {total}**\n**Pays
 var PANELS91 = {
   stock: { g: "Panels", n: "Stock", w: "Always last in the stock channel", ch: "stock_channel_id", c: BRAND_COLOR, t: "Stock", b: "New restocks and sold products show in this channel.\n---\n**View live stock:** everything left right now, and where you place an order\n**View restocks:** the latest restocks\n**View sold:** the latest sold products\n**Notify:** get or remove the restock role", btn: [["live", "View live stock", 1], ["rest", "View restocks", 2], ["sold", "View sold", 2], ["bell", "Notify", 2]], v: [] },
   boost: { g: "Panels", n: "Boost rewards", w: "Always last in the boosts channel. Follows your boost count and reward", ch: "boost_panel_channel_id", c: PINK90, t: "Boost rewards", b: "Boost seershop and get a discount code for your next order.\n---\n### What you get\n- **1 boost = 1 code**, for {reward}\n- **2 boosts = 2 codes**\n- **A new code every 30 days** for each boost you keep\n- The {role} role\n---\n### How it works\n1. Boost the server\n2. The bot thanks you in your DMs\n3. Press **Claim my reward** to get your code\n4. Use the code when you order, here or on the website\n---\n### Server boosts\n**{boosts}**, {level}. {next_level}.\n---\n-# Each code works once, only with your Discord account and **only while you're boosting**. {rules} Removing a boost and adding it again doesn't give a code early.", btn: [["claim", "Claim my reward", 3], ["status", "My boost status", 2], ["how", "How to boost", 2]], v: [["reward", "The discount, from your boost reward"], ["role", "The Booster role"], ["boosts", "How many boosts the server has"], ["level", "The server's boost level"], ["next_level", "Boosts needed for the next level"], ["rules", "Limits of the code, if there are any"]] },
-  avail: { g: "Panels", n: "Staff status buttons", w: "For staff. Always last in the staff orders channel", ch: "staff_orders_channel_id", c: BRAND_COLOR, t: "Staff status", b: "{staff}\n---\n-# Press what fits you. Customers see it when they press Call staff or Staff status in their ticket.", btn: [["a", "I'm available", 3], ["b", "I'm busy", 2], ["x", "In a session", 1], ["w", "I'm away", 4]], v: [["staff", "Your staff and their status"]], need: ["staff"] },
+  avail: { g: "Panels", n: "Staff status buttons", w: "For staff. Always last in the staff orders channel", ch: "staff_orders_channel_id", c: BRAND_COLOR, t: "Staff status", b: "{staff}\n---\n-# Press what fits you. Customers see it when they press Call staff or Staff status.", btn: [["a", "I'm available", 3], ["b", "I'm busy", 2], ["x", "In a session", 1], ["w", "I'm away", 4]], v: [["staff", "Your staff and their status"]], need: ["staff"] },
   order_new: { g: "Orders", n: "New order", w: "First message in an order ticket", c: BRAND_COLOR, t: "New order", b: `Thanks for your order!\n---\n${WHATS_ORDERED}\n**Note:** {note}\n---\n{status}`, btn: [["pay", "Pay now", 3]], v: [ITEMS, CPN, TOTAL, METH, REF, NOTE, STAT], need: ["items", "total"] },
   order_dm: { g: "Orders", n: "Your order details", w: "DM after ordering", c: BRAND_COLOR, t: "Your order details", b: `Thanks for ordering from seershop!\n---\n${WHATS_ORDERED}\n---\n**Pay within {hours} hours, before {pay_before}.** If there's no payment by then, your order is cancelled and your ticket is closed automatically.`, btn: [["view", "View ticket", 5]], v: [ITEMS, CPN, TOTAL, METH, REF, HRS, PB], need: ["items", "total"] },
   away: { g: "Orders", n: "No staff available", w: "DM to the customer after ordering while everyone is away", c: GREY90, t: "No staff available right now", b: "We'll be back at **{back}**.\n\nYou can still press **Pay now** in your ticket and attach your receipt there.\n\nNothing is cancelled while your receipt is waiting for us.", btn: [], v: [["back", "When staff said they'd be back"]] },
@@ -9189,10 +9232,11 @@ var PANELS91 = {
   paid: { g: "Orders", n: "Payment received", w: "After staff press Mark as paid", c: BRAND_COLOR, t: "Payment received", b: "Your payment is confirmed. We're preparing your order.\n---\n{status}", btn: [], v: [REF, STAT] },
   done: { g: "Orders", n: "Your order is delivered", w: "In the ticket and as a DM", c: GREEN90, t: "Your order is delivered", b: "Thank you for buying from seershop!\n---\n**Your receipt**\n{receipt}\n---\n{key}\n\n{warranty}\n---\n{status}\n---\n**Leave a vouch**\nHappy with your order? Tell others how it went.\n{vouch_note}", btn: [["vouch", "Leave a vouch", 1]], v: [["receipt", "Items, coupon, total and Transaction ID"], ["key", "Their key or keys"], ["warranty", "The warranty of what they bought"], STAT, ["vouch_note", "What a vouch gives them"]], need: ["receipt", "key"] },
   quiet: { g: "Tickets", n: "Do you still need help?", w: "DM for questions and concerns, one hour before the ticket closes", c: AMBER90, t: "Do you still need help?", b: "We answered your {kind} {hours} hours ago and haven't heard back.\n---\n**Ticket:** {ticket}\n\nReply in your ticket or press **I still need help** to keep it open. If not, it closes by itself {time_left}.", btn: [["need", "I still need help", 1], ["view", "View ticket", 5]], v: [["kind", "question or concern"], ["hours", "Hours since your last reply"], ["ticket", "The kind of ticket and its number"], ["time_left", "When it closes"]], need: ["time_left"] },
-  call: { g: "Tickets", n: "Call staff", w: "After a customer presses Call staff. Only they see it", c: null, t: "We told our staff", b: "{staff_status}\n---\nYour ticket stays open. We'll reply here as soon as we can.", btn: [], v: [["staff_status", "Who is available, away, busy or in a session"]] },
-  called: { g: "Tickets", n: "Call staff, pressed again", w: "Within 15 minutes. Staff aren't mentioned again. Only the customer sees it", c: null, t: "Our staff already know", b: "{staff_status}\n---\nYou called them {called}, so there's no need to call again. We'll reply here.", btn: [], v: [["staff_status", "Who is available, away, busy or in a session"], ["called", "When they called"]] },
+  helpline: { g: "Tickets", n: "Need help?", w: "Private one-liner after the customer presses Need help? or Pay now", c: BRAND_COLOR, sm: 2, t: "Need help?", b: "**Waiting for a reply?** Call our staff or check if they are available.", btn: [["call", "Call staff", 1], ["st", "Staff status", 2]], v: [] },
+  call: { g: "Tickets", n: "Call staff", w: "After a customer presses Call staff. Only they see it", c: null, t: "We told our staff", b: "{staff_status}\n---\nYour ticket stays open. We'll reply as soon as we can.", btn: [], v: [["staff_status", "Who is available, away, busy or in a session"]] },
+  called: { g: "Tickets", n: "Call staff, pressed again", w: "Within 15 minutes. Staff aren't mentioned again. Only the customer sees it", c: null, t: "Our staff already know", b: "{staff_status}\n---\nYou called them {called}, so there's no need to call again. We'll reply in your ticket.", btn: [], v: [["staff_status", "Who is available, away, busy or in a session"], ["called", "When they called"]] },
   mention: { g: "Tickets", n: "Staff were mentioned", w: "DM to a member who mentioned staff who can't answer now. Nobody else sees it", c: GREY90, sm: 2, t: "Staff status", b: "{staff_status}\n{what_to_do}", btn: [], v: [["staff_status", "Who is away, busy or in a session"], ["what_to_do", "One of the lines below"]], need: ["staff_status"],
-    x: [["here", "Inside a ticket", "Your ticket stays open. We'll reply there as soon as we can.\nNext time, press **Call staff** at the top of your ticket. All our staff are told right away."], ["chat", "In chat, no open ticket", "Need help? Open a ticket in {tickets} and we'll answer you there."], ["have", "In chat, with an open ticket", "Please continue in your ticket: {ticket}. Press **Call staff** there to reach us."]] },
+    x: [["here", "Inside a ticket", "Your ticket stays open. We'll reply there as soon as we can.\nPress **Need help?** in your ticket, then **Call staff**, and all our staff are told right away."], ["chat", "In chat, no open ticket", "Need help? Open a ticket in {tickets} and we'll answer you there."], ["have", "In chat, with an open ticket", "Please continue in your ticket: {ticket}. Press **Need help?** there, then **Call staff**, to reach us."]] },
   warn: { g: "Orders", n: "Order not paid yet", w: "One hour before an order is cancelled", c: AMBER90, t: "Order not paid yet", b: "Order {order} is cancelled {time_left} if it isn't paid.", btn: [["pay", "Pay now", 3], ["paid", "I've paid", 3]], v: [REF, ["time_left", "How long is left"]] },
   cancel: { g: "Orders", n: "Order cancelled", w: "In the ticket and as a DM", c: GREY90, t: "Order cancelled", b: "{reason}\n\nYour coupon {coupon_code} can be used again.\n\nChanged your mind? You can order again anytime.", btn: [], v: [["reason", "Why it was cancelled"], ["coupon_code", "The coupon they get back"]], need: ["reason"] },
   book_new: { g: "PC Optimization", n: "New booking", w: "First message in a booking ticket", c: BRAND_COLOR, t: "New booking", b: `Thanks for booking with us!\n---\n${WHATS_ORDERED}\n---\n**Your answers**\n{answers}\n---\n{status}`, btn: [["pay", "Pay now", 3]], v: [ITEMS, CPN, TOTAL, METH, REF, ANS, STAT], need: ["items", "total"] },
@@ -9251,7 +9295,7 @@ async function samples91(live) {
   const receipt = `${O.items}\n\n${O.coupon}\n\n**Total paid: \u20B1225.00** by GCash\n\n**Order:** \`SEER-1234\`\n**Transaction ID:** \`K7QM-4X2P-9HTA\``;
   return {
     ...live, order_new: { ...O, status: stat(1) }, order_dm: O, away: { back: "10:00 AM" }, pay: { ...O, card: [{ img: info.img }], account: `**${md(info.label || "GCash")}:** \`${info.text}\``, status: stat(2) }, receipt: { ...O, status: stat(3) }, nopay: { ...O, status: stat(2) }, paid: { ...O, status: stat(4) },
-    done: { receipt, key: "**Your key**\n```\nEXT-SAMPLE-KEY-1234\n```", warranty: "Your **12-hour warranty** starts from delivery.", status: stat(5), vouch_note: await tx("vouch_note") }, warn: { ...O, time_left: "in 1 hour" }, quiet: { kind: "concern", hours: "11", ticket: "Concern #18", time_left: "in 1 hour" }, avail: { staff: "**Ashley:** Available\n**Seerlight:** Away, back at 9:00 PM" }, call: { staff_status: "**Seerlight is away right now**, back at 9:00 PM.\n**Ashley is available**." }, called: { staff_status: "**Seerlight is still away**, back at 9:00 PM.\n**Ashley is available**.", called: "5 minutes ago" }, mention: { staff_status: "**Ashley is away right now**, back at 9:00 PM.", what_to_do: "Need help? Open a ticket in #tickets and we'll answer you there." }, cancel: { reason: `Order \`SEER-1234\` wasn't paid within ${O.hours} hours, so it was cancelled.`, coupon_code: "`XMAS10`" },
+    done: { receipt, key: "**Your key**\n```\nEXT-SAMPLE-KEY-1234\n```", warranty: "Your **12-hour warranty** starts from delivery.", status: stat(5), vouch_note: await tx("vouch_note") }, warn: { ...O, time_left: "in 1 hour" }, quiet: { kind: "concern", hours: "11", ticket: "Concern #18", time_left: "in 1 hour" }, helpline: {}, avail: { staff: "**Ashley:** Available\n**Seerlight:** Away, back at 9:00 PM" }, call: { staff_status: "**Seerlight is away right now**, back at 9:00 PM.\n**Ashley is available**." }, called: { staff_status: "**Seerlight is still away**, back at 9:00 PM.\n**Ashley is available**.", called: "5 minutes ago" }, mention: { staff_status: "**Ashley is away right now**, back at 9:00 PM.", what_to_do: "Need help? Open a ticket in #tickets and we'll answer you there." }, cancel: { reason: `Order \`SEER-1234\` wasn't paid within ${O.hours} hours, so it was cancelled.`, coupon_code: "`XMAS10`" },
     book_new: { ...B, status: stat(1, true) }, book_dm: B, book_paid: { ...B, status: stat(4, true) }, book_set: { session_time: "December 28, 7:00 PM", length: "2 hours", status: stat(4, true) }, book_start: {}, book_done: { role: await optiRole91(), receipt: `${B.items}\n\n**Total paid: \u20B11,000.00** by GCash\n\n**Order:** \`SEER-1235\`\n**Transaction ID:** \`Y5KU-5JPK-UC3V\``, warranty: `**Warranty:** ${optiDays("Advanced Optimization")} days, while the tweaks stay unchanged`, status: stat(5, true), reviews: await reviewsTag() },
     restock: { headline: "{back}: External", message: "{backmsg}", products: "**1 Day** for \u20B1250: **+5 added**, 5 left\n**7 Days** for \u20B1930: **+2 added**, 2 left" }, sold: { product: "External, 1 Day", sold: "1 sold, **7 left**" }, thanks: { member: "<@1>", reward_line: "You have **1** reward code to claim." }
   };
