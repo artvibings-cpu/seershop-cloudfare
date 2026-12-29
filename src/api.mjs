@@ -434,17 +434,26 @@ async function loadLogo() {
   logoPlace = place === "top" ? "top" : "bottom";
 }
 // Every box from the bot carries one small "logo seershop" line: above the title, or in the small print at the bottom.
-var BRAND_TOP = /^(?:<:seershop(?:_logo)?:\d+> )?\*\*seershop\*\*(?:\n|$)/, BRAND_FOOT = /^-# (?:<:seershop(?:_logo)?:\d+> )?\*\*seershop\*\*(?: \u00B7 |$)/gm;
+var BRAND_MARK = String.raw`(?:<a?:seershop\w*:\d+>\s*)?(?:\*\*)?(?:seer ?shop)(?:\*\*)?`;
+var BRAND_TOP = new RegExp(String.raw`^${BRAND_MARK}(?:\n|$)`, "i"), BRAND_FOOT = new RegExp(String.raw`^-# (?:${BRAND_MARK}|<a?:seershop\w*:\d+>)[ \t]*(?:[\u00B7\u2022|][ \t]*|$)`, "gim"), BRAND_END = new RegExp(String.raw`^(-# .*?)[ \t]*[\u00B7\u2022|][ \t]*${BRAND_MARK}[ \t]*$`, "gim");
+// Any shop name in the small print goes first, whoever wrote it, so the one line added below is always the only one.
+var noBrand = (t) => { let x = String(t || ""), was; if (!/seer ?shop/i.test(x)) return x; do { was = x; x = x.replace(BRAND_FOOT, "-# ").replace(BRAND_END, "$1"); } while (x !== was); return x.split("\n").filter((l) => !/^-#\s*$/.test(l)).join("\n"); };
+var isLogoPic = (u) => /\/assets\/logo(?:-sm|-md)?\.png(?:\?.*)?$/.test(String(u || ""));
 function brandBoxes(components) {
   if (!Array.isArray(components) || !components.some((c) => c && c.type === 17)) return components;
   const line = `${logoTag ? logoTag + " " : ""}**${SHOP_NAME}**`, boxes = components.filter((c) => c && c.type === 17);
   const count = (l) => (l || []).reduce((n, c) => n + 1 + count(c.components) + (c.accessory ? 1 : 0), 0);
   return components.map((b) => {
     if (!b || b.type !== 17) return b;
-    let inner = (b.components || []).map((c, k) => {
-      const clean = (t) => ({ ...t, content: (k === 0 || c.type === 9 ? t.content.replace(BRAND_TOP, "") : t.content).replace(BRAND_FOOT, "-# ") });
+    // A small logo picture next to the text would be a second logo.
+    let inner = (b.components || []).flatMap((c) => c.type === 9 && c.accessory?.type === 11 && isLogoPic(c.accessory.media?.url) ? c.components : [c]).map((c, k) => {
+      const clean = (t) => ({ ...t, content: noBrand(k === 0 || c.type === 9 ? t.content.replace(BRAND_TOP, "") : t.content) });
       return c.type === 10 ? clean(c) : c.type === 9 ? { ...c, components: c.components.map((t) => t.type === 10 ? clean(t) : t) } : c;
     }).filter((c) => c.type !== 10 || c.content.trim() && c.content.trim() !== "-#");
+    // The same date line twice (left over from a doubled shop line), and lines with nothing between them.
+    const dateOf = (c) => c?.type === 10 && /(?:^|\n)-# (<t:\d+:D> at <t:\d+:t>)$/.exec(c.content)?.[1];
+    inner = inner.filter((c, k) => !(dateOf(c) && c.content === `-# ${dateOf(c)}` && inner.some((x, n) => n !== k && dateOf(x) === dateOf(c) && (n > k || x.content !== c.content))));
+    inner = inner.filter((c, k) => !(c.type === 14 && inner[k + 1]?.type === 14));
     while (inner.length && inner[inner.length - 1].type === 14) inner.pop();
     while (inner.length && inner[0].type === 14) inner.shift();
     const room = count(components) <= 37;
@@ -477,6 +486,18 @@ async function uploadLogo() {
   if (!id) { const r = await discordSend("POST", `/applications/${app}/emojis`, { name: "seershop_logo", image: LOGO_PNG }); if (r.ok) id = r.data?.id; else console.error("logo emoji", r.status, r.data?.message); }
   if (id) { await setSetting("logo_emoji95", String(id)); logoTag = `<:seershop_logo:${id}>`; }
 }
+// Classic embeds (very long messages, and keys sent as a file): the logo and shop name only at the bottom of the last one.
+var bareShop = (t) => noBrand("-# " + String(t || "").split("\n").join("\n-# ")).replace(/^-# ?/gm, "").trim();
+function oneBrand(embeds) {
+  return embeds.map((e, k) => {
+    const { author, footer, ...rest } = e, note = bareShop(footer?.text), who = bareShop(author?.name), last = k === embeds.length - 1;
+    if (isLogoPic(rest.thumbnail?.url)) delete rest.thumbnail;
+    if (rest.description) rest.description = noBrand(rest.description) || "\u200b";
+    return { ...rest, ...who ? { author: { ...author, ...isLogoPic(author.icon_url) ? { icon_url: void 0 } : {} } } : {}, ...last ? { footer: { text: [note, SHOP_NAME].filter(Boolean).join(" \u00B7 "), icon_url: shopIcon() } } : note ? { footer: { text: note } } : {} };
+  });
+}
+// An older classic post that still has both.
+var twiceClassic = (m) => !((m.flags || 0) & COMPONENTS_V2) && (m.embeds || []).length > 0 && m.embeds.reduce((n, e) => n + (/^seer ?shop$/i.test(e.author?.name || "") ? 1 : 0) + (isLogoPic(e.footer?.icon_url) || /seer ?shop/i.test(e.footer?.text || "") ? 1 : 0), 0) > 1;
 function brandEmbed(e) {
   if (!e || typeof e !== "object") return e;
   const out = { color: BRAND_COLOR, ...e };
@@ -527,7 +548,7 @@ function styleBase(d, opt = {}) {
   if (Array.isArray(out.components)) out.components = out.components.map(noEmojiComp);
   // Every bot message uses Discord's newer layout (a box with real solid dividers), unless it is too long for it.
   if (opt.v2 !== false && out.embeds && out.embeds.length && v2Fits(out)) return toLayoutV2(out);
-  if (out.embeds) out.embeds = out.embeds.map((e) => e.description ? { ...e, description: e.description.replace(DIVIDER_LINES, EMBED_LINE) } : e);
+  if (out.embeds) out.embeds = oneBrand(out.embeds.map((e) => e.description ? { ...e, description: e.description.replace(DIVIDER_LINES, EMBED_LINE) } : e));
   return out;
 }
 // The newer layout allows 4,000 characters of text per message and 40 parts; longer messages stay classic embeds.
@@ -558,7 +579,7 @@ function toLayoutV2(d) {
     const parts = [body, ...blocks.length ? ["---", blocks.join("\n\n")] : []].join("\n").split(DIVIDER_LINES).map((x) => x.trim()).filter(Boolean);
     const inner = [];
     // Posts and DMs start with a small "logo seershop" line, so the text keeps the full width. Private replies stay compact.
-    const pic = e.thumbnail?.url && !e.thumbnail.url.endsWith("/assets/logo-sm.png") ? e.thumbnail.url : "";
+    const pic = e.thumbnail?.url && !isLogoPic(e.thumbnail.url) ? e.thumbnail.url : "";
     parts.forEach((part, k) => {
       if (k) inner.push({ type: 14, divider: true, spacing: 1 });
       const text = part;
@@ -2415,7 +2436,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v99";
+var SITE_VERSION = "v101";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -4577,7 +4598,7 @@ var BOT_TEXTS = [
   ["Orders", "vouch_note", "Note about vouching: completed message, delivery DM and vouch panel", "Vouching gives you the {customer} role, which lets you join exclusive giveaways.", "{customer}"],
   ["Orders", "st_cancelled", "Posted in the ticket when an order is cancelled", "This order was cancelled.", ""],
   ["Orders", "dm_title", "Delivery DM: title", "Your order is complete", ""],
-  ["Orders", "dm_account", "Delivery and ticket-closed DMs: where to find everything", "Your purchase history, keys, account details and codes are always on your **seershop account**.", ""],
+  ["Orders", "dm_account", "Delivery and ticket-closed DMs: where to find everything", "Your purchase history, keys, account details and codes are always in **your account** on our website.", ""],
   ["Tickets", "dm_closed_title", "DM when a ticket is closed: title", "Your ticket is closed", ""],
   ["Tickets", "dm_closed_text", "DM when a ticket is closed: text", "Thanks for reaching out to seershop. Need anything else? Open a new ticket in our server anytime.", ""],
   ["Orders", "dm_thanks", "Delivery DM: last line", "Press **Leave a vouch** in your ticket. Thanks for buying from seershop!", ""],
@@ -5519,7 +5540,7 @@ async function handleSaleDraft() {
     title: title.slice(0, 200),
     body: lines.join("\n").slice(0, 3e3),
     image, color: "#ff5a7a",
-    footer: `${SHOP_NAME} \xB7 Prices in PHP${ends ? ` \xB7 Until ${until(ends)}` : ""}`.slice(0, 200),
+    footer: `Prices in PHP${ends ? ` \xB7 Until ${until(ends)}` : ""}`.slice(0, 200),
     inside: true,
     buttons: [{ type: "link", label: (promo.button || "Shop now").slice(0, 80), url: link }, { type: "products", label: "Browse here", style: "secondary" }]
   };
@@ -5660,7 +5681,7 @@ async function dailyReport(force = false) {
     ...openOrders.length ? [{ name: "Oldest open orders", value: cut(openOrders.slice(0, 5).map((o) => `\`${o.ref}\` ${pesoShort(Number(o.total))} \xB7 ${age(o.createdAt)}${o.channelId ? ` \xB7 <#${o.channelId}>` : ""}`).join("\n"), 1024) }] : [],
     { name: `Low stock (${Number(lowLimit) || 3} or fewer)`, value: cut(low, 1024) }
   ];
-  const r = await discordSend("POST", `/channels/${ops.reportChannelId}/messages`, { allowed_mentions: { parse: [] }, embeds: [{ title: `Daily report \xB7 ${nowP.day}`, color: BRAND_COLOR, fields, footer: { text: "seershop Vault" }, timestamp: (/* @__PURE__ */ new Date()).toISOString() }] });
+  const r = await discordSend("POST", `/channels/${ops.reportChannelId}/messages`, { allowed_mentions: { parse: [] }, embeds: [{ title: `Daily report \xB7 ${nowP.day}`, color: BRAND_COLOR, fields, footer: { text: "Sent by the Vault" }, timestamp: (/* @__PURE__ */ new Date()).toISOString() }] });
   if (r.ok && !force) await setSetting("report_last", nowP.day);
   return r.ok;
 }
@@ -7318,7 +7339,7 @@ async function staffRoute(path, m, req, me) {
 // and switches the bot's own recent posts over, with the same text and buttons. Nobody is pinged.
 // What Discord returns for a message, reduced to what it accepts back.
 var cleanParts = (c) => Array.isArray(c) ? c.map(cleanParts) : c && typeof c === "object" ? c.proxy_url !== void 0 && c.url ? { url: c.url } : Object.fromEntries(Object.entries(c).filter(([k, v]) => k !== "id" && v !== null).map(([k, v]) => [k, cleanParts(v)])) : c;
-var logoPart = (c) => c.type === 9 && /\/assets\/logo-sm\.png/.test(c.accessory?.media?.url || "");
+var logoPart = (c) => c.type === 9 && isLogoPic(c.accessory?.media?.url);
 // The same post with the logo line where it belongs now; null when it is already right.
 function rebrand(m) {
   if (!((m.flags || 0) & COMPONENTS_V2)) return null;
@@ -7329,41 +7350,50 @@ function rebrand(m) {
   return text(now) === text(next) ? null : { flags: COMPONENTS_V2, components: next, allowed_mentions: { parse: [] } };
 }
 async function upgradeOldPosts() {
-  let st = await getJsonSetting("layout_upgrade98", {}).catch(() => ({})); const token = botToken();
+  let st = await getJsonSetting("layout_upgrade101", {}).catch(() => ({})); const token = botToken();
   if (st.place !== logoPlace) st = { place: logoPlace };
   if (st.done || !token || !logoTag) return 0;
   const me = Buffer.from(token.split(".")[0], "base64").toString();
   const rows = await db.select({ c: botMessages.channelId }).from(botMessages).where(isNotNull(botMessages.messageId));
   const gws = await db.select({ c: giveaways.channelId }).from(giveaways).orderBy(desc3(giveaways.id)).limit(20);
-  // v98: open tickets and the staff channel too, because edited posts there could show the logo line twice.
+  // v100: every channel and every open ticket, because edited posts could show the logo line twice.
   const tks = await db.select({ c: tickets.threadId }).from(tickets).where(eq8(tickets.status, "open")).orderBy(desc3(tickets.id)).limit(40);
-  const chans = [...new Set([await getSetting("verify_channel_id"), (await staffChannels()).orders, ...tks.map((r) => r.c), ...rows.map((r) => r.c), ...gws.map((r) => r.c), await getVouchChannelId()].filter(isId2))];
-  const seen = new Set(st.seen || []), ch = chans.find((c) => !seen.has(c));
-  if (!ch) { await setSetting("layout_upgrade98", JSON.stringify({ done: 1, place: logoPlace })); return 0; }
-  const bad = new Set(st.bad || []);
-  const r = await discordGet(`/channels/${ch}/messages?limit=100`).catch(() => null);
-  const old = (Array.isArray(r?.data) ? r.data : []).filter((m) => String(m.author?.id) === me && !bad.has(m.id) && (rebrand(m) || !((m.flags || 0) & COMPONENTS_V2) && m.embeds?.length && m.embeds.every((e) => !e.type || e.type === "rich") && !m.attachments?.length));
-  let n = 0;
-  for (const found of old.slice(0, 8)) {
-    // Older posts still say "Seer Shop"; the name is one word now.
-    const m = JSON.parse(JSON.stringify(found).replace(/Seer ?Shop/g, SHOP_NAME));
-    const pick = (e) => ({ title: e.title, url: e.url, description: e.description, color: e.color, fields: e.fields, timestamp: e.timestamp, image: e.image?.url ? { url: e.image.url } : void 0, thumbnail: e.thumbnail?.url ? { url: e.thumbnail.url } : void 0, author: e.author?.name ? { name: e.author.name } : void 0, footer: e.footer?.text ? { text: e.footer.text } : void 0 });
-    const strip = cleanParts;
-    const body = rebrand(m) || styleMsg({ content: m.content || "", embeds: m.embeds.map(pick), components: strip(m.components || []), allowed_mentions: { parse: [] } });
-    const x = (body.flags & COMPONENTS_V2) ? await discordSend("PATCH", `/channels/${ch}/messages/${m.id}`, body) : { ok: false };
-    if (x.ok) n++;
-    // Each post is handled once, whether or not Discord took the change.
-    if (x.status !== 429) bad.add(m.id);
+  const g = await shopGuildId().then((id) => discordGet(`/guilds/${id}/channels`)).catch(() => null);
+  const every = (Array.isArray(g?.data) ? g.data : []).filter((c) => c.type === 0 || c.type === 5).map((c) => String(c.id));
+  const chans = [...new Set([...tks.map((r) => r.c), await getVouchChannelId(), (await staffChannels()).orders, await getSetting("verify_channel_id"), ...rows.map((r) => r.c), ...gws.map((r) => r.c), ...every].filter(isId2))];
+  const seen = new Set(st.seen || []), bad = new Set(st.bad || []), todo = chans.filter((c) => !seen.has(c)).slice(0, 5);
+  // Finished only when Discord really gave the list of channels.
+  if (!todo.length) { if (every.length) await setSetting("layout_upgrade101", JSON.stringify({ done: 1, place: logoPlace })); return 0; }
+  let n = 0, left = 8;
+  for (const ch of todo) {
+    if (left <= 0) break;
+    const r = await discordGet(`/channels/${ch}/messages?limit=100`).catch(() => null);
+    if (!r || r.status === 429 || r.status >= 500) break;
+    const old = (Array.isArray(r?.data) ? r.data : []).filter((m) => String(m.author?.id) === me && !bad.has(m.id) && (rebrand(m) || twiceClassic(m) || !((m.flags || 0) & COMPONENTS_V2) && m.embeds?.length && m.embeds.every((e) => !e.type || e.type === "rich") && !m.attachments?.length));
+    let again = old.length > left;
+    for (const found of old.slice(0, left)) {
+      // Older posts still say "Seer Shop"; the name is one word now.
+      const m = JSON.parse(JSON.stringify(found).replace(/Seer ?Shop/g, SHOP_NAME));
+      const pick = (e) => ({ title: e.title, url: e.url, description: e.description, color: e.color, fields: e.fields, timestamp: e.timestamp, image: e.image?.url ? { url: e.image.url } : void 0, thumbnail: e.thumbnail?.url ? { url: e.thumbnail.url } : void 0, author: e.author?.name ? { name: e.author.name } : void 0, footer: e.footer?.text ? { text: e.footer.text } : void 0 });
+      const strip = cleanParts;
+      const raw = rebrand(m) ? null : { content: m.content || "", embeds: m.embeds.map(pick), components: strip(m.components || []), allowed_mentions: { parse: [] } };
+      const body = raw ? styleMsg(raw, { v2: !m.attachments?.length }) : rebrand(m);
+      const x = (body.flags & COMPONENTS_V2) ? await discordSend("PATCH", `/channels/${ch}/messages/${m.id}`, body) : twiceClassic(m) ? await discordSend("PATCH", `/channels/${ch}/messages/${m.id}`, raw, true) : { ok: false };
+      left--;
+      if (x.ok) n++;
+      // Each post is handled once, whether or not Discord took the change. If Discord was only busy, it's tried again.
+      if (x.status === 429 || x.status >= 500) again = true; else bad.add(m.id);
+    }
+    if (!again) seen.add(ch);
   }
-  if (old.length <= 8) seen.add(ch);
-  await setSetting("layout_upgrade98", JSON.stringify({ place: logoPlace, seen: [...seen], bad: [...bad].slice(-200) }));
+  await setSetting("layout_upgrade101", JSON.stringify({ place: logoPlace, seen: [...seen], bad: [...bad].slice(-300) }));
   return n;
 }
 async function scheduledTick(minute) {
   await ensureDbSchema();
   await restickAll().catch((e) => console.error("sticky messages", e));
   await uploadLogo().catch((e) => console.error("logo emoji", e));
-  if (await getSetting("panel_look") !== `98${logoPlace}${logoTag ? 1 : 0}`) { await refreshProductsPanels(); await setSetting("panel_look", `98${logoPlace}${logoTag ? 1 : 0}`); }
+  if (await getSetting("panel_look") !== `100${logoPlace}${logoTag ? 1 : 0}`) { await refreshProductsPanels(); await setSetting("panel_look", `100${logoPlace}${logoTag ? 1 : 0}`); }
   await upgrade90().catch((e) => console.error("v90 upgrade", e));
   await orderUpkeep().catch((e) => console.error("order upkeep", e));
   await moveAlerts92().catch((e) => console.error("alerts move", e));
@@ -7410,7 +7440,7 @@ async function getMany(keys) {
   return Object.fromEntries(keys.map((k) => [k, map.has(k) ? map.get(k) : null]));
 }
 var parseJson = (raw, fb) => { try { const v = JSON.parse(raw || ""); return v && typeof v === "object" ? v : fb; } catch { return fb; } };
-var ASSET_V = "99";
+var ASSET_V = "101";
 var asset90 = (p) => `${siteUrl()}/assets/${p}?v=${ASSET_V}`;
 var GREEN90 = 0x5cf0b5, AMBER90 = 0xffb547, GREY90 = 0x949ba4, PINK90 = 0xf47fff;
 var btn90 = (label, custom_id, style = 2, disabled = false) => ({ type: 2, style, label: cut(label, 80), custom_id, ...disabled ? { disabled: true } : {} });

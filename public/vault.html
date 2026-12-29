@@ -43,7 +43,7 @@
       gap: 12px; margin-bottom: 28px;
     }
     .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
-    .brand .mk{width:30px;height:30px;flex:none;background:currentColor;-webkit-mask:url(/assets/logo.png?v=99) center/contain no-repeat;mask:url(/assets/logo.png?v=99) center/contain no-repeat}
+    .brand .mk{width:30px;height:30px;flex:none;background:currentColor;-webkit-mask:url(/assets/logo.png?v=101) center/contain no-repeat;mask:url(/assets/logo.png?v=101) center/contain no-repeat}
     .brand .tag { font-family: Inter, system-ui, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); border: 1px solid rgba(111,211,255,.35); padding: 2px 8px; border-radius: 999px; }
     .clock { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 
@@ -388,7 +388,7 @@
     .dpv-ping { color: #c9cdfb; background: rgba(88,101,242,.3); border-radius: 3px; padding: 0 2px; font-weight: 500; }
     .dpv-content { margin: 0 0 6px 40px; font-size: 14px; }
     .dpv-auth { font-size: 14px; font-weight: 700; color: #dbdee1; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
-    .dpv-auth::before { content: ""; width: 20px; height: 20px; background: url(/assets/logo-sm.png?v=99) center/contain no-repeat; }
+    .dpv-auth::before { content: ""; width: 20px; height: 20px; background: url(/assets/logo-sm.png?v=101) center/contain no-repeat; }
     .dpv-t { font-weight: 800; font-size: 24px; line-height: 1.25; margin-bottom: 8px; }
     .dpv-d p { margin: 0 0 8px; } .dpv-sm { font-size: 12px; color: #949ba4; margin-top: 4px; }
     .dpv-thumb { float: right; width: 80px; height: 80px; object-fit: cover; border-radius: 6px; margin-left: 12px; }
@@ -404,7 +404,7 @@
     /* preview mimics Discord's dark theme */
     .dpv { background: #313338; border-radius: 10px; padding: 16px; color: #dbdee1; font-family: "gg sans", "Noto Sans", Inter, sans-serif; font-size: 14px; line-height: 1.4; }
     .dpv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .dpv-ava { width: 32px; height: 32px; border-radius: 50%; background: url(/assets/logo-sm.png?v=99) center/70% no-repeat #0A0E16; }
+    .dpv-ava { width: 32px; height: 32px; border-radius: 50%; background: url(/assets/logo-sm.png?v=101) center/70% no-repeat #0A0E16; }
     .dpv-name { color: #f2f3f5; font-weight: 600; }
     .dpv-app { background: #5865f2; color: #fff; font-size: 10px; font-weight: 600; padding: 1px 4px; border-radius: 3px; }
     .dpv-box { background: #2b2d31; border: 1px solid #3f4147; border-radius: 8px; padding: 16px; margin-left: 40px; border-left-width: 4px; }
@@ -927,7 +927,7 @@
     .gw-when { grid-template-columns: 90px 1fr !important; } #gw-txt textarea { font-family: inherit; font-size: 13px; }
     .gw-txt { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 14px 0; } .gw-txt summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     .logo-bottom .dpv-auth { display: none; }
-    .logo-bottom .dpv-box::after { content: "seershop"; display: block; margin-top: 12px; padding: 10px 0 0 21px; border-top: 1px solid #4e5058; font-size: 12px; font-weight: 700; color: #949ba4; background: url(/assets/logo-sm.png?v=99) 0 calc(100% - 1px) / 16px no-repeat; }
+    .logo-bottom .dpv-box::after { content: "seershop"; display: block; margin-top: 12px; padding: 10px 0 0 21px; border-top: 1px solid #4e5058; font-size: 12px; font-weight: 700; color: #949ba4; background: url(/assets/logo-sm.png?v=101) 0 calc(100% - 1px) / 16px no-repeat; }
     .lp-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 0 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
     .bt-pv { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: #2b2d31; color: #dbdee1; font-size: 13.5px; line-height: 1.45; }
     .pn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
@@ -1273,7 +1273,7 @@
     .faq-it { position: relative; } .faq-it > .grip { position: absolute; left: 6px; top: 1px; z-index: 1; } .faq-it > .fold-h { padding-left: 42px; }
     .v9-bad { color: #ff9a8b; font-style: normal; font-weight: 600; }
 </style>
-  <link rel="icon" type="image/png" href="/assets/favicon.png?v=99">
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=101">
 </head>
 <body>
   <div id="login" class="login-overlay hidden">
@@ -2996,7 +2996,7 @@
       const img = new Image();
       img.onload = () => bannerLogoImage(img);
       img.onerror = () => toast("Couldn't load the shop logo.");
-      img.src = "assets/logo.png?v=99";
+      img.src = "assets/logo.png?v=101";
     }
     function bannerLogoToggle() { bnLogoShow = document.getElementById("bn-lshow").checked; bannerLogoPaint(); bannerDirty(); }
     function bannerLogoRemove() { bnLogo = null; bnLogoRm = true; bnLogoShow = false; bannerLogoPaint(); bannerDirty(); }
@@ -4692,7 +4692,7 @@
       optiprep: card("PC Optimization", "Before your session", "What customers should do first.", "#services", /service|optimi|pc-/, "Before your PC Optimization", ICE,
         "Do these before your session so it goes smoothly.\n---\n- Back up your important files\n- Update Windows and restart your PC\n- Close your games and apps\n- Keep your charger plugged in (laptops)\n- Stay near your PC so staff can ask you questions\n---\n-# Staff arrange the time with you in your ticket."),
       optireviews: card("PC Optimization", "Reviews", "Invites customers to rate their optimization.", "#reviews", /review|optimi/, "How did your PC turn out?", ICE,
-        "Had your PC optimized by us? Tell others how it went by posting here.\n---\n### What to include\n- Your PC or laptop specs\n- Which package you got\n- FPS before and after, or a screenshot\n- What feels better now\n---\n-# Thank you for trusting seershop."),
+        "Had your PC optimized by us? Tell others how it went by posting here.\n---\n### What to include\n- Your PC or laptop specs\n- Which package you got\n- FPS before and after, or a screenshot\n- What feels better now\n---\n-# Thank you for trusting us."),
       twabout: card("seertweaks", "About seertweaks", "What the app does.", "#about-seertweaks", /about.*tweak|tweaks?-about|seertweaks/, "seertweaks", ICE,
         "Our own PC optimization app for Windows. Every change shows what it does, and you can undo it.\n---\n### What's inside\n- **Tweaks** with honest ratings, so you know which ones matter\n- **Graphics presets** for NVIDIA, AMD and Intel\n- **Processes** to give your games priority\n- **Cleanup, health and security** checks\n- **Backup and restore** for before a format\n- **Stress test** to check your PC is stable\n---\n-# Make a restore point first. Use at your own risk.", [TK_BTN("inquiry", "Ask about seertweaks", "primary")]),
       twredeem: card("seertweaks", "How to redeem", "From key to first launch.", "#seertweaks-guide", /guide|redeem|tweak/, "How to redeem your key", ICE,
@@ -6311,7 +6311,7 @@
       try { LK = await api("/api/appearance"); } catch (x) { toast(x.message); return; }
       if (!CO && canTab("checkout")) { try { CO = await api("/api/checkout"); } catch (e) {} }
       const t = LK.theme, p = LK.promo;
-      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=99" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
+      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=101" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
       LK.edit = { theme: { ...t }, promo: { ...p, cats: [...(p.cats || [])] } };
       document.getElementById("lk-auto").checked = !!t.auto; document.getElementById("lk-lights").checked = t.lights !== false; document.getElementById("lk-scene").checked = t.scene !== false; document.getElementById("lk-ban").checked = t.banner !== false; document.getElementById("lk-bt").value = t.bannerTitle || ""; document.getElementById("lk-bx").value = t.bannerText || ""; document.getElementById("lk-ban-f").classList.toggle("lk-dim", t.banner === false); document.getElementById("lk-parts").checked = t.particles !== false; document.getElementById("lk-cards").checked = t.cardLights !== false; document.getElementById("lk-scroll").checked = t.scrollbar !== false;
       document.getElementById("pr-tpls").innerHTML = Object.entries(PR_TPL).map(([k, [label]]) => `<button type="button" class="chip" onclick="lkTpl('${k}')">${label}</button>`).join("");
