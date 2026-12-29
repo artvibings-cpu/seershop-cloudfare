@@ -43,7 +43,7 @@
       gap: 12px; margin-bottom: 28px;
     }
     .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
-    .brand .mk{width:30px;height:30px;flex:none;background:currentColor;-webkit-mask:url(/assets/logo.png?v=96) center/contain no-repeat;mask:url(/assets/logo.png?v=96) center/contain no-repeat}
+    .brand .mk{width:30px;height:30px;flex:none;background:currentColor;-webkit-mask:url(/assets/logo.png?v=99) center/contain no-repeat;mask:url(/assets/logo.png?v=99) center/contain no-repeat}
     .brand .tag { font-family: Inter, system-ui, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); border: 1px solid rgba(111,211,255,.35); padding: 2px 8px; border-radius: 999px; }
     .clock { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 
@@ -388,7 +388,7 @@
     .dpv-ping { color: #c9cdfb; background: rgba(88,101,242,.3); border-radius: 3px; padding: 0 2px; font-weight: 500; }
     .dpv-content { margin: 0 0 6px 40px; font-size: 14px; }
     .dpv-auth { font-size: 14px; font-weight: 700; color: #dbdee1; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
-    .dpv-auth::before { content: ""; width: 20px; height: 20px; background: url(/assets/logo-sm.png?v=96) center/contain no-repeat; }
+    .dpv-auth::before { content: ""; width: 20px; height: 20px; background: url(/assets/logo-sm.png?v=99) center/contain no-repeat; }
     .dpv-t { font-weight: 800; font-size: 24px; line-height: 1.25; margin-bottom: 8px; }
     .dpv-d p { margin: 0 0 8px; } .dpv-sm { font-size: 12px; color: #949ba4; margin-top: 4px; }
     .dpv-thumb { float: right; width: 80px; height: 80px; object-fit: cover; border-radius: 6px; margin-left: 12px; }
@@ -404,7 +404,7 @@
     /* preview mimics Discord's dark theme */
     .dpv { background: #313338; border-radius: 10px; padding: 16px; color: #dbdee1; font-family: "gg sans", "Noto Sans", Inter, sans-serif; font-size: 14px; line-height: 1.4; }
     .dpv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .dpv-ava { width: 32px; height: 32px; border-radius: 50%; background: url(/assets/logo-sm.png?v=96) center/70% no-repeat #0A0E16; }
+    .dpv-ava { width: 32px; height: 32px; border-radius: 50%; background: url(/assets/logo-sm.png?v=99) center/70% no-repeat #0A0E16; }
     .dpv-name { color: #f2f3f5; font-weight: 600; }
     .dpv-app { background: #5865f2; color: #fff; font-size: 10px; font-weight: 600; padding: 1px 4px; border-radius: 3px; }
     .dpv-box { background: #2b2d31; border: 1px solid #3f4147; border-radius: 8px; padding: 16px; margin-left: 40px; border-left-width: 4px; }
@@ -927,7 +927,7 @@
     .gw-when { grid-template-columns: 90px 1fr !important; } #gw-txt textarea { font-family: inherit; font-size: 13px; }
     .gw-txt { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 14px 0; } .gw-txt summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     .logo-bottom .dpv-auth { display: none; }
-    .logo-bottom .dpv-box::after { content: "seershop"; display: block; margin-top: 12px; padding: 10px 0 0 21px; border-top: 1px solid #4e5058; font-size: 12px; font-weight: 700; color: #949ba4; background: url(/assets/logo-sm.png?v=96) 0 calc(100% - 1px) / 16px no-repeat; }
+    .logo-bottom .dpv-box::after { content: "seershop"; display: block; margin-top: 12px; padding: 10px 0 0 21px; border-top: 1px solid #4e5058; font-size: 12px; font-weight: 700; color: #949ba4; background: url(/assets/logo-sm.png?v=99) 0 calc(100% - 1px) / 16px no-repeat; }
     .lp-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 0 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
     .bt-pv { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: #2b2d31; color: #dbdee1; font-size: 13.5px; line-height: 1.45; }
     .pn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
@@ -1273,7 +1273,7 @@
     .faq-it { position: relative; } .faq-it > .grip { position: absolute; left: 6px; top: 1px; z-index: 1; } .faq-it > .fold-h { padding-left: 42px; }
     .v9-bad { color: #ff9a8b; font-style: normal; font-weight: 600; }
 </style>
-  <link rel="icon" type="image/png" href="/assets/favicon.png?v=96">
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=99">
 </head>
 <body>
   <div id="login" class="login-overlay hidden">
@@ -2996,7 +2996,7 @@
       const img = new Image();
       img.onload = () => bannerLogoImage(img);
       img.onerror = () => toast("Couldn't load the shop logo.");
-      img.src = "assets/logo.png?v=96";
+      img.src = "assets/logo.png?v=99";
     }
     function bannerLogoToggle() { bnLogoShow = document.getElementById("bn-lshow").checked; bannerLogoPaint(); bannerDirty(); }
     function bannerLogoRemove() { bnLogo = null; bnLogoRm = true; bnLogoShow = false; bannerLogoPaint(); bannerDirty(); }
@@ -6311,7 +6311,7 @@
       try { LK = await api("/api/appearance"); } catch (x) { toast(x.message); return; }
       if (!CO && canTab("checkout")) { try { CO = await api("/api/checkout"); } catch (e) {} }
       const t = LK.theme, p = LK.promo;
-      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=96" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
+      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=99" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
       LK.edit = { theme: { ...t }, promo: { ...p, cats: [...(p.cats || [])] } };
       document.getElementById("lk-auto").checked = !!t.auto; document.getElementById("lk-lights").checked = t.lights !== false; document.getElementById("lk-scene").checked = t.scene !== false; document.getElementById("lk-ban").checked = t.banner !== false; document.getElementById("lk-bt").value = t.bannerTitle || ""; document.getElementById("lk-bx").value = t.bannerText || ""; document.getElementById("lk-ban-f").classList.toggle("lk-dim", t.banner === false); document.getElementById("lk-parts").checked = t.particles !== false; document.getElementById("lk-cards").checked = t.cardLights !== false; document.getElementById("lk-scroll").checked = t.scrollbar !== false;
       document.getElementById("pr-tpls").innerHTML = Object.entries(PR_TPL).map(([k, [label]]) => `<button type="button" class="chip" onclick="lkTpl('${k}')">${label}</button>`).join("");
@@ -7429,7 +7429,7 @@
           <div class="duo"><select aria-label="Answer type"${q.lock ? " disabled" : ""} onchange="fqSet(${i},'t',this.value,1)">${v9opt(FT9, q.t)}</select><label class="check-row"><input type="checkbox"${q.r !== false ? " checked" : ""}${q.lock ? " disabled" : ""} onchange="fqSet(${i},'r',this.checked)" /> Required</label></div>
           ${q.t === "choice" ? `<input value="${esc((q.o || []).join(", "))}" placeholder="Choices, separated by commas" aria-label="Choices"${q.lock ? " disabled" : ""} oninput="fqSet(${i},'o',this.value.split(',').map(x=>x.trim()).filter(Boolean))" />` : ""}
           <input value="${esc(q.h || "")}" maxlength="100" placeholder="Small hint (optional)" aria-label="Hint" oninput="fqSet(${i},'h',this.value)" /></div>`).join("") + `</div><div class="v9-acts">${f.qs.length < 5 ? sbtn("fqAdd()", "Add a question") : ""}</div><div class="hint">${f.qs.length} of 5. Discord allows up to 5 questions in a form.</div>`) +
-        v9sec("Settings", `<label class="check-row"><input type="checkbox" id="f9-on"${f.on ? " checked" : ""} onchange="SVF[FK].on=this.checked" /> Members can open this</label><div class="v9-grid">${v9sel("f9-ping", "Who gets pinged", [["all", "All staff who aren't away"], ["prod", "Staff for digital products"], ["opti", "Staff for PC Optimization"], ["none", "Nobody"]], f.ping, "", "SVF[FK].ping=this.value")}</div>${FK === "opti" ? "" : `<label for="f9-first">First message in the ticket</label><textarea id="f9-first" rows="3" maxlength="600" oninput="SVF[FK].first=this.value">${esc(f.first)}</textarea>`}`) +
+        v9sec("Settings", `<label class="check-row"><input type="checkbox" id="f9-on"${f.on ? " checked" : ""} onchange="SVF[FK].on=this.checked" /> Members can open this</label>${FK === "opti" ? "" : `<div class="v9-grid">${v9sel("f9-ping", "Who gets pinged", [["all", "All staff"], ["prod", "Staff for digital products"], ["opti", "Staff for PC Optimization"], ["none", "Nobody"]], f.ping, "", "SVF[FK].ping=this.value")}</div>`}${FK === "opti" ? "" : `<label for="f9-first">First message in the ticket</label><textarea id="f9-first" rows="3" maxlength="600" oninput="SVF[FK].first=this.value">${esc(f.first)}</textarea>`}`) +
         `<div class="v9-acts">${sbtn("fSave(this)", "Save this form", "btn-primary")}${f.own ? sbtn("fReset()", "Back to the default questions") : ""}</div></div><div class="stick">` + v9sec("What members see", `<div id="f9-pv">${formPv(f)}</div>`) + `</div></div>`;
     };
     function fkGo(k) { FK = k; v9draw(); }
@@ -7473,9 +7473,9 @@
     const stWord = p => !p ? "" : p.s === "w" ? "Away" + (p.back ? ", back at " + p.back : "") : p.s === "x" ? "In a session" + (p.back ? ", until about " + p.back : "") : p.s === "b" ? "Busy, replies may be slow" : "Available";
     V9R.status = () => {
       const P = VST.people;
-      return `<div class="v9-two"><div>` + v9sec("Your staff", (P.length ? P.map((p, i) => `<div class="v9-row"><p><b>${esc(p.name)}</b><small>${[p.prod && "Digital products", p.opti && "PC Optimization"].filter(Boolean).join(", ")}</small></p><select aria-label="Status of ${esc(p.name)}" onchange="stSet('${p.id}', this.value)">${v9opt([["a", "Available"], ["b", "Busy"], ["x", "In a session"], ["w", "Away"]], p.s)}</select>${sbtn(`stEdit(${i})`, "Edit")}${sbtn(`stDel(${i})`, "Remove", "btn-danger")}</div>`).join("") : `<p class="v9-note">Add the staff who answer orders. New orders ping whoever isn't away, and PC Optimization only pings the staff who do it.</p>`), sbtn("stEdit(-1)", "Add staff", "btn-primary")) +
-        v9sec("Settings", `<label class="check-row"><input type="checkbox"${VST.names ? " checked" : ""} onchange="stNames(this.checked)" /> Show staff names to customers</label><p class="v9-note" style="margin:0">Staff can also change this in Discord: in any ticket, press <b>Staff status</b>, then <b>Change my status</b>. Anyone who forgets is set to away after 12 hours.</p>`) +
-        `</div><div class="stick">` + v9sec("What customers see", `<div class="dpv"><div class="dpv-box" style="margin:0;border-left-color:${VST.prod && VST.prod.s === "a" ? "#5cf0b5" : "#ffb547"}"><h1>Staff status</h1><div>Shown only to the member who presses <b>Staff status</b> in their ticket.</div>${[["Digital products", VST.prod], ["PC Optimization", VST.opti]].filter(x => x[1]).map(([n, x]) => `<hr><h3>${n}</h3><div><b>${esc(stWord(x))}</b>${VST.names ? `, handled by ${esc(VST.people.filter(y => n === "PC Optimization" ? y.opti : y.prod).map(y => y.name).join(" and "))}` : ""}</div>`).join("")}</div></div>`) + `</div></div>`;
+      return `<div class="v9-two"><div>` + v9sec("Your staff", (P.length ? P.map((p, i) => `<div class="v9-row"><p><b>${esc(p.name)}</b><small>${[p.prod && "Digital products", p.opti && "PC Optimization"].filter(Boolean).join(", ")}</small></p><select aria-label="Status of ${esc(p.name)}" onchange="stSet('${p.id}', this.value)">${v9opt([["a", "Available"], ["b", "Busy"], ["x", "In a session"], ["w", "Away"]], p.s)}</select>${sbtn(`stEdit(${i})`, "Edit")}${sbtn(`stDel(${i})`, "Remove", "btn-danger")}</div>`).join("") : `<p class="v9-note">Add the staff who answer orders. Every new ticket mentions all of them, also when they are away.</p>`), sbtn("stEdit(-1)", "Add staff", "btn-primary")) +
+        v9sec("Settings", `<label class="check-row"><input type="checkbox"${VST.names ? " checked" : ""} onchange="stNames(this.checked)" /> Show staff names when customers press Staff status</label><p class="v9-note" style="margin:0">Staff can also change this in Discord, with the buttons at the bottom of the staff orders channel. Anyone who forgets is set to away after 12 hours.</p>`) +
+        `</div><div class="stick">` + v9sec("What customers see", `<div class="dpv"><div class="dpv-box" style="margin:0;border-left-color:${VST.prod && VST.prod.s === "a" ? "#5cf0b5" : "#ffb547"}"><h1>Staff status</h1><div>Only seen by the customer who presses <b>Staff status</b> in their ticket.</div>${[["Digital products", VST.prod], ["PC Optimization", VST.opti]].filter(x => x[1]).map(([n, x]) => `<hr><h3>${n}</h3><div><b>${esc(stWord(x))}</b>${VST.names ? `, handled by ${esc(VST.people.filter(y => n === "PC Optimization" ? y.opti : y.prod).map(y => y.name).join(" and "))}` : ""}</div>`).join("")}</div></div>`) + `</div></div>`;
     };
     const stSave = async (body, t) => { try { VST = await api("/api/staff-status", body); toast(t); v9draw(); } catch (x) { toast(x.message); v9draw(); } };
     async function stSet(id, s) { if (s === "a" || s === "b") return stSave({ set: { id, s } }, "Status changed"); if (await v9dlg(`<h3>${s === "x" ? "In a session" : "Away"}</h3><label>${s === "x" ? "Finished at about" : "Back at"} (optional)</label><input name="back" maxlength="40" placeholder="${s === "x" ? "9:00 PM" : "10:00 AM"}" autocomplete="off" />`, [["ok", "Save", "btn-primary"], ["", "Go back"]], async f => { VST = await api("/api/staff-status", { set: { id, s, back: f.back } }); }) === true) toast("Status changed"); v9draw(); }
