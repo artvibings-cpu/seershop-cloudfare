@@ -24,14 +24,14 @@
   .nav{display:flex;align-items:center;justify-content:space-between;height:66px}
   .logo{display:flex;align-items:center;gap:10px;font-family:var(--fd);font-weight:700;font-size:19px;letter-spacing:-.02em}
   .logo img{width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(92,200,255,.5))}
-  .logo .mk{width:30px;height:30px;flex:none;background:currentColor;-webkit-mask:url(/assets/logo.png?v=107) center/contain no-repeat;mask:url(/assets/logo.png?v=107) center/contain no-repeat}
+  .logo .mk{width:30px;height:30px;flex:none;background:currentColor;-webkit-mask:url(/assets/logo.png?v=108) center/contain no-repeat;mask:url(/assets/logo.png?v=108) center/contain no-repeat}
   .nav-links{display:flex;gap:26px;align-items:center;font-size:14.5px;color:var(--sub)}
   .nav-links a:hover{color:var(--txt)}
   
   .hero{position:relative;padding:86px 0 68px;text-align:center;overflow:hidden}
   .hero::before{content:"";position:absolute;top:-180px;left:50%;transform:translateX(-50%);width:820px;height:540px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--accent2) 22%,transparent),color-mix(in srgb,var(--accent) 8%,transparent) 45%,transparent 70%);pointer-events:none}
   .eyebrow{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:16px}
-  .hero::after{content:"";position:absolute;left:50%;top:50%;width:min(560px,90vw);aspect-ratio:1;transform:translate(-50%,-50%);background:url(/assets/logo-md.png?v=107) center/contain no-repeat;opacity:.035;pointer-events:none;z-index:0}
+  .hero::after{content:"";position:absolute;left:50%;top:50%;width:min(560px,90vw);aspect-ratio:1;transform:translate(-50%,-50%);background:url(/assets/logo-md.png?v=108) center/contain no-repeat;opacity:.035;pointer-events:none;z-index:0}
   .hero > *{position:relative;z-index:1}
   .hero h1{font-size:clamp(38px,6.6vw,68px);font-weight:700;margin-bottom:20px}
   .hero p{max-width:580px;margin:0 auto 32px;font-size:clamp(16px,2vw,18.5px);color:var(--sub)}

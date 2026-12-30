@@ -2436,7 +2436,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v107";
+var SITE_VERSION = "v108";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -3068,6 +3068,8 @@ async function listChannels() {
   const [r, ro, memberRole] = await Promise.all([discordGet(`/guilds/${guildId}/channels`), discordGet(`/guilds/${guildId}/roles`).catch(() => null), getSetting("verify_role_id")]);
   if (r.status !== 200 || !Array.isArray(r.data)) throw new HttpError(502, "Couldn't load the server's channels.");
   const roles = ro && Array.isArray(ro.data) ? ro.data.filter((x) => !x.managed && String(x.id) !== String(guildId)).sort((a, b) => b.position - a.position).map((x) => ({ id: String(x.id), name: String(x.name) })) : [];
+  // Discord makes the booster role itself, so it isn't in the list above. Giveaways can use it.
+  const bo = ro && Array.isArray(ro.data) ? ro.data.find((x) => x.tags && "premium_subscriber" in x.tags) : null;
   const cats = /* @__PURE__ */ new Map();
   const hidden = (c) => { const ow = (c.permission_overwrites || []).find((o) => String(o.id) === String(guildId)); return ow ? staffOnly(c, ow, memberRole) : null; };
   for (const c of r.data) if (c.type === 4) cats.set(String(c.id), { name: String(c.name), position: Number(c.position) || 0, priv: hidden(c) === true });
@@ -3076,7 +3078,7 @@ async function listChannels() {
     // Staff-only = @everyone can't see it (set on the channel, or on its category).
     return { id: String(c.id), name: String(c.name), type: c.type, category: cat?.name || "", priv: own === null ? !!cat?.priv : own, catPos: cat ? cat.position : -1, position: Number(c.position) || 0 };
   }).sort((a, b) => a.catPos - b.catPos || a.position - b.position).map(({ catPos, position, ...c }) => c);
-  return json({ guildId, channels, roles });
+  return json({ guildId, channels, roles, booster: bo ? { id: String(bo.id), name: String(bo.name) } : null });
 }
 async function saveMessage(req, me) {
   const b = await req.json().catch(() => ({}));
@@ -3702,9 +3704,11 @@ async function handlePriceFix(req, me) {
   return json({ ok: true, fixed: list.length });
 }
 // ---------- Given-out keys (owner): every released key with its delivery, newest first ----------
+// How many keys each category has, for the menu beside the list.
+var keyCounts = async (where) => Object.fromEntries((await db.select({ c: catalogItems.category, n: sql3`count(*)`.mapWith(Number) }).from(stockKeys).innerJoin(catalogItems, eq8(stockKeys.itemId, catalogItems.id)).where(where).groupBy(catalogItems.category)).map((r) => [r.c, r.n]));
 async function handleKeysGiven(req, me) {
   const u = new URL(req.url), q = String(u.searchParams.get("q") || "").trim().slice(0, 100), cat = String(u.searchParams.get("cat") || "").slice(0, 100);
-  const all = u.searchParams.get("all") === "1", page = Math.max(0, Number(u.searchParams.get("page")) || 0), per = all ? 2e4 : 100;
+  const all = u.searchParams.get("all") === "1", page = Math.max(0, Number(u.searchParams.get("page")) || 0), per = all ? 2e4 : Math.min(100, Math.max(1, Number(u.searchParams.get("per")) || 100));
   const conds = [sql3`(${stockKeys.dispensedLogId} is not null or ${stockKeys.dispensedAt} is not null)`];
   if (cat) conds.push(eq8(catalogItems.category, cat));
   if (q) conds.push(sql3`(${stockKeys.value} like ${"%" + q + "%"} or ${catalogItems.product} like ${"%" + q + "%"} or ${catalogItems.tier} like ${"%" + q + "%"} or ${auditLogs.recipient} like ${"%" + q + "%"} or ${auditLogs.code} like ${"%" + q.toUpperCase() + "%"})`);
@@ -3715,8 +3719,9 @@ async function handleKeysGiven(req, me) {
   const rows = await base().where(where).orderBy(desc3(stockKeys.dispensedAt), desc3(stockKeys.id)).limit(per).offset(all ? 0 : page * per);
   const [{ n }] = await db.select({ n: sql3`count(*)`.mapWith(Number) }).from(stockKeys).innerJoin(catalogItems, eq8(stockKeys.itemId, catalogItems.id)).leftJoin(auditLogs, eq8(stockKeys.dispensedLogId, auditLogs.id)).where(where);
   const cats = (await db.selectDistinct({ c: catalogItems.category }).from(catalogItems)).map((r) => r.c).sort();
+  const counts = await keyCounts(conds[0]);
   if (all) await db.insert(auditLogs).values({ type: "CATALOG", item: "Given-out keys", admin: me, note: `Exported ${rows.length} key(s)${cat ? ` from ${cat}` : ""}${q ? ` matching "${q}"` : ""}` });
-  return json({ total: n, page, per, cats, given: true, keys: rows.map((k) => ({ id: k.id, value: k.value, cat: k.cat, prod: k.prod, tier: k.tier,
+  return json({ total: n, page, per, cats, counts, given: true, keys: rows.map((k) => ({ id: k.id, value: k.value, cat: k.cat, prod: k.prod, tier: k.tier,
     customer: k.recipient || "", ref: k.code || (k.logId ? orderRef({ id: k.logId }) : ""), by: k.admin || "", givenAt: manilaTime(k.dispensedAt || k.logAt) })) });
 }
 // Fix a key that was sent by mistake: put it back in stock, or remove it for good (for example after resetting it with the supplier).
@@ -3738,7 +3743,7 @@ async function handleKeyGivenFix(req, me) {
 async function handleKeysAll(req, me) {
   if (new URL(req.url).searchParams.get("given") === "1") return await handleKeysGiven(req, me);
   const u = new URL(req.url), q = String(u.searchParams.get("q") || "").trim().slice(0, 100), cat = String(u.searchParams.get("cat") || "").slice(0, 100);
-  const all = u.searchParams.get("all") === "1", page = Math.max(0, Number(u.searchParams.get("page")) || 0), per = all ? 2e4 : 100;
+  const all = u.searchParams.get("all") === "1", page = Math.max(0, Number(u.searchParams.get("page")) || 0), per = all ? 2e4 : Math.min(100, Math.max(1, Number(u.searchParams.get("per")) || 100));
   const conds = [isNull2(stockKeys.dispensedLogId), isNull2(stockKeys.dispensedAt)];
   if (cat) conds.push(eq8(catalogItems.category, cat));
   if (q) conds.push(sql3`(${stockKeys.value} like ${"%" + q + "%"} or ${catalogItems.product} like ${"%" + q + "%"} or ${catalogItems.tier} like ${"%" + q + "%"})`);
@@ -3748,8 +3753,9 @@ async function handleKeysAll(req, me) {
     .orderBy(asc4(catalogItems.category), asc4(catalogItems.product), asc4(catalogItems.tier), asc4(stockKeys.id)).limit(per).offset(all ? 0 : page * per);
   const [{ n }] = await db.select({ n: sql3`count(*)`.mapWith(Number) }).from(stockKeys).innerJoin(catalogItems, eq8(stockKeys.itemId, catalogItems.id)).where(where);
   const cats = (await db.selectDistinct({ c: catalogItems.category }).from(catalogItems)).map((r) => r.c).sort();
+  const counts = await keyCounts(and4(conds[0], conds[1]));
   if (all) await db.insert(auditLogs).values({ type: "CATALOG", item: "Stocked keys", admin: me, note: `Exported ${rows.length} key(s)${cat ? ` from ${cat}` : ""}${q ? ` matching "${q}"` : ""}` });
-  return json({ total: n, page, per, cats, keys: rows.map((k) => ({ id: k.id, value: k.value, cat: k.cat, prod: k.prod, tier: k.tier, addedBy: k.addedBy, addedAt: manilaTime(k.createdAt) })) });
+  return json({ total: n, page, per, cats, counts, keys: rows.map((k) => ({ id: k.id, value: k.value, cat: k.cat, prod: k.prod, tier: k.tier, addedBy: k.addedBy, addedAt: manilaTime(k.createdAt) })) });
 }
 async function handleKeyEdit(req, me) {
   const b = await req.json().catch(() => ({}));
@@ -6564,7 +6570,7 @@ async function gwEndedMessage(g, count, m, claimed, claimOn) {
   const open = claimOn ? ws.filter((w) => !has(w) && due(w)) : [], done = ws.filter(has).length;
   const times = [...new Set(open.map(due))].sort((a, b) => a - b);
   const out = [`Ended <t:${unix(g.endedAt || now)}:f> \u00B7 ${count} ${count === 1 ? "entry" : "entries"}`, "---"];
-  if (!ws.length) out.push("### No winner", await tx("gw_none"));
+  if (!ws.length) out.push("### No winner", m.skipped ? "Nobody who joined still has the role for this giveaway." : await tx("gw_none"));
   else {
     out.push(`### ${ws.length === 1 ? "Winner" : `${ws.length} winners`}`);
     ws.forEach((w, k) => out.push(`${ws.length > 1 ? `${k + 1}. ` : ""}<@${w}>${!claimOn ? "" : has(w) ? " \u00B7 **Claimed**" : due(w) ? ` \u00B7 Not claimed yet${times.length > 1 ? `, until <t:${due(w)}:t>` : ""}` : ""}`));
@@ -6694,7 +6700,7 @@ async function gwAnnounceMessage(g, meta, ping) {
   const guild = await shopGuildId(), a = meta.announce, on = g.status === "running", allow = meta.allow || [];
   const lines = [`**${g.prize}**`];
   if (on) lines.push(`Ends <t:${unix(g.endsAt)}:R> \u00B7 ${g.winners} winner${g.winners === 1 ? "" : "s"}`, `Who can join: ${allow.length ? allow.map((r) => `<@&${r}>`).join(" ") : "Everyone"}`);
-  else lines.push((g.winnerIds || []).length ? `Congratulations to ${g.winnerIds.map((w) => `<@${w}>`).join(" ")}!` : "Nobody joined this time.");
+  else lines.push((g.winnerIds || []).length ? `Congratulations to ${g.winnerIds.map((w) => `<@${w}>`).join(" ")}!` : meta.skipped ? "Nobody who joined still has the role for it." : "Nobody joined this time.");
   const all = ping && a.ping === "everyone", role = ping && isId2(a.ping) ? a.ping : null;
   return {
     content: all ? "@everyone" : role ? `<@&${role}>` : "",
@@ -6722,6 +6728,28 @@ function pickWinners(ids, n) {
   while (pool.length && out.length < n) out.push(pool.splice(randomBytes3(4).readUInt32BE(0) % pool.length, 1)[0]);
   return out;
 }
+// Role-only giveaways: a picked winner must still have an allowed role (and none of the blocked ones), and still be in the server.
+// The first 10 are asked one by one, then the member list is read once, so a big draw stays within Cloudflare's limit.
+// If Discord doesn't answer, the person counts as allowed.
+async function gwPick(g, meta, ids, n) {
+  const allow = [...meta.allow || [], ...g.requiredRoleId ? [g.requiredRoleId] : []], deny = meta.deny || [];
+  if (!allow.length && !deny.length) return { won: pickWinners(ids, n), out: 0 };
+  const guild = await shopGuildId(), won = [];
+  let out = 0, asked = 0, list = null;
+  for (const u of pickWinners(ids, ids.length)) {
+    if (won.length >= n) break;
+    let r = null;
+    if (asked++ < 10) r = await discordGet(`/guilds/${guild}/members/${u}`).catch(() => null);
+    else {
+      if (!list) { const a = await discordGet(`/guilds/${guild}/members?limit=1000`).catch(() => null); list = new Map((a?.status === 200 && Array.isArray(a.data) ? a.data : []).map((x) => [String(x.user?.id), x])); }
+      if (list.has(u)) r = { status: 200, data: list.get(u) }; else if (list.size && list.size < 1000) r = { status: 404 };
+    }
+    const mine = r?.status === 200 ? (r.data.roles || []).map(String) : null;
+    if (r?.status === 404 || mine && (allow.length && !allow.some((x) => mine.includes(x)) || deny.some((x) => mine.includes(x)))) { out++; continue; }
+    won.push(u);
+  }
+  return { won, out };
+}
 async function endGiveaway(id, by, reroll = false) {
   const [g] = await db.select().from(giveaways).where(eq8(giveaways.id, id)).limit(1);
   if (!g) throw new HttpError(404, "That giveaway no longer exists.");
@@ -6735,23 +6763,24 @@ async function endGiveaway(id, by, reroll = false) {
   }
   const meta = await gwMeta(id);
   const entries = await db.select({ userId: giveawayEntries.userId }).from(giveawayEntries).where(eq8(giveawayEntries.giveawayId, id));
-  const winnerIds = pickWinners(entries.map((e) => e.userId), g.winners);
+  const { won: winnerIds, out: skipped } = await gwPick(g, meta, entries.map((e) => e.userId), g.winners);
   const until = new Date(Date.now() + meta.claimHours * 36e5).toISOString();
   for (const w of winnerIds) meta.deadlines[w] = until;
+  if (skipped) meta.skipped = skipped;
   meta.past = [...new Set([...meta.past, ...winnerIds])];
   await gwMetaSave(id, meta);
   const [row] = await db.update(giveaways).set({ status: "ended", winnerIds, endedAt: /* @__PURE__ */ new Date() }).where(eq8(giveaways.id, id)).returning();
   await gwRefresh(row);
   await gwAnnounceEdit(row, meta);
   if (winnerIds.length) await gwWinPost(row, meta, winnerIds);
-  await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${g.prize}`, admin: by, note: "Ended" });
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${g.prize}`, admin: by, note: skipped ? `Ended. ${skipped} skipped, they no longer have the role` : "Ended" });
   return row;
 }
 // Swap some winners for new ones picked from the other entrants (never someone who already won this giveaway).
 async function gwReplace(g, meta, out, why, by) {
   const entries = await db.select({ userId: giveawayEntries.userId }).from(giveawayEntries).where(eq8(giveawayEntries.giveawayId, g.id));
   const taken = new Set([...meta.past, ...g.winnerIds || []]);
-  const fresh = pickWinners(entries.map((e) => e.userId).filter((u) => !taken.has(u)), out.length);
+  const { won: fresh } = await gwPick(g, meta, entries.map((e) => e.userId).filter((u) => !taken.has(u)), out.length);
   const until = new Date(Date.now() + meta.claimHours * 36e5).toISOString();
   const winnerIds = (g.winnerIds || []).filter((w) => !out.includes(w)).concat(fresh);
   for (const w of out) delete meta.deadlines[w];
@@ -6764,7 +6793,7 @@ async function gwReplace(g, meta, out, why, by) {
   await gwAnnounceEdit(row, meta);
   const reason = out.map((w) => `<@${w}>`).join(", ") + ` ${why}.`;
   if (fresh.length) await gwWinPost(row, meta, fresh, reason);
-  else await discordSend("POST", `/channels/${g.channelId}/messages`, { embeds: [{ title: "No new winner", description: `**${g.prize}**\nEveryone who joined has already been picked.\n---\n-# ${reason}`, color: 0x4e5058 }], allowed_mentions: { parse: [] }, ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {} });
+  else await discordSend("POST", `/channels/${g.channelId}/messages`, { embeds: [{ title: "No new winner", description: `**${g.prize}**\nNobody else who joined can win it.\n---\n-# ${reason}`, color: 0x4e5058 }], allowed_mentions: { parse: [] }, ...g.messageId ? { message_reference: { message_id: g.messageId, fail_if_not_exists: false } } : {} });
   await db.insert(auditLogs).values({ type: "CATALOG", item: `Giveaway: ${g.prize}`, admin: by, note: `Rerolled ${out.length}: ${why}` });
   return { row, fresh };
 }
@@ -7445,7 +7474,7 @@ async function getMany(keys) {
   return Object.fromEntries(keys.map((k) => [k, map.has(k) ? map.get(k) : null]));
 }
 var parseJson = (raw, fb) => { try { const v = JSON.parse(raw || ""); return v && typeof v === "object" ? v : fb; } catch { return fb; } };
-var ASSET_V = "107";
+var ASSET_V = "108";
 var asset90 = (p) => `${siteUrl()}/assets/${p}?v=${ASSET_V}`;
 var GREEN90 = 0x5cf0b5, AMBER90 = 0xffb547, GREY90 = 0x949ba4, PINK90 = 0xf47fff;
 var btn90 = (label, custom_id, style = 2, disabled = false) => ({ type: 2, style, label: cut(label, 80), custom_id, ...disabled ? { disabled: true } : {} });
@@ -8675,7 +8704,7 @@ var NEED_CH = [
   ["vouch_channel_id", "Vouches", "vouches", "Shop", "member", "What customers say"],
   ["ticket_channel_checkout", "Order tickets", "tickets", "Support", "member", "Orders, questions, concerns and warranty"],
   ["boost_panel_channel_id", "Boost rewards", "server-boosts", "Community", "member", "Boost the server, get a reward code"],
-  ["chat_channel_id", "Community chat", "chat", "Community", "member", "The bot sends a DM to members who mention staff who can't reply right now"],
+  ["chat_channel_id", "Community chat", "chat", "Community", "member", "Where giveaways can also be announced"],
   ["staff_orders_channel_id", "Staff orders", "staff-orders", "Staff", "staff", "Every order, one step at a time"]
 ];
 // [setting, when members get it, role to make, colour, mentionable]

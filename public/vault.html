@@ -43,7 +43,7 @@
       gap: 12px; margin-bottom: 28px;
     }
     .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
-    .brand .mk{width:30px;height:30px;flex:none;background:currentColor;-webkit-mask:url(/assets/logo.png?v=107) center/contain no-repeat;mask:url(/assets/logo.png?v=107) center/contain no-repeat}
+    .brand .mk{width:30px;height:30px;flex:none;background:currentColor;-webkit-mask:url(/assets/logo.png?v=108) center/contain no-repeat;mask:url(/assets/logo.png?v=108) center/contain no-repeat}
     .brand .tag { font-family: Inter, system-ui, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); border: 1px solid rgba(111,211,255,.35); padding: 2px 8px; border-radius: 999px; }
     .clock { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 
@@ -71,8 +71,7 @@
     /* Form */
     label {
       display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px;
-      font-weight: 500; text-transform: uppercase; letter-spacing: .06em;
-    }
+      font-weight: 500;  }
     select, input, textarea {
       width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
       padding: 10px 12px; border-radius: 9px; font: inherit; font-size: 13px; margin-bottom: 14px; outline: none;
@@ -115,7 +114,7 @@
       margin-top: 18px; background: var(--bg); border: 1px solid var(--border-strong);
       border-radius: 6px; padding: 14px; font-size: 13px;
     }
-    .confirm-title { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 10px; font-weight: 500; }
+    .confirm-title { font-size: 11px;  color: var(--muted); margin-bottom: 10px; font-weight: 500; }
 
     /* Ticket feed */
     .feed { display: flex; flex-direction: column; gap: 18px; max-height: 600px; overflow-y: auto; }
@@ -133,12 +132,12 @@
     }
     .embed-title { font-family: var(--display); font-weight: 600; font-size: 14px; }
     .embed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
-    .embed-grid span { color: var(--muted); display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+    .embed-grid span { color: var(--muted); display: block; font-size: 11px;  margin-bottom: 2px; }
     .embed-grid strong { font-weight: 500; }
     .embed-grid.g3 { grid-template-columns: repeat(3, 1fr); }
     @media (max-width: 760px) { .embed-grid.g3 { grid-template-columns: 1fr 1fr; } }
     .preview-warn { border: 1px solid rgba(255,181,71,.45); background: rgba(255,181,71,.07); color: var(--text); border-radius: 10px; padding: 10px 14px; font-size: 12.5px; margin-bottom: 16px; }
-    .key-row { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    .key-row { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px;  }
     .key-row button { flex: 0 0 auto; padding: 4px 10px; font-size: 12px; text-transform: none; letter-spacing: 0; }
     pre.key-box {
       background: var(--surface); border: 1px solid var(--border); padding: 10px 12px; border-radius: 6px;
@@ -151,7 +150,7 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th {
       text-align: left; font-size: 11px; font-weight: 500; color: var(--muted);
-      text-transform: uppercase; letter-spacing: .06em; padding: 0 12px 10px 0; border-bottom: 1px solid var(--border);
+       padding: 0 12px 10px 0; border-bottom: 1px solid var(--border);
     }
     td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
     tr:last-child td { border-bottom: none; }
@@ -237,7 +236,7 @@
     .wa-pop-it .tx { margin-top: 5px; color: var(--muted); }
     .wa-pop-it .miss { font-style: italic; }
     .wa-tiers { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 8px; }
-    .wa-tiers h6 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .wa-tiers h6 { margin: 0 0 6px; font-size: 12px;  color: var(--muted); }
     .wa-tiers h6 .sub { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
     .wa-ed.wa-tier { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
     .wa-ed.wa-tier > b { width: 110px; flex: none; }
@@ -388,7 +387,7 @@
     .dpv-ping { color: #c9cdfb; background: rgba(88,101,242,.3); border-radius: 3px; padding: 0 2px; font-weight: 500; }
     .dpv-content { margin: 0 0 6px 40px; font-size: 14px; }
     .dpv-auth { font-size: 14px; font-weight: 700; color: #dbdee1; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
-    .dpv-auth::before { content: ""; width: 20px; height: 20px; background: url(/assets/logo-sm.png?v=107) center/contain no-repeat; }
+    .dpv-auth::before { content: ""; width: 20px; height: 20px; background: url(/assets/logo-sm.png?v=108) center/contain no-repeat; }
     .dpv-t { font-weight: 800; font-size: 24px; line-height: 1.25; margin-bottom: 8px; }
     .dpv-d p { margin: 0 0 8px; } .dpv-sm { font-size: 12px; color: #949ba4; margin-top: 4px; }
     .dpv-thumb { float: right; width: 80px; height: 80px; object-fit: cover; border-radius: 6px; margin-left: 12px; }
@@ -404,7 +403,7 @@
     /* preview mimics Discord's dark theme */
     .dpv { background: #313338; border-radius: 10px; padding: 16px; color: #dbdee1; font-family: "gg sans", "Noto Sans", Inter, sans-serif; font-size: 14px; line-height: 1.4; }
     .dpv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .dpv-ava { width: 32px; height: 32px; border-radius: 50%; background: url(/assets/logo-sm.png?v=107) center/70% no-repeat #0A0E16; }
+    .dpv-ava { width: 32px; height: 32px; border-radius: 50%; background: url(/assets/logo-sm.png?v=108) center/70% no-repeat #0A0E16; }
     .dpv-name { color: #f2f3f5; font-weight: 600; }
     .dpv-app { background: #5865f2; color: #fff; font-size: 10px; font-weight: 600; padding: 1px 4px; border-radius: 3px; }
     .dpv-box { background: #2b2d31; border: 1px solid #3f4147; border-radius: 8px; padding: 16px; margin-left: 40px; border-left-width: 4px; }
@@ -500,7 +499,7 @@
     .st.in { color: var(--ok); } .st.out { color: var(--danger); } .st.always { color: var(--accent); } .st.hid { color: var(--faint); }
     .ip-body { padding: 4px 14px 14px 62px; }
     .tt { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 12px; }
-    .tt th { font-size: 10.5px; font-weight: 500; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+    .tt th { font-size: 10.5px; font-weight: 500; color: var(--faint);  text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); }
     .tt td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
     .tt tr:last-child td { border-bottom: none; }
     .tt tr.off td { opacity: .55; }
@@ -794,7 +793,7 @@
     .fold-btn svg { width: 16px; height: 16px; transition: transform .2s; }
     .st-card.fold:not(.shut) .fold-btn svg { transform: rotate(180deg); }
     .pg-head { margin: 0 0 22px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
-    .pg-crumb { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+    .pg-crumb { font-size: 11.5px; font-weight: 600; color: var(--accent); margin-bottom: 6px; }
     .pg-head h1 { font-family: var(--display); font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
     .pg-head p { color: var(--muted); margin-top: 6px; max-width: 70ch; }
     @media (max-width: 1023px) {
@@ -832,14 +831,11 @@
     @media (max-width: 1023px) { .st-index { top: 61px; } }
     /* Discord settings: section menu + one section at a time */
     .sd-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
-    .sd-menu.st-index { position: sticky; top: 16px; flex-direction: column; flex-wrap: nowrap; gap: 2px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-    .sd-menu.st-index a { border: 0; border-radius: 8px; background: none; padding: 9px 12px; font-size: 13.5px; }
-    .sd-menu.st-index a:hover { background: var(--raised); }
-    .sd-menu.st-index a.on { background: rgba(111,211,255,.1); color: var(--text); box-shadow: inset 2px 0 0 #6fd3ff; }
+    .sd-menu.st-index { position: sticky; top: 16px; flex-wrap: nowrap; background: none; }
     .sd-page > .sd-grp:first-child { margin-top: 0; }
     .sd-page section.fold > .st-card-h .fold-btn { display: none; }
-    @media (max-width: 1023px) { .sd-layout { grid-template-columns: 1fr; gap: 12px; } .sd-menu.st-index { position: sticky; top: 61px; flex-direction: row; flex-wrap: wrap; z-index: 5; } .sd-menu.st-index a.on { box-shadow: inset 0 -2px 0 #6fd3ff; } }
-    .st-sub { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 14px 0 8px; }
+    @media (max-width: 1023px) { .sd-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; } .sd-menu.st-index { position: static; } .sd-menu.st-index a.on { box-shadow: inset 0 -2px 0 #6fd3ff; } }
+    .st-sub { font-size: 12px; font-weight: 600; color: var(--faint); margin: 14px 0 8px; }
     .st-card-h + .st-sub { margin-top: 0; }
     /* Category banners */
     .bn-box { width: min(560px, 100%); }
@@ -927,7 +923,7 @@
     .gw-when { grid-template-columns: 90px 1fr !important; } #gw-txt textarea { font-family: inherit; font-size: 13px; }
     .gw-txt { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 14px 0; } .gw-txt summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     .logo-bottom .dpv-auth { display: none; }
-    .logo-bottom .dpv-box::after { content: "seershop"; display: block; margin-top: 12px; padding: 10px 0 0 21px; border-top: 1px solid #4e5058; font-size: 12px; font-weight: 700; color: #949ba4; background: url(/assets/logo-sm.png?v=107) 0 calc(100% - 1px) / 16px no-repeat; }
+    .logo-bottom .dpv-box::after { content: "seershop"; display: block; margin-top: 12px; padding: 10px 0 0 21px; border-top: 1px solid #4e5058; font-size: 12px; font-weight: 700; color: #949ba4; background: url(/assets/logo-sm.png?v=108) 0 calc(100% - 1px) / 16px no-repeat; }
     .lp-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 0 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
     .bt-pv { margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: #2b2d31; color: #dbdee1; font-size: 13.5px; line-height: 1.45; }
     .pn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
@@ -991,18 +987,18 @@
     .wa-row .check-row { margin: 0; font-size: 12.5px; }
     .wa-row.cat .wa-name { font-weight: 600; } .wa-row:not(.cat) .wa-name { padding-left: 34px; color: var(--muted); }
     .wa-row .tog { margin-right: 6px; }
-    .wa-hd { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); border-top: 0; }
+    .wa-hd { font-size: 11.5px;  color: var(--faint); border-top: 0; }
     @media (max-width: 760px) { .wa-row { grid-template-columns: 1fr 90px; } .wa-row input[type=text] { grid-column: 1 / -1; } .wa-hd { display: none; } }
     .ip-stock { font-size: 11.5px; border-radius: 999px; padding: 1px 9px; border: 1px solid var(--border-strong); color: var(--muted); white-space: nowrap; font-family: var(--mono); }
     .ip-stock.good { color: var(--ok); border-color: rgba(92,240,181,.4); } .ip-stock.low { color: #fbbf24; border-color: rgba(251,191,36,.45); } .ip-stock.out { color: var(--danger); border-color: rgba(255,107,107,.45); }
     .ov-top { display: grid; gap: 6px; } .ov-top button { display: grid; grid-template-columns: 26px 32px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
     .ov-top button:hover { border-color: var(--border-strong); } .ov-top .rk { font-family: var(--display); font-weight: 700; color: var(--faint); text-align: center; } .ov-top .rk.g1 { color: #F2C46D; } .ov-top .rk.g2 { color: #C9CED8; } .ov-top .rk.g3 { color: #D08B5B; }
     .ov-top small { color: var(--muted); font-size: 12px; } .ov-top b.mono { font-family: var(--mono); }
-    .pn-group { grid-column: 1 / -1; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 0; }
+    .pn-group { grid-column: 1 / -1; font-size: 12px;  color: var(--muted); margin: 10px 0 0; }
     .pn-where { font-size: 12px; color: var(--muted); } .pn-where b { color: var(--text); font-weight: 600; } .pn-where .miss { color: #fbbf24; }
     .lay { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
     .lay > div { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surface); }
-    .lay h5 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+    .lay h5 { font-size: 11.5px;  color: var(--muted); margin-bottom: 6px; }
     .lay p { font-size: 13px; margin: 0 0 7px; } .lay p b { display: block; font-weight: 600; } .lay p span { display: block; color: var(--muted); font-size: 12px; }
     .lay .ok { color: var(--ok); } .lay .no { color: var(--faint); }
     .wl-grid { display: grid; grid-template-columns: 1fr 300px; gap: 18px; align-items: start; }
@@ -1054,7 +1050,7 @@
     .pf-tab { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
     .pf-r { display: grid; grid-template-columns: 28px minmax(0, 2fr) minmax(0, 1fr) 90px 90px; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border); cursor: pointer; }
     .pf-r small { display: block; }
-    .pf-hd { border-top: 0; background: var(--raised); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); cursor: default; }
+    .pf-hd { border-top: 0; background: var(--raised); font-size: 11.5px;  color: var(--muted); cursor: default; }
     @media (max-width: 700px) { .pf-r { grid-template-columns: 28px 1fr 80px 80px; } .pf-r > span:nth-child(3) { display: none; } }
     .cu-keys { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
     .cu-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
@@ -1065,7 +1061,7 @@
     .ky-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     @media (max-width: 760px) { .ky-given .ky-r { grid-template-columns: 1fr; } .ky-acts { justify-content: flex-start; } }
     .ky-r { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(160px, 2fr) minmax(140px, 1.2fr) 70px; gap: 10px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--border); }
-    .ky-hd { border-top: 0; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; background: rgba(255,255,255,.02); }
+    .ky-hd { border-top: 0; color: var(--muted); font-size: 11.5px;  background: rgba(255,255,255,.02); }
     .ky-grp { padding: 9px 12px 5px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; background: rgba(111,211,255,.03); }
     .ky-grp b { color: var(--text); margin-left: 4px; }
     .ky-v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; word-break: break-all; color: var(--text); }
@@ -1082,7 +1078,7 @@
     .wt-tab { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 13px; }
     .wt-r { display: grid; grid-template-columns: 1fr 110px 90px; gap: 8px; padding: 7px 12px; border-top: 1px solid var(--border); align-items: center; }
     .wt-r:first-child { border-top: 0; }
-    .wt-hd { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; background: rgba(255,255,255,.02); }
+    .wt-hd { color: var(--muted); font-size: 11.5px;  background: rgba(255,255,255,.02); }
     .wt-r small { color: var(--muted); }
     @media (max-width: 700px) { .wt-grid { grid-template-columns: 1fr; } .wt-wheel { max-width: 260px; margin: 0 auto; } }
     .wl-t { font-family: var(--display); font-weight: 700; font-size: 17px; } .wl-s { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
@@ -1091,7 +1087,7 @@
     .wl-row input, .wl-row select { margin: 0; padding: 7px 8px; font-size: 13px; }
     .wl-row input[type=color] { padding: 2px; height: 34px; width: 38px; }
     .wl-ch { display: flex; align-items: center; gap: 4px; } .wl-ch small { color: var(--muted); font-size: 11px; min-width: 38px; }
-    .wl-hd { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); border-top: 0; }
+    .wl-hd { font-size: 11px;  color: var(--faint); border-top: 0; }
     @media (max-width: 900px) { .wl-row { grid-template-columns: 38px 1fr 90px 34px; } .wl-row > :nth-child(n+4):not(:last-child) { grid-column: span 1; } .wl-hd { display: none; } }
     .ly-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } @media (max-width: 900px) { .ly-two { grid-template-columns: 1fr; } }
     .ly-prize { display: grid; grid-template-columns: 96px repeat(4, minmax(70px, 1fr)); gap: 6px; } .ly-prize input, .ly-prize select { margin: 0; padding: 7px 8px; font-size: 13px; }
@@ -1118,7 +1114,7 @@
     .wa-cat { border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; background: var(--surface); overflow: hidden; }
     .wa-cat header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; } .wa-cat header b { font-size: 15px; } .wa-cat header .sub { margin-left: auto; }
     .wa-cat.open header { border-bottom: 1px solid var(--border); background: var(--raised); }
-    .wa-body { padding: 12px 14px 14px; } .wa-body h5 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 4px 0 8px; }
+    .wa-body { padding: 12px 14px 14px; } .wa-body h5 { font-size: 11.5px;  color: var(--muted); margin: 4px 0 8px; }
     .wa-crule { padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: 12px; margin-bottom: 14px; }
     .wa-prod { border-top: 1px solid var(--border); padding: 10px 0; } .wa-ph { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
     .wa-ed { display: grid; grid-template-columns: 130px auto 1fr; gap: 10px; align-items: start; } .wa-ed textarea { margin: 0; font-size: 13px; font-family: inherit; min-height: 38px; }
@@ -1149,7 +1145,7 @@
     .cu-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 16px; }
     .cu-stats div { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surface); }
     .cu-stats small { display: block; color: var(--muted); font-size: 11.5px; } .cu-stats b { font-family: var(--display); font-size: 18px; }
-    .cu-sec { margin-bottom: 16px; } .cu-sec h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 8px; }
+    .cu-sec { margin-bottom: 16px; } .cu-sec h4 { font-size: 12px;  color: var(--muted); margin-bottom: 8px; }
     .cu-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; background: var(--surface); }
     .cu-x { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--faint); cursor: pointer; margin-left: 2px; }
     .cu-x svg { width: 14px; height: 14px; }
@@ -1272,8 +1268,131 @@
     .v9-box[data-type="text"]:empty, .drag-voice .v9-box[data-type="voice"]:empty { border: 1px dashed var(--border-strong); border-radius: 10px; padding: 11px 12px; color: var(--muted); font-size: 12.5px; margin: 4px 0; } .v9-box[data-type="text"]:empty::before, .drag-voice .v9-box[data-type="voice"]:empty::before { content: "Drop a channel here"; }
     .faq-it { position: relative; } .faq-it > .grip { position: absolute; left: 6px; top: 1px; z-index: 1; } .faq-it > .fold-h { padding-left: 42px; }
     .v9-bad { color: #ff9a8b; font-style: normal; font-weight: 600; }
+    /* ===== v108: one layout for every page. List first, forms on their own page, categories on the left, 8 rows per page ===== */
+    label { font-size: 14px; color: var(--text); font-weight: 500; text-transform: none; letter-spacing: 0; margin-bottom: 7px; }
+    select, input, textarea { padding: 10px 13px; font-size: 14.5px; line-height: 1.45; border-color: var(--border-strong); margin-bottom: 18px; }
+    textarea { font-size: 14.5px; font-family: inherit; line-height: 1.55; }
+    select { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A9B9D3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; background-size: 15px; padding-right: 34px; text-overflow: ellipsis; }
+    input[type=checkbox] { width: 17px; height: 17px; padding: 0; margin: 0; flex: none; accent-color: var(--accent); }
+    input[type=color] { padding: 4px; }
+    .check-row { font-size: 14px; color: var(--text); gap: 10px; }
+    button.btn, a.btn { padding: 10px 17px; font-size: 14px; font-weight: 600; border-radius: 9px; }
+    button.btn-sm, a.btn-sm, .tk-acts a.btn { padding: 7px 13px; font-size: 13px; font-weight: 600; border-radius: 8px; }
+    .hint, .sub { font-size: 13px; line-height: 1.5; } .hint { margin: -8px 0 18px; }
+    .panel { padding: 24px; }
+    .panel-title { font-size: 17px; margin-bottom: 20px; align-items: center; } .panel-title small { font-size: 13px; }
+    .st-card { margin-bottom: 20px; } .st-card-h { margin-bottom: 18px; } .st-card-h .ic { display: none; } .st-card-h h3, .v9-h h3 { font-size: 17px; } .st-card-h p { font-size: 13.5px; margin-top: 3px; }
+    .v9 .panel { margin-bottom: 20px; } .v9-h { margin-bottom: 16px; } .v9-note { font-size: 14px; margin-bottom: 18px; } .v9-grid, .edit-grid { column-gap: 20px; } .v9-acts { margin-top: 6px; gap: 10px; }
+    .st-sub { text-transform: none !important; letter-spacing: 0 !important; font-size: 15px !important; color: var(--text) !important; font-weight: 600; margin: 24px 0 14px; }
+    th, .tt th, .ky-hd, .embed-grid span, .confirm-title, .key-row, .wa-tiers h6 { text-transform: none; letter-spacing: 0; font-size: 13px; }
+    .grid-2, .v9-two, .tk-grid, .dc-editor { gap: 24px; } .grid-2 { grid-template-columns: minmax(0, 460px) minmax(0, 1fr); }
+    @media (max-width: 1100px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } }
+    .seg { margin-bottom: 20px; border-color: var(--border-strong); } .seg button { font-size: 14px; padding: 8px 14px; } .seg button small { font-size: 13px; margin-left: 7px; }
+    .stat { padding: 16px 18px; } .stat b { font-size: 21px; font-family: var(--display); } .stat span { font-size: 13px; } .inv-stats { gap: 14px; margin-bottom: 20px; }
+    .badge, .stx, .tagx, .tagp, .ost { font-size: 12px; letter-spacing: 0; padding: 2px 8px; border-radius: 6px; font-weight: 500; }
+    .chip { font-size: 13px; padding: 5px 12px; } .chips { margin: -8px 0 18px; gap: 8px; }
+    .fmt button { height: 32px; } .kv > div { padding: 11px 16px; font-size: 14px; } .empty { font-size: 14px; }
+    .st-save { padding: 14px 18px; margin-top: 0; } .st-save .btn { min-width: 200px; }
+    .fold:not(.panel) { background: none; border-color: var(--border); margin-bottom: 14px; } .fold-h { font-size: 14.5px; padding: 14px 16px; } .fold-b { padding: 4px 16px 16px; }
+
+    /* Rows: one clean list with lines, not a box around every row */
+    .co-row, .code-item, .tk-row, .dc-item, .cu-row, .bl-row, .ov-row { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; margin: 0; }
+    .co-row:first-child, .code-item:first-child, .tk-row:first-child, .dc-item:first-child, .cu-row:first-child, .bl-row:first-child, .ov-row:first-child { border-top: 0; }
+    .co-row:hover, .code-item:hover, .tk-row:hover, .dc-item:hover, .cu-row:hover { background: rgba(255,255,255,.018); }
+    .panel.plain { padding: 0; border: 0; background: none; } [data-dsec="warranty"] > section { margin-top: 0 !important; }
+    .co-head { padding: 15px 6px; font-size: 14.5px; gap: 14px; } @media (min-width: 761px) { .co-head, #tab-logs .co-head { grid-template-columns: auto minmax(0, 1fr) auto minmax(150px, auto); } .co-head > :nth-child(4) { justify-self: start; } #tab-logs .co-head { grid-template-columns: auto minmax(0, 1fr) auto auto; } } .co-head .ref { font-size: 13.5px; } .co-head .who, .co-head .sub { font-size: 13px; }
+    .co-body { border-top: 0; padding: 0 6px 20px 42px; } .co-line { font-size: 14px; padding: 11px 0; }
+    .code-item { padding: 16px 6px; gap: 6px 16px; } .code-item .cd { font-size: 15px; } .code-acts { gap: 8px; }
+    .dc-list, .cu-list, .bl-list, .ov-todo { gap: 0; margin: 0; } .cu-row { padding: 14px 6px; gap: 14px; font-size: 14.5px; } .cu-row small { font-size: 13px; margin-top: 2px; } .bl-row { padding: 14px 6px; font-size: 14.5px; }
+    .tk-row { padding: 14px 12px; } .tk-row.on { background: var(--raised); border-radius: 10px; border-color: transparent; } .tk-row .t1 { font-size: 14px; } .tk-row .t2 { font-size: 13px; margin-top: 5px; }
+    .v9-row { padding: 14px 0; gap: 12px; } .v9-row > p { font-size: 14.5px; } .v9-row > p small { font-size: 13px; margin-top: 3px; }
+    .ic { background: none; margin-bottom: 0; } .ic-head { min-height: 60px; padding: 14px 18px; } .ip-head { font-size: 14px; padding: 13px 18px; } .ip-meta, .ic-meta, .ip-st { font-size: 13px; }
+    .cu-line { padding: 13px 4px !important; font-size: 14px; }
+    .list-foot { margin-top: 18px; padding-top: 2px; } .list-foot > .sub { font-size: 14px; }
+    .pgr { gap: 6px; } .pgr .btn { min-width: 38px; height: 38px; padding: 0 12px; font-weight: 500; font-size: 14px; border-color: transparent; color: var(--muted); } .pgr .btn:first-child, .pgr .btn:last-child { border-color: var(--border-strong); color: var(--text); } .pgr .btn.on { background: var(--raised); color: var(--text); border-color: var(--border-strong); }
+
+    .disp-mode, .lp-row .seg, .bt-bar .seg, #we-dev, .lk-prev-h .seg { margin: 0 !important; } .hint a, .sub a, .hc-list a { color: var(--accent); }
+    .ly-two { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; } .ly-prize { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important; gap: 0 14px !important; } .ly-prize > div { min-width: 0; } .ly-prize select, .ly-prize input { width: 100% !important; }
+    .cal-btn { margin-bottom: 18px; min-height: 43px; font-size: 14.5px; border-color: var(--border-strong); border-radius: 9px; background: var(--bg); white-space: nowrap; overflow: hidden; } .g3x.when { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); }
+    .side9 .dpv-btns { margin-left: 0; } .rs-row { grid-template-columns: minmax(66px, 1fr) auto 104px auto; } .rs-row > :first-child { white-space: nowrap; }
+    .ly-pr { display: flex !important; flex-wrap: wrap; gap: 8px 12px; padding: 18px 0 6px; } .ly-pr > input { width: 110px; } .ly-pr > .ly-prize { order: 5; flex: 1 1 100%; } .ly-pr > .btn { margin-left: auto; } .ly-pr > .sub { display: inline !important; }
+    .cu-line { border: 0; border-top: 1px solid var(--border); border-radius: 0; margin: 0; background: none; gap: 14px; } .cu-line:first-of-type { border-top: 0; } .cu-line > span:first-child { flex: 1; min-width: 0; } .cu-line small { font-size: 13px; margin-top: 2px; } .cu-sec h4 { font-size: 15px; color: var(--text); font-weight: 600; } .cu-line .cu-tags { align-items: center; gap: 12px; } #cu-oneview .cu-sec > h4 { display: none; } #cu-oneview .cu-stats { margin-bottom: 26px; }
+    .wl-hd, .wa-hd, .ky-hd, .pf-hd, .wt-hd { font-size: 13px; color: var(--muted); }
+    /* A folded preview is only a small button above the page, so the page gets the full width */
+    .wl-grid:has(> .pv-off), .lk-grid:has(> .pv-off), .dc-editor:has(> .pv-off), .cc-wrap:has(> .pv-off), .we-grid:has(> .pv-off) { grid-template-columns: minmax(0, 1fr) !important; gap: 0; } .wl-grid > .pv-off, .lk-grid > .pv-off, .dc-editor > .pv-off, .cc-wrap > .pv-off { order: -1; position: static !important; justify-self: end; margin-bottom: -38px; z-index: 2; } .dc-editor > .pv-off, .cc-wrap > .pv-off { margin-bottom: 4px; }
+    .pv-off > .pv-tog { width: auto; margin: 0; padding: 7px 13px; border-style: solid; font-size: 13px; font-weight: 600; }
+    .v9-tabs, .pn-tabs { gap: 26px !important; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); margin: 0 0 22px !important; } .v9-tabs button, .pn-tabs button, .v9-tabs button.on, .pn-tabs button.on { flex: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 2px 0 12px; font-size: 14.5px; font-weight: 500; } .v9-tabs button.on, .pn-tabs button.on { color: var(--text); border-color: var(--accent); } .pn-tabs i { font-size: 13px; opacity: .7; }
+    .v9-q { padding: 16px 18px 4px; margin-bottom: 14px; } .v9-q input:not([type=checkbox]), .v9-q select { margin-bottom: 12px; } .v9-q .duo { gap: 16px; } .v9-q .duo label { margin-bottom: 12px; } .v9-q .top { margin-bottom: 12px; } .v9-q .top b { font-size: 14px; }
+
+    /* Filters above a list: plain tabs with the count beside them */
+    #co-filter, #log-types, #tk-status, #dl-filter, .seg.bar { background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0; gap: 26px; margin: 0 0 18px !important; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: 1 1 100% !important; }
+    #co-filter button, #log-types button, #tk-status button, #dl-filter button, .seg.bar button { flex: none; padding: 2px 0 12px; border-radius: 0; border-bottom: 2px solid transparent; font-size: 14.5px; font-weight: 500; }
+    #co-filter button.on, #log-types button.on, #tk-status button.on, #dl-filter button.on, .seg.bar button.on { background: none; box-shadow: none; border-color: var(--accent); }
+    .log-tools { gap: 14px; margin-bottom: 16px; } .log-tools input:not([type=checkbox]) { width: auto; flex: 1; min-width: 200px; margin: 0; } .log-tools select { width: 200px; margin: 0; flex: none; }
+
+    /* Heading of a list with its main button */
+    .lh { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 20px; } .lh h2 { font-family: var(--display); font-size: 20px; font-weight: 600; letter-spacing: -.01em; margin: 0; } .lh .btn { flex: none; }
+    .lh small { color: var(--muted); font-size: 14px; font-weight: 400; margin-left: 8px; }
+    .bk { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--muted); font: 500 14px Inter, system-ui, sans-serif; padding: 4px 0; margin: 0 0 12px; cursor: pointer; } .bk:hover { color: var(--text); } .bk::before { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+    [data-lf]:not([data-view]) > :not([data-v~="list"]), [data-lf][data-view="list"] > :not([data-v~="list"]), [data-lf][data-view="form"] > :not([data-v~="form"]), [data-lf][data-view="one"] > :not([data-v~="one"]) { display: none !important; }
+
+    /* Categories on the left of what they show */
+    .sn:not(.hidden) { display: grid; grid-template-columns: 216px minmax(0, 1fr); column-gap: 28px; row-gap: 0; align-items: start; grid-auto-rows: max-content; }
+    .sn > * { grid-column: 2 !important; min-width: 0; } .sn > .cat-nav { grid-column: 1 !important; grid-row: 1 / span 40; position: sticky; top: 20px; } .sn > .sn-off, .sn-off { display: none !important; }
+    .cat-nav { display: grid; gap: 4px; } .cat-nav button, .sd-menu a { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 500 14.5px/1.35 Inter, system-ui, sans-serif; padding: 11px 14px; text-align: left; cursor: pointer; }
+    .cat-nav button:hover, .sd-menu a:hover { color: var(--text); background: rgba(255,255,255,.03); } .cat-nav button.on, .sd-menu a.on { background: var(--raised); color: var(--text); } .cat-nav i { font-style: normal; color: var(--faint); font-size: 14px; }
+    .cat-nav h6 { font: 500 13px Inter, system-ui, sans-serif; color: var(--faint); margin: 14px 14px 4px; }
+    .sec-tabs { display: flex; gap: 26px; border-bottom: 1px solid var(--border); margin: 0 0 20px; overflow-x: auto; scrollbar-width: none; } .sec-tabs button { flex: none; border: 0; background: none; color: var(--muted); font: 500 14.5px Inter, system-ui, sans-serif; padding: 2px 0 12px; margin: 0 0 -1px; border-bottom: 2px solid transparent; cursor: pointer; } .sec-tabs button.on { color: var(--text); border-color: var(--accent); } .sec-tabs i { font-style: normal; color: var(--faint); margin-left: 7px; }
+    .rs-page.sn > section { margin: 0 0 20px !important; }
+    .sd-layout { gap: 28px; } .sd-menu { display: grid; gap: 4px; padding: 0; } .sd-menu a { border: 0; }
+
+    /* Tables: giveaways, posts, messages, keys */
+    .tb-w { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+    .tb { width: 100%; font-size: 14.5px; } .tb th { padding: 14px 20px; font-size: 13px; } .tb td { padding: 15px 20px; vertical-align: middle; } .tb td b { font-weight: 600; } .tb td small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; } .tb .r { text-align: right; } .tb .m { color: var(--muted); } .tb td.act { width: 1%; white-space: nowrap; text-align: right; } .tb td.act .btn + .btn { margin-left: 8px; } .tb tr[onclick] { cursor: pointer; } .tb tbody tr[onclick]:hover { background: rgba(255,255,255,.018); }
+    .dot { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; } .dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; } .dot.g::before { background: var(--ok); } .dot.y::before { background: #ffb547; } .dot.d::before { background: var(--danger); } .dot.b::before { background: var(--accent); }
+    .tb .mk9 { font-family: var(--mono); font-size: 13.5px; overflow-wrap: anywhere; }
+
+    /* Forms in clear parts */
+    .fp { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; } .fp.one { grid-template-columns: minmax(0, 780px); }
+    .fc { padding: 0; } .fc > section, .fc .fs { padding: 24px 24px 6px; border-bottom: 1px solid var(--border); } .fc h3 { font-family: var(--display); font-size: 16px; font-weight: 600; margin: 0 0 18px; }
+    .fc .end { display: flex; justify-content: flex-end; gap: 12px; padding: 18px 24px; } .fc .end .btn { flex: none; }
+    .g2, .g3x { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; } .g3x { grid-template-columns: repeat(3, minmax(0, 1fr)); } .g2 > .full, .g3x > .full { grid-column: 1 / -1; }
+    .fp .side9 { position: sticky; top: 20px; } .fp .side9 .panel { padding: 20px; } .fp .side9 .dpv-box { margin-left: 0; }
+    .fc .seg.two { padding: 3px; height: 43px; margin-bottom: 18px; } .fc .seg.two button { padding: 0 10px; }
+    .fc details { border: 0; padding: 0; margin: 0; } .fc details summary { cursor: pointer; font: 600 16px var(--display); padding: 0 0 18px; list-style: none; display: flex; justify-content: space-between; } .fc details summary::-webkit-details-marker { display: none; } .fc details summary::after { content: "Edit"; font: 600 13px Inter, sans-serif; color: var(--accent); } .fc details[open] summary::after { content: "Close"; }
+
+    /* Role picker: a dropdown with ticks */
+    .rp { position: relative; margin-bottom: 18px; } .rp-b { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: 100%; min-height: 43px; padding: 6px 36px 6px 13px; margin: 0; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A9B9D3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center / 15px; color: var(--faint); font: 400 14.5px Inter, system-ui, sans-serif; text-align: left; cursor: pointer; }
+    .rp-b span { background: var(--raised); border: 1px solid var(--border-strong); color: var(--text); border-radius: 7px; padding: 2px 9px; font-size: 13.5px; }
+    .rp-p { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); max-height: 300px; overflow: auto; background: var(--raised); border: 1px solid var(--border-strong); border-radius: 11px; padding: 6px; box-shadow: 0 18px 44px rgba(0,0,0,.55); } .rp:not(.open) .rp-p { display: none; }
+    .rp-p label { display: flex; align-items: center; gap: 11px; margin: 0; padding: 10px 11px; border-radius: 8px; cursor: pointer; font-weight: 400; } .rp-p label:hover, .rp-p label:has(input:focus-visible) { background: rgba(255,255,255,.05); } .rp-p small { margin-left: auto; color: var(--muted); }
+
+    /* Home */
+    .ov-tiles { gap: 16px; margin-bottom: 24px; } .ov-tiles > * { padding: 18px 20px !important; } .ov-acts9 { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 24px; } .ov-acts9 .ov-act { width: auto; flex: none; margin: 0; padding: 10px 16px; font-size: 14px; }
+    .ov-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 24px; align-items: start; } .ov-row { padding: 14px 4px; font-size: 14.5px; } .ov-row:hover { background: rgba(255,255,255,.02); } .ov-h { font-size: 14px; margin: 24px 0 4px; }
+    .ov-top button { padding: 12px 4px !important; border: 0 !important; border-top: 1px solid var(--border) !important; border-radius: 0 !important; background: none !important; } .ov-top button:first-child { border-top: 0 !important; } .ov-top small { display: block; } .ov-log { padding: 13px 4px !important; font-size: 14px !important; }
+    .wa-prod { padding: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; margin: 0; } .wa-prod:first-child { border-top: 0; } .wa-prod .wa-ph { padding: 14px 4px; margin: 0; font-size: 14.5px; } .wa-prod .wa-ph .btn { margin-left: auto; } .wa-prod .wa-in { padding: 0 4px 22px; }
+    .rs-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; } .rs-prod { padding: 16px 18px; } .rs-row { font-size: 14px; padding: 8px 0; } .rs-row input { font-size: 14px; } .rs-tools input { margin: 0; }
+    .pn-tabs { gap: 8px; margin-bottom: 20px; }
+    .tt input, .tt select { font-size: 13.5px; padding: 5px 9px; } .tt select { padding-right: 28px; background-position: right 8px center; } .fg-head input, .fi input, .kl-row input, .tier-row input, .tier-row select, .ky-bar input, .ky-bar select, .bt-bar input, .tk-bar input, .tk-bar select, .cu-top input, .bl-add input { margin-bottom: 0; } #ed-tiers .tier-row input, #ed-tiers .tier-row select { margin-bottom: 10px; }
+    .cu-top, .bl-add { gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 1180px) { .fp { grid-template-columns: minmax(0, 1fr); } .fp .side9 { position: static; } }
+    @media (max-width: 1023px) {
+      .sn:not(.hidden) { grid-template-columns: minmax(0, 1fr); } .sn > *, .sn > .cat-nav { grid-column: 1 !important; } .sn > .cat-nav { grid-row: auto; position: static; margin-bottom: 18px; }
+      .cat-nav, .sd-menu { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; scrollbar-width: none; margin-inline: -14px; padding: 0 14px 2px; } .cat-nav button, .sd-menu a { width: auto; flex: none; border: 1px solid var(--border); padding: 9px 14px; font-size: 14px; } .cat-nav h6 { display: none; }
+      .ov-pair { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 900px) { .st-save, .ed-save, .dc-save { bottom: calc(62px + env(safe-area-inset-bottom)) !important; } }
+    @media (max-width: 760px) {
+      .hc { flex-wrap: wrap; } .hc > div:not(.hc-i) { min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
+      .panel { padding: 18px 16px; } .fc { padding: 0; } .fc > section, .fc .fs { padding: 20px 16px 4px; } .fc .end { padding: 16px; } .g2, .g3x, .g3x.when { grid-template-columns: minmax(0, 1fr); } input, select, textarea, .rp-b { font-size: 16px; }
+      .tb-w { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; } .tb, .tb tbody { display: block; } .tb thead { display: none; } .tb tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 15px 2px; border-bottom: 1px solid var(--border); } .tb td { display: block; padding: 0; border: 0; } .tb td:first-child { grid-column: 1; } .tb td.act { grid-column: 2; grid-row: 1; width: auto; } .tb td.st9 { grid-column: 1 / -1; } .tb td.wide { grid-column: 1 / -1; } .tb td.nop { display: none; }
+      .tb.k9 td.act { grid-column: 1 / -1; grid-row: auto; text-align: left; white-space: normal; }
+      .lh h2 { font-size: 18px; } .co-body { padding-left: 6px; } .list-foot { justify-content: center; } .log-tools select, .log-tools input:not([type=checkbox]) { width: 100%; flex: 1 1 100%; } .code-item { grid-template-columns: minmax(0, 1fr); }
+      .pgr .btn { min-width: 34px; padding: 0 10px; }
+    }
 </style>
-  <link rel="icon" type="image/png" href="/assets/favicon.png?v=107">
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=108">
 </head>
 <body>
   <div id="login" class="login-overlay hidden">
@@ -1640,10 +1759,15 @@
         <b>This is a preview, not the live site.</b>
         <div class="sub" style="margin-top:4px">Discord sends button and menu clicks to the live site only. Messages posted from here show up in Discord, but their buttons and menus reply "This button isn't active anymore" until this version is published. Messages posted here are also saved only in the preview, so the live Vault can't update them, keep them sticky or delete them. After publishing, delete them in Discord and post them again from the live Vault.</div>
       </div>
-      <div class="panel" style="margin-bottom:20px">
-        <div class="panel-title"><span id="dc-list-t">Posts &amp; drafts</span><span style="display:flex;gap:10px;align-items:center"><small id="dc-count"></small><button type="button" class="btn btn-sm btn-primary" onclick="dcMode === 'products' ? newMessage('products') : navGo('d-panels')">New post</button></span></div>
-        <div id="dc-list" class="dc-list"></div>
+      <div data-lf="post" data-view="list">
+      <div data-v="list">
+        <div class="lh"><h2><span id="dc-list-t">Your posts</span><small id="dc-count"></small></h2><button type="button" class="btn btn-primary" onclick="dcMode === 'products' ? newMessage('products') : navGo('d-panels')">New post</button></div>
+        <div class="seg bar" id="dc-f"></div>
+        <div class="log-tools"><input id="dc-q" type="search" placeholder="Search a post or channel" autocomplete="off" oninput="PGN.post=1;renderMsgList()" /></div>
+        <div id="dc-list"></div>
       </div>
+      <div data-v="form">
+      <button type="button" class="bk" id="dc-bk" onclick="lfShow('post','list');renderMsgList()">All posts</button>
       <div class="panel" id="dc-form-wrap">
           <div class="panel-title"><span id="dc-title">New post</span><span class="dc-top"><small id="dc-status"></small></span></div>
           <div id="dc-tabs" class="hidden"></div>
@@ -1798,17 +1922,19 @@
             </div>
           </div>
       </div>
-      </div>
+      </div></div></div>
 
       <div data-dsec="panels" class="hidden">
         <div class="panel">
-          <div class="panel-title"><span>Templates</span><small>Pick one to edit it before posting</small></div>
-          <div class="lp-row"><div><b>Logo line on every bot message</b><div class="sub">Changing this also moves it on recent posts, within about 30 minutes.</div></div>
-            <div class="seg" role="group" aria-label="Logo line position"><button type="button" data-lp="top" onclick="logoPlace('top')">Top</button><button type="button" data-lp="bottom" onclick="logoPlace('bottom')">Bottom</button></div></div>
+          <div class="panel-title"><span>Ready-made posts</span><small>Pick one to edit it before posting</small></div>
           <div class="pn-tabs" id="pn-tabs" role="group" aria-label="Template groups"></div>
           <div class="pn-grid" id="pn-grid"></div>
         </div>
-        <details class="panel lay-box"><summary><span>Suggested server layout</span><small id="pn-lay-n"></small></summary>
+        <div class="panel" style="margin-top:20px">
+          <div class="lp-row" style="border:0;margin:0;padding:0"><div><b>Logo line on every bot message</b><div class="sub">Changing this also moves it on recent posts, within about 30 minutes.</div></div>
+            <div class="seg" role="group" aria-label="Logo line position"><button type="button" data-lp="top" onclick="logoPlace('top')">Top</button><button type="button" data-lp="bottom" onclick="logoPlace('bottom')">Bottom</button></div></div>
+        </div>
+        <details class="panel lay-box" style="margin-top:20px"><summary><span>Suggested server layout</span><small id="pn-lay-n"></small></summary>
           <div class="hint" style="margin:10px 0 14px">A tick means your server already has a channel like it. Make the others in Discord, then the templates choose them for you.</div>
           <div class="lay" id="pn-layout"></div>
         </details>
@@ -1817,13 +1943,13 @@
       <div data-dsec="commands" class="hidden">
         <section class="panel st-card" id="sdc-cmdpage">
           <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg></span><div><h3>Slash commands</h3><p>What members can type in the server. They update by themselves after each deploy and save.</p></div></div>
-          <h4 class="st-sub" style="display:flex;align-items:center;gap:10px">Built-in commands <button type="button" class="btn btn-sm btn-primary" id="bi-save" onclick="biSave()" disabled style="margin-left:auto">Save commands</button></h4>
+          <div data-cm="in">
           <div class="hint" style="margin:0 0 8px">Change what each command says in Discord, make it staff-only, or switch it off. Your own commands are further down.</div>
           <div class="cmd-list" id="sd-cmds"></div>
-          <h4 class="st-sub">Staff commands</h4>
+          </div><div data-cm="staff">
           <div class="hint" style="margin:0 0 8px">Members never see these. Staff with Manage Messages see them; to allow another role, go to Discord, Server Settings, Integrations, your bot.</div>
           <div class="cmd-list" id="sd-cmds-staff"></div>
-          <h4 class="st-sub">Your own commands</h4>
+          </div><div data-cm="own">
           <div class="hint" style="margin:0 0 10px">Make a command that replies with your own message, like <code>/payment</code> for payment methods or <code>/rules</code>. The preview shows exactly what members see.</div>
           <div class="cc-list" id="cc-list"></div>
           <div class="cc-wrap hidden" id="cc-wrap">
@@ -1847,79 +1973,83 @@
             <div class="cc-prev" data-pv="command"><div class="sub" style="margin:0 0 6px">Live preview</div><div class="dpv" id="cc-preview"></div></div>
           </div>
           <div class="btn-row" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn btn-sm" onclick="ccNew()">New command</button><button type="button" class="btn btn-sm btn-danger hidden" id="cc-del" onclick="ccDelete()">Delete this command</button><span style="flex:1"></span><button type="button" class="btn btn-sm btn-primary" id="btn-cc" onclick="ccSave()">Save commands</button></div>
+          </div><div data-cm="save" class="v9-acts" style="margin:18px 0 0"><button type="button" class="btn btn-primary" id="bi-save" onclick="biSave()" disabled>Save commands</button></div>
           <div class="hint" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px">Commands not showing in Discord? <button type="button" class="btn btn-sm" id="btn-cmds" onclick="syncCmds()">Update commands now</button></div>
         </section>
       </div>
 
       <div data-dsec="giveaways" class="hidden">
-        <div class="grid-2">
-          <form class="panel" onsubmit="gwCreate(event)">
-            <div class="panel-title"><span id="gw-h">New giveaway</span><small id="gw-hs"></small></div>
-            <div class="gw-lock" data-gwnew><label>Prize from the shop (optional)</label>
-            <div class="edit-grid g3 gw-pick">
-              <div><select id="gw-cat" onchange="gwPickCat()" aria-label="Category"></select></div>
-              <div><select id="gw-prod" onchange="gwPickProd()" aria-label="Product"></select></div>
-              <div><select id="gw-tier" onchange="gwPickTier()" aria-label="Tier"></select></div>
-            </div></div>
-            <label for="gw-prize">Prize</label>
-            <input id="gw-prize" type="text" maxlength="200" placeholder="Discord Nitro 1 Month" autocomplete="off" oninput="clearTimeout(window.__gwT);window.__gwT=setTimeout(gwBanner,250)" />
-            <div data-gwrun><label for="gw-desc">Description (optional)</label>
-            <textarea id="gw-desc" rows="3" maxlength="2000" oninput="gwPv()" data-fmt style="font-family:inherit;font-size:13px" placeholder="Press Enter to join. Winners are picked at random."></textarea>
-            </div>
-            <div data-gwnew><label for="gw-ch">Channel</label>
-            <select id="gw-ch"></select></div>
-            <div data-gwrun>
-            <div class="edit-grid gw-when">
-              <div><label for="gw-n">Winners</label><input id="gw-n" type="number" min="1" max="20" value="1" oninput="gwBanner()" /></div>
-              <div><label for="gw-end">Ends</label><input id="gw-end" type="datetime-local" /></div>
-            </div>
-            <div class="chips">
-              <button type="button" class="chip" onclick="gwIn(1)">1 hour</button><button type="button" class="chip" onclick="gwIn(24)">1 day</button>
-              <button type="button" class="chip" onclick="gwIn(72)">3 days</button><button type="button" class="chip" onclick="gwIn(168)">7 days</button>
-            </div></div>
-            <label for="gw-claim">Winners must claim within</label>
-            <div class="gw-inline"><input id="gw-claim" type="number" min="1" max="72" value="12" oninput="gwPv()" /><span>hours, or the prize is rerolled</span></div>
-            <div class="sub hidden" id="gw-claim-h">Changing this moves the deadline of winners who haven't claimed yet.</div>
-            <div data-gwrun><label>Who can join</label>
-            <div class="seg" role="tablist" style="margin-bottom:8px"><button type="button" class="on" data-gwa="all" onclick="gwAccess('all')">Everyone</button><button type="button" data-gwa="roles" onclick="gwAccess('roles')">Only certain roles</button></div>
-            <div id="gw-allow" class="gw-roles hidden"></div>
-            <label>Can't join <span class="sub" style="text-transform:none;letter-spacing:0">(optional)</span></label>
-            <div id="gw-deny" class="gw-roles gw-deny"></div>
-            <div class="hint">Members with a role you tick here can't enter, even if they have an allowed role. The giveaway shows who can and can't join, so the channel can stay public.</div>
-            <label>Roles to ping</label>
-            <div id="gw-roles" class="gw-roles"></div>
-            <label class="check-row"><input id="gw-notify" type="checkbox" checked onchange="gwPv()" /> Notify these roles</label>
-            <div class="hint">The roles show inside the giveaway box. Discord only sends a notification when the ping is in the message text, so with this on the ping also sits just above the box.</div>
-            </div>
-            <div data-gwnew><label for="gw-ac">Also announce it in</label>
-              <div class="edit-grid"><div><select id="gw-ac" onchange="gwAnnUI()"></select></div><div><select id="gw-ap" aria-label="Who to ping in the announcement" onchange="gwAnnUI()"></select></div></div>
-              <div class="sub" id="gw-an-h" style="margin:-4px 0 12px"></div></div>
-            <details class="gw-txt" id="gw-txt"><summary>Texts when it ends <span class="sub">(optional)</span></summary>
-              <div class="sub" style="margin:8px 0 12px">Leave a box empty to use the usual text. You can write <code>{prize}</code>, <code>{winners}</code> and <code>{count}</code>.</div>
+       <div data-lf="gw" data-view="list">
+        <div data-v="list">
+          <div class="lh"><h2>Giveaways</h2><button type="button" class="btn btn-primary" onclick="gwNew()">New giveaway</button></div>
+          <div class="seg bar" id="gw-f"></div>
+          <div class="log-tools"><input id="gw-q" type="search" placeholder="Search a prize or winner" autocomplete="off" oninput="PGN.gw=1;renderGiveaways()" /><select id="gw-s" aria-label="Sort" onchange="PGN.gw=1;renderGiveaways()"><option value="new">Newest first</option><option value="end">Ending soon first</option><option value="ent">Most entries first</option></select></div>
+          <div id="gw-list"></div>
+        </div>
+        <div data-v="one" id="gw-one"></div>
+        <div data-v="form">
+          <button type="button" class="bk" onclick="gwBack()">All giveaways</button>
+          <div class="lh"><h2><span id="gw-h">New giveaway</span><small id="gw-hs"></small></h2></div>
+          <div class="fp">
+          <form class="panel fc" onsubmit="gwCreate(event)">
+            <section><h3>Prize</h3>
+              <div class="g3x" data-gwnew>
+                <div><label for="gw-cat">Category (optional)</label><select id="gw-cat" onchange="gwPickCat()"></select></div>
+                <div><label for="gw-prod">Product</label><select id="gw-prod" onchange="gwPickProd()"></select></div>
+                <div><label for="gw-tier">Tier</label><select id="gw-tier" onchange="gwPickTier()"></select></div>
+              </div>
+              <label for="gw-prize">Prize name</label>
+              <input id="gw-prize" type="text" maxlength="200" placeholder="Discord Nitro 1 Month" autocomplete="off" oninput="gwPv()" />
+              <div data-gwrun><label for="gw-desc">Description (optional)</label>
+              <textarea id="gw-desc" rows="3" maxlength="2000" oninput="gwPv()" data-fmt placeholder="Press Enter to join. Winners are picked at random."></textarea></div>
+            </section>
+            <section><h3>Winners and time</h3>
+              <div class="g3x when">
+                <div data-gwrun><label for="gw-n">Winners</label><input id="gw-n" type="number" min="1" max="20" value="1" oninput="gwPv()" /></div>
+                <div data-gwrun><label for="gw-end">Ends</label><input id="gw-end" type="datetime-local" /></div>
+                <div><label for="gw-claim">Hours to claim</label><input id="gw-claim" type="number" min="1" max="72" value="12" oninput="gwPv()" /></div>
+              </div>
+              <div class="chips" data-gwrun>
+                <button type="button" class="chip" onclick="gwIn(1)">1 hour</button><button type="button" class="chip" onclick="gwIn(24)">1 day</button>
+                <button type="button" class="chip" onclick="gwIn(72)">3 days</button><button type="button" class="chip" onclick="gwIn(168)">7 days</button>
+              </div>
+              <div class="hint hidden" id="gw-claim-h">Changing this moves the deadline of winners who haven't claimed yet.</div>
+            </section>
+            <section data-gwrun><h3>Who can join</h3>
+              <div class="g2">
+                <div><label>Open to</label><div class="seg two" role="tablist"><button type="button" class="on" data-gwa="all" onclick="gwAccess('all')">Everyone</button><button type="button" data-gwa="roles" onclick="gwAccess('roles')">Certain roles</button></div></div>
+                <div id="gw-allow-w" class="hidden"><label>Roles that can join</label><div id="gw-allow" class="rp"></div></div>
+                <div><label>Can't join (optional)</label><div id="gw-deny" class="rp"></div></div>
+              </div>
+              <p class="sub" style="margin:-4px 0 18px">Roles are checked when someone joins, and again when winners are picked.</p>
+            </section>
+            <section data-gwrun><h3>Where it's posted</h3>
+              <div class="g2">
+                <div data-gwnew><label for="gw-ch">Channel</label><select id="gw-ch"></select></div>
+                <div><label>Roles to notify (up to 5)</label><div id="gw-roles" class="rp"></div></div>
+                <div data-gwnew><label for="gw-ac">Also announce it in</label><select id="gw-ac" onchange="gwAnnUI()"></select></div>
+                <div data-gwnew><label for="gw-ap">Who to ping there</label><select id="gw-ap" onchange="gwAnnUI()"></select></div>
+              </div>
+              <div class="sub" id="gw-an-h" style="margin:-4px 0 16px" data-gwnew></div>
+              <label class="check-row"><input id="gw-notify" type="checkbox" checked onchange="gwPv()" /> Send a notification to the roles above</label>
+            </section>
+            <section><details id="gw-txt"><summary>Texts when it ends (optional)</summary>
+              <p class="sub" style="margin:0 0 16px">Leave a box empty to use the usual text. You can write <code>{prize}</code>, <code>{winners}</code> and <code>{count}</code>.</p>
               <label for="gw-wt">Winners post: title</label><input id="gw-wt" type="text" maxlength="150" placeholder="We have {count} winners" autocomplete="off" oninput="gwPvTab('win')" />
               <label for="gw-wm">Winners post: message</label><textarea id="gw-wm" rows="2" maxlength="1000" data-fmt placeholder="Congratulations! You won **{prize}**." oninput="gwPvTab('win')"></textarea>
               <label for="gw-wh">Winners post: how to claim</label><textarea id="gw-wh" rows="3" maxlength="1000" data-fmt placeholder="1. Press **Claim prize**&#10;2. A private ticket opens for you&#10;3. Staff hand out your prize there" oninput="gwPvTab('win')"></textarea>
               <label for="gw-et">Ended post: extra note</label><textarea id="gw-et" rows="2" maxlength="1000" data-fmt placeholder="Thanks for joining! The next giveaway is on Friday." oninput="gwPvTab('ended')"></textarea>
-            </details>
-            <label for="gw-bg">Banner</label>
-            <select id="gw-bg" onchange="gwBanner()"><option value="keep" hidden disabled>Keep the current one</option><option value="dark" selected>Blue flames, dark</option><option value="light">Blue flames, light</option><option value="own">My own picture…</option><option value="none">No banner</option></select>
-            <div class="sub hidden" id="gw-bg-h" style="margin-top:-6px">The banner still shows the old prize or number of winners. Choose a style above to redraw it.</div>
-            <canvas id="gw-cv" width="1600" height="640" class="np-cv" aria-label="Giveaway banner preview"></canvas>
-            <button id="btn-gw" class="btn btn-primary" type="submit" style="width:100%;margin-top:14px">Post giveaway</button>
-            <button id="btn-gw-x" class="btn hidden" type="button" style="width:100%;margin-top:8px" onclick="gwEditStop()">Stop editing</button>
+            </details></section>
+            <div class="end"><button class="btn" type="button" onclick="gwBack()">Cancel</button><button id="btn-gw" class="btn btn-primary" type="submit">Post giveaway</button></div>
           </form>
-          <div class="gw-side">
-            <div class="panel">
-              <div class="panel-title"><span>Preview</span></div>
-              <div class="seg" role="tablist" style="margin-bottom:12px"><button type="button" class="on" data-gwp="post" onclick="gwPvTab('post')">Giveaway post</button><button type="button" data-gwp="win" onclick="gwPvTab('win')">Winners</button><button type="button" data-gwp="ended" onclick="gwPvTab('ended')">Ended</button><button type="button" data-gwp="reroll" onclick="gwPvTab('reroll')">Not claimed</button></div>
-              <div id="gw-pv" class="dc-preview"></div>
-            </div>
-            <div class="panel">
-              <div class="panel-title"><span>Giveaways</span></div>
-              <div id="gw-list"></div>
-            </div>
+          <div class="side9"><div class="panel">
+            <label for="gw-pvs">How it looks in Discord</label>
+            <select id="gw-pvs" onchange="gwPvTab(this.value)"><option value="post">Giveaway post</option><option value="win">Winners post</option><option value="ended">After it ends</option><option value="reroll">When someone didn't claim</option></select>
+            <div id="gw-pv" class="dc-preview"></div>
+          </div></div>
           </div>
         </div>
+       </div>
       </div>
 
       <div data-dsec="settings" class="hidden">
@@ -2065,7 +2195,7 @@
               <label for="wa-note">Note at the top of the list</label>
               <textarea id="wa-note" rows="2" maxlength="300" placeholder="Leave empty for no note" oninput="waPreview()"></textarea>
               <label for="wa-pv-prod">Product</label><select id="wa-pv-prod" onchange="waPreview()"></select>
-              <div class="hint" style="margin-top:10px">Where each part comes from:<br>• <b>Days</b>: the rules below (tier → product → category → default).<br>• <b>What's covered</b>: a tier's or product's text below, else the product's own Warranty text (<button type="button" class="link-btn" onclick="waEditProductText()">Inventory → Edit product</button>), else the category's, else the default.</div>
+              <div class="hint" style="margin-top:10px">Where each part comes from:<br>• <b>Days</b>: the rules by category (tier → product → category → default).<br>• <b>What's covered</b>: a tier's or product's text in those rules, else the product's own Warranty text (<button type="button" class="link-btn" onclick="waEditProductText()">Inventory → Edit product</button>), else the category's, else the default.</div>
               <button type="button" class="btn btn-sm" style="margin-top:10px" onclick="waFocusRule()">Edit this product's rules</button>
             </div>
             <div class="wa-co-prev" id="wa-pv"></div>
@@ -2085,8 +2215,8 @@
           <div class="hint">Use a staff-only text channel, like <b>#warranty-claims</b>. Each claim is a private thread only the customer and staff can see.</div>
         </section>
         <section class="panel st-card" style="margin-top:16px">
-          <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/></svg></span><div><h3>Warranty by category</h3><p class="sub">Each category has its own rule, and each product inside it can have its own. Empty = use the rule above it. Shown in each product's details on the website.</p></div><button type="button" class="btn btn-sm" style="margin-left:auto" onclick="waAll()">Expand / collapse all</button></div>
-          <input id="wa-q" type="search" placeholder="Search category or product" oninput="waRender()" style="margin-bottom:10px" />
+          <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/></svg></span><div><h3>Warranty by category</h3><p class="sub">Each category has its own rule, and each product inside it can have its own. Empty = use the rule above it. Shown in each product's details on the website.</p></div></div>
+          <input id="wa-q" type="search" placeholder="Search a product in every category" oninput="PGN.wa=1;waRender()" />
           <div id="wa-rules"></div>
         </section>
         <section class="panel st-card" style="margin-top:16px">
@@ -2119,9 +2249,17 @@
         <div id="co-orders"></div>
       </div>
 
-      <div class="grid-2 hidden" data-co="codes">
-        <div class="panel">
-          <div class="panel-title"><span id="cf-title">New discount code</span><button type="button" class="link-btn hidden" id="cf-cancel" onclick="codeForm(null)">Cancel edit</button></div>
+      <div class="hidden" data-co="codes"><div data-lf="code" data-view="list">
+        <div data-v="list">
+          <div class="lh"><h2>Discount codes</h2><button type="button" class="btn btn-primary" onclick="codeNew()">New code</button></div>
+          <div class="seg bar" id="cd-f"></div>
+          <div class="log-tools"><input id="cd-q" type="search" placeholder="Search a code" autocomplete="off" oninput="PGN.code=1;renderCodes()" /></div>
+          <div class="panel" style="padding:6px 20px"><div id="co-codes"></div></div><div id="cd-foot"></div>
+        </div>
+        <div data-v="form">
+          <button type="button" class="bk" onclick="codeForm(null)">All codes</button>
+          <div class="lh"><h2 id="cf-title">New discount code</h2></div>
+          <div class="fp one"><div class="panel">
           <form id="cf" onsubmit="saveCode(event)" oninput="cfSummary()" onchange="cfSummary()">
             <label for="cf-code">Code</label>
             <div class="in-row"><input id="cf-code" type="text" maxlength="24" autocomplete="off" placeholder="SUMMER10" style="text-transform:uppercase;font-family:var(--mono)" /><button type="button" class="btn btn-sm" onclick="cfGenerate()">Generate</button></div>
@@ -2151,14 +2289,11 @@
             </div>
             <label class="check-row"><input id="cf-active" type="checkbox" checked /> Active</label>
             <div class="sub-box" style="margin-top:4px;padding-top:12px"><div class="sub" id="cf-sum"></div></div>
-            <button id="btn-cf" class="btn btn-primary" type="submit" style="width:100%;margin-top:14px">Save code</button>
+            <div class="v9-acts" style="justify-content:flex-end;margin-top:20px"><button type="button" class="btn" onclick="codeForm(null)">Cancel</button><button id="btn-cf" class="btn btn-primary" type="submit">Save code</button></div>
           </form>
+          </div></div>
         </div>
-        <div class="panel">
-          <div class="panel-title"><span>Codes</span><small id="co-codes-n"></small></div>
-          <div id="co-codes"></div>
-        </div>
-      </div>
+      </div></div>
 
     </div>
 
@@ -2166,12 +2301,12 @@
     <!-- TAB: team (owner only) -->
     <div id="tab-overview" class="hidden">
       <div class="ov-tiles" id="ov-tiles"></div>
-      <div class="ov-grid">
-        <section class="panel"><div class="panel-title"><span>Needs your attention</span></div><div id="ov-todo" class="ov-todo"></div></section>
-        <section class="panel"><div class="panel-title"><span>Quick actions</span></div><div id="ov-acts" class="ov-acts"></div></section>
+      <div class="ov-acts9" id="ov-acts"></div>
+      <section class="panel"><div class="panel-title"><span>Needs your attention</span></div><div id="ov-todo" class="ov-todo"></div></section>
+      <div class="ov-pair">
+        <section class="panel" id="ov-topwrap"><div class="panel-title"><span>Top customers this month</span><button type="button" class="link-btn" onclick="navGo('customers')">All customers</button></div><div id="ov-top" class="ov-top"></div></section>
+        <section class="panel"><div class="panel-title"><span>Latest activity</span><button type="button" class="link-btn" onclick="SEC.logs='log';secGo('logs','log');navGo('logs')">See all</button></div><div id="ov-log"></div></section>
       </div>
-      <section class="panel" style="margin-top:20px" id="ov-topwrap"><div class="panel-title"><span>Top customers this month</span><button type="button" class="link-btn" onclick="navGo('customers')">All customers</button></div><div id="ov-top" class="ov-top"></div></section>
-      <section class="panel" style="margin-top:20px"><div class="panel-title"><span>Latest activity</span><button type="button" class="link-btn" onclick="navGo('logs')">See all</button></div><div id="ov-log"></div></section>
     </div>
 
     <div id="tab-tools" class="hidden v9"><div id="v9-page"></div></div>
@@ -2241,17 +2376,19 @@
       </section>
       <section class="panel st-card rs-prices">
         <div class="st-card-h"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13 13 20a2 2 0 0 1-3 0L3 13V3h10l7 7a2 2 0 0 1 0 3z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><div><h3>Reseller prices</h3><p>Leave a box empty to keep the normal price for that tier. Bundles keep their own price unless you set one.</p></div></div>
-        <div class="rs-tools"><input id="rs-q" type="search" placeholder="Search products" oninput="rsRender()" /><span class="sub" id="rs-count"></span>
+        <div class="rs-tools"><input id="rs-q" type="search" placeholder="Search products" oninput="PGN.rs=1;rsRender()" /><span class="sub" id="rs-count"></span>
           <span style="flex:1"></span><label class="sub" for="rs-pct">Fill empty boxes at</label><input id="rs-pct" type="number" min="1" max="99" value="15" style="width:70px" /><span class="sub">% off</span><button type="button" class="btn btn-sm" onclick="rsFill()">Fill</button></div>
-        <div id="rs-list" class="rs-list"></div>
+        <div id="rs-list" class="rs-list"></div><div id="rs-foot"></div>
       </section>
       <div class="st-save"><small>Changes apply to the next checkout.</small><button type="button" class="btn btn-primary" id="btn-rs" onclick="rsSave()">Save reseller settings</button></div>
     </div>
 
     <div id="tab-team" class="hidden">
-      <div class="grid-2">
-        <div class="panel">
-          <div class="panel-title"><span id="adm-title">Add an admin</span><button type="button" class="link-btn hidden" id="adm-cancel" onclick="admForm(null)">Cancel</button></div>
+      <div id="tm9">
+        <div data-lf="adm" data-view="list"><div data-v="form">
+        <button type="button" class="bk" onclick="admForm(null)">All admins</button>
+        <div class="lh"><h2 id="adm-title">Add an admin</h2></div>
+        <div class="fp one"><div class="panel">
           <form onsubmit="addAdmin(event)">
             <label for="adm-name">Username</label>
             <input id="adm-name" type="text" maxlength="40" autocomplete="off" autocapitalize="none" placeholder="helper1" />
@@ -2259,14 +2396,14 @@
             <input id="adm-pass" type="text" maxlength="200" autocomplete="new-password" placeholder="Share it with them privately" />
             <label>What they can do</label>
             <div class="perm-grid" id="adm-perms"></div>
-            <button id="btn-adm" class="btn btn-primary" type="submit" style="width:100%">Add admin</button>
+            <button id="btn-adm" class="btn btn-primary" type="submit" style="margin-top:8px">Add admin</button>
           </form>
           <div class="hint" style="margin-top:12px">Admins only see what you tick. Team and Settings are owner-only.</div>
-        </div>
-        <div class="panel">
-          <div class="panel-title"><span>Admins</span></div>
-          <div id="adm-list"></div>
-        </div>
+        </div></div></div>
+        <div data-v="list">
+          <div class="lh"><h2>Admins</h2><button type="button" class="btn btn-primary" onclick="admForm(null);lfShow('adm','form')">Add an admin</button></div>
+          <div class="tb-w"><div id="adm-list"></div></div>
+        </div></div>
         <div class="panel span-all">
           <div class="panel-title"><span>Your files</span></div>
           <div class="btn-row" style="flex-wrap:wrap">
@@ -2325,17 +2462,19 @@
         <button type="button" data-w="wheel" onclick="wSec('wheel')">Discount wheel</button>
       </div>
       <div data-wsec="keys" class="hidden">
-        <section class="panel st-card">
+        <section class="panel st-card plain">
           <div class="st-card-h"><div><h3><span id="ky-h">Stocked keys</span> <span class="sub" id="ky-total"></span></h3><p class="sub" id="ky-p">Every key and account still in stock, across all products. Only the owner can see this page.</p></div></div>
-          <div class="seg" role="tablist" style="margin-bottom:12px"><button type="button" class="on" data-kym="stock" onclick="kyMode('stock')">In stock</button><button type="button" data-kym="given" onclick="kyMode('given')">Given out</button></div>
-          <div class="ky-bar">
-            <select id="ky-cat" onchange="kyGo(0)"><option value="">All categories</option></select>
+          <div id="ky9"><div>
+          <div class="seg bar" role="tablist"><button type="button" class="on" data-kym="stock" onclick="kyMode('stock')">In stock</button><button type="button" data-kym="given" onclick="kyMode('given')">Given out</button></div>
+          <div class="log-tools">
+            <select id="ky-cat" class="hidden"><option value="">All categories</option></select>
             <input id="ky-q" type="search" placeholder="Search a key, product, tier, customer or transaction ID" oninput="clearTimeout(KY.t); KY.t = setTimeout(() => kyGo(0), 300)" />
             <label class="check-row" style="margin:0;white-space:nowrap"><input type="checkbox" id="ky-show" onchange="kyDraw()" /> Show keys</label>
-            <button type="button" class="btn btn-sm" onclick="kyExport()">Export CSV</button>
+            <button type="button" class="btn" style="flex:none" onclick="kyExport()">Export</button>
           </div>
           <div id="ky-list"></div>
-          <div class="ky-pg" id="ky-pg"></div>
+          <div id="ky-pg"></div>
+          </div></div>
         </section>
       </div>
       <div data-wsec="wheel" class="hidden">
@@ -2516,7 +2655,7 @@
     </div>
 
     <div id="tab-logs" class="hidden">
-      <div class="panel" style="margin-bottom:20px">
+      <div class="panel">
         <div class="panel-title"><span>Sales &amp; expenses</span><small id="fin-when"></small></div>
         <div class="seg" id="fin-range"></div>
         <div class="edit-grid hidden" id="fin-custom"><div><label for="fin-from">From</label><input id="fin-from" type="date" onchange="loadFinance()" /></div><div><label for="fin-to">To</label><input id="fin-to" type="date" onchange="loadFinance()" /></div></div>
@@ -2996,7 +3135,7 @@
       const img = new Image();
       img.onload = () => bannerLogoImage(img);
       img.onerror = () => toast("Couldn't load the shop logo.");
-      img.src = "assets/logo.png?v=107";
+      img.src = "assets/logo.png?v=108";
     }
     function bannerLogoToggle() { bnLogoShow = document.getElementById("bn-lshow").checked; bannerLogoPaint(); bannerDirty(); }
     function bannerLogoRemove() { bnLogo = null; bnLogoRm = true; bnLogoShow = false; bannerLogoPaint(); bannerDirty(); }
@@ -3225,7 +3364,7 @@
     async function navGo(k) {
       const it = navItems().find(x => x.k === k); if (!it) return;
       if (!histDepth && !routing) return histStep(() => navGo(k));
-      navClose(); await it.go(); syncNav(); window.scrollTo({ top: 0 });
+      navClose(); lfHome(); await it.go(); syncNav(); window.scrollTo({ top: 0 });
     }
     function navKey() {
       if (!document.getElementById("tab-edit").classList.contains("hidden") || !document.getElementById("tab-add").classList.contains("hidden")) return "stock";
@@ -3336,8 +3475,8 @@
         foldSet(c, !open.includes(c.dataset.fold), true);
       });
     }
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { tipsApply(); foldInit(); sdPagesInit(); });
-    else setTimeout(() => { tipsApply(); foldInit(); sdPagesInit(); }, 0);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { tipsApply(); foldInit(); sdPagesInit(); secInit(); });
+    else setTimeout(() => { tipsApply(); foldInit(); sdPagesInit(); secInit(); }, 0);
     addEventListener("keydown", e => { if (e.key === "Escape") navClose(); });
 
     // ---------- Selectors ----------
@@ -3632,7 +3771,7 @@
     };
     function invView(v) { inv.view = v; renderStockOverview(); } // filter: "" | "all" | "keys" | "out" | "noprice"
     const enc = encodeURIComponent;
-    const PER_PAGE = 10;
+    const PER_PAGE = 8;
     function invCats() { return [...new Set(S.summary.map(r => r.cat))]; }
     function invMatches(r) {
       const t = r.tierList || [];
@@ -3845,12 +3984,48 @@
         it.onpointerdown = start; it.classList.toggle("drag-row", !!o.whole);
       });
     }
+    // v108: the line under every list ("1 to 8 of 23" and the page buttons). Nothing shows when everything fits on one page.
+    function pageFoot(cur, total, go, mid = "") {
+      return total > PER_PAGE || mid ? `<div class="list-foot"><span class="sub">${(cur - 1) * PER_PAGE + 1} to ${Math.min(total, cur * PER_PAGE)} of ${total}</span>${mid}${pagerHTML(cur, Math.ceil(total / PER_PAGE), go)}</div>` : "";
+    }
+    // paged("name", list, redraw) cuts a list into pages and remembers the page: { rows, foot }.
+    const PGN = {}, PGF = {};
+    function paged(key, list, draw) {
+      PGF[key] = draw; const p = PGN[key] = Math.min(Math.max(1, PGN[key] || 1), Math.max(1, Math.ceil(list.length / PER_PAGE)));
+      return { rows: list.slice((p - 1) * PER_PAGE, p * PER_PAGE), foot: pageFoot(p, list.length, n => `pgGo('${key}',${n})`) };
+    }
+    function pgGo(key, n) { PGN[key] = n; PGF[key](); }
+    // Categories on the left. items: [key, label, count, elements it shows] or ["", "Small heading"].
+    const SEC = {}, SECR = {}, SECON = {};
+    function secNav(host, key, items, tabs) {
+      if (!host) return; const real = items.filter(x => x[0]); if (!real.some(x => x[0] === SEC[key])) SEC[key] = real[0][0];
+      let nav = host.querySelector(tabs ? ":scope > .sec-tabs" : ":scope > .cat-nav"); if (!nav) { nav = document.createElement("nav"); nav.className = tabs ? "sec-tabs" : "cat-nav"; host.prepend(nav); }
+      if (!tabs) host.classList.add("sn");
+      nav.innerHTML = items.map(([k, l, n]) => k ? `<button type="button" class="${k === SEC[key] ? "on" : ""}" data-k="${esc(k)}" onclick="secGo('${key}', this.dataset.k)"${k === SEC[key] ? ' aria-current="true"' : ""}><span>${esc(l)}</span>${n === "" || n == null ? "" : `<i>${n}</i>`}</button>` : `<h6>${esc(l)}</h6>`).join("");
+      const els = x => [].concat(x[3] || []).filter(Boolean); real.forEach(x => els(x).forEach(e => e.classList.add("sn-off"))); els(real.find(x => x[0] === SEC[key])).forEach(e => e.classList.remove("sn-off"));
+      SECR[key] = () => secNav(host, key, items, tabs); const on = nav.querySelector(".on"); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - 40;
+    }
+    function secGo(key, k) { SEC[key] = k; if (SECR[key]) SECR[key](); if (SECON[key]) SECON[key](k); const n = document.querySelector(".pg-head"); if (n && scrollY > n.offsetTop + n.offsetHeight) scrollTo({ top: n.offsetTop }); }
+    // A page with a list, and a form (or one item) that opens on its own.
+    function lfShow(id, view) { const el = document.querySelector(`[data-lf="${id}"]`); if (!el || el.dataset.view === view) return; el.dataset.view = view; scrollTo({ top: 0 }); }
+    const lfView = id => document.querySelector(`[data-lf="${id}"]`)?.dataset.view || "list", lfHome = () => document.querySelectorAll("[data-lf]").forEach(e => { e.dataset.view = "list"; });
+    // The pages that are always in the document get their categories once.
+    function secInit() {
+      const q = x => [...document.querySelectorAll(x)], g = x => document.getElementById(x);
+      const L = q("#tab-logs > .panel"); secNav(g("tab-logs"), "logs", [["log", "Activity log", "", L[1]], ["sales", "Sales and expenses", "", L[0]]]);
+      const T = q("#tm9 > *"); secNav(g("tm9"), "team", [["admins", "Admins", "", T[0]], ["files", "Your files", "", T[1]], ["fresh", "Start fresh", "", T[2]]]);
+      const Y = q("#tab-loyalty > section"); secNav(g("tab-loyalty"), "loyalty", [["ref", "Referrals", "", Y[0]], ["pts", "Points", "", Y[1]]]);
+      const W = q('[data-wsec="wheel"] .wl-grid > div:first-child > section'); secNav(W[0].parentElement, "wheel", [["set", "Settings", "", W[0]], ["slices", "Slices", "", W[1]], ["test", "Tester", "", W[2]], ["spins", "Recent spins", "", W[3]]], true);
+      const K = q('[data-wsec="look"] .lk-side > section'); secNav(K[0].parentElement, "look", [["theme", "Theme", "", K[0]], ["popup", "Sale pop-up", "", K[1]]], true);
+      const C = q("#sdc-cmdpage > [data-cm]"); secNav(g("sdc-cmdpage"), "cmds", [["in", "Built-in", "", [C[0], C[3]]], ["staff", "Staff", "", [C[1], C[3]]], ["own", "Your own", "", C[2]]], true);
+      const S9 = q('[data-wsec="settings"] > form, [data-wsec="settings"] > .panel'); S9.forEach(e => { e.style.maxWidth = "none"; e.style.margin = "0 0 20px"; });
+    }
     // Page buttons: Prev 1 2 3 Next. go(n) returns the onclick code for page n.
     function pagerHTML(cur, pages, go) {
       if (pages <= 1) return "";
       const nums = [];
       for (let i = 1; i <= pages; i++) if (i === 1 || i === pages || Math.abs(i - cur) <= 1) nums.push(i);
-      let h = `<div class="pgr"><button type="button" class="btn btn-sm" onclick="${go(cur - 1)}"${cur <= 1 ? " disabled" : ""}>Prev</button>`, last = 0;
+      let h = `<div class="pgr"><button type="button" class="btn btn-sm" onclick="${go(cur - 1)}"${cur <= 1 ? " disabled" : ""}>Previous</button>`, last = 0;
       for (const n of nums) { if (n - last > 1) h += `<span class="sub">…</span>`; h += `<button type="button" class="btn btn-sm${n === cur ? " on" : ""}" onclick="${go(n)}">${n}</button>`; last = n; }
       return h + `<button type="button" class="btn btn-sm" onclick="${go(cur + 1)}"${cur >= pages ? " disabled" : ""}>Next</button></div>`;
     }
@@ -4410,7 +4585,7 @@
           ${vShown.has(v.id) ? `<div class="co-body"><div class="kv" style="margin-top:8px">${[["Rating", v.stars + " / 5"], ["Customer", "@" + v.customer], ["User ID", v.userId], ["Product", v.item], ["Transaction ID", v.receipt], ["Posted", v.time]].filter(([, y]) => y && y !== "—").map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join("")}</div>
             <div class="sub" style="margin:10px 0;white-space:pre-line">${esc(v.review || "No written review.")}</div>
             <button class="btn btn-sm btn-danger" data-id="${v.id}" onclick="deleteVouch(this)">Remove vouch</button></div>` : ""}</div>`).join("") +
-        `<div class="list-foot"><span class="sub">${(vouchPage - 1) * PER_PAGE + 1}–${Math.min(vs.length, vouchPage * PER_PAGE)} of ${vs.length}</span>${pagerHTML(vouchPage, pages, n => `vouchPage=${n};renderVouches()`)}</div>`;
+        pageFoot(vouchPage, vs.length, n => `vouchPage=${n};renderVouches()`, undefined);
     }
     const vShown = new Set();
     function vToggle(id) { vShown.has(id) ? vShown.delete(id) : vShown.add(id); renderVouches(); }
@@ -4573,7 +4748,7 @@
         const [m, ch] = await Promise.all([api("/api/messages"), DC.loaded ? null : api("/api/discord/channels").catch(e => { toast("Channels: " + e.message); return null; })]);
         DC.messages = m.messages; DC.orderChannelId = m.orderChannelId; DC.opti = m.opti || [];
         document.getElementById("dc-preview-warn").classList.toggle("hidden", m.live !== false);
-        if (ch) { DC.channels = ch.channels; DC.roles = ch.roles || []; DC.guildId = ch.guildId; DC.loaded = true; }
+        if (ch) { DC.channels = ch.channels; DC.roles = ch.roles || []; DC.booster = ch.booster || null; DC.guildId = ch.guildId; DC.loaded = true; }
         renderMsgList();
         if (cur && cur.id) { const fresh = DC.messages.find(x => x.id === cur.id); if (fresh) document.getElementById("dc-status").innerHTML = statusHTML(fresh); }
       } catch (e) { toast(e.message); }
@@ -4585,23 +4760,21 @@
     async function dcGo(mode, fresh) {
       dcMode = mode; cur = null;
       await showTab("discord"); dSec("posts");
-      if (mode === "products") { const m = DC.messages.find(x => x.kind === "products"); m ? fillForm(m) : newMessage("products"); }
+      if (mode === "products") { const m = DC.messages.find(x => x.kind === "products"); m ? fillForm(m) : newMessage("products"); lfShow("post", "form"); }
       else { const m = cur && cur.kind !== "products" ? cur : null; if (!m) newMessage("card"); }
       renderMsgList(); setHash("discord/" + mode); syncNav();
     }
+    let DCF = "all";
     function renderMsgList() {
       const el = document.getElementById("dc-list");
-      document.getElementById("dc-list-t").textContent = dcMode === "products" ? "Product panels" : "Posts & drafts";
-      const list = DC.messages.filter(m => (m.kind === "products") === (dcMode === "products"));
-      document.getElementById("dc-count").textContent = list.length ? `${list.filter(m => m.messageId).length} posted · ${list.filter(m => !m.messageId).length} drafts` : "";
-      if (!list.length) { el.innerHTML = `<p class="empty">${dcMode === "products" ? "No products panel yet. Fill in the form below and post it." : "Nothing saved yet."}</p>`; return; }
-      el.innerHTML = list.map(m => `<button class="dc-item${cur && cur.id === m.id ? " on" : ""}" onclick="openMessage(${m.id})">
-        <div>${esc(m.name)}</div>
-        <div class="sub"><span>#${esc(chName(m.channelId))}</span>
-          <span class="tagx">${m.kind === "products" ? "PRODUCTS" : "EMBED"}</span>
-          ${m.sticky ? '<span class="tagx sticky">STICKY</span>' : ""}
-          ${m.messageId ? '<span class="tagx live">LIVE</span>' : '<span class="tagx">DRAFT</span>'}
-          ${m.messageId && DC.guildId ? `<a class="dc-open" href="https://discord.com/channels/${esc(DC.guildId)}/${esc(m.channelId)}/${esc(m.messageId)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open in Discord ↗</a>` : ""}</div></button>`).join("");
+      const all = DC.messages.filter(m => (m.kind === "products") === (dcMode === "products")), on = m => (DCF === "all" || (DCF === "live") === !!m.messageId);
+      document.getElementById("dc-list-t").textContent = dcMode === "products" ? "Product panels" : "Your posts";
+      document.getElementById("dc-bk").textContent = dcMode === "products" ? "All product panels" : "All posts"; document.getElementById("dc-bk").classList.toggle("hidden", dcMode === "products" && all.length < 2);
+      document.getElementById("dc-f").innerHTML = [["all", "All", all.length], ["live", "Posted", all.filter(m => m.messageId).length], ["draft", "Drafts", all.filter(m => !m.messageId).length]].map(([k, l, n]) => `<button type="button" class="${DCF === k ? "on" : ""}" onclick="DCF='${k}';PGN.post=1;renderMsgList()">${l}<small>${n}</small></button>`).join("");
+      const q = document.getElementById("dc-q").value.trim().toLowerCase(), list = all.filter(m => on(m) && (!q || (m.name + " " + chName(m.channelId)).toLowerCase().includes(q)));
+      if (!list.length) { el.innerHTML = `<div class="tb-w"><p class="empty">${all.length ? "No posts here." : "Nothing saved yet. Press New post to start from a ready-made one."}</p></div>`; return; }
+      const pg = paged("post", list, renderMsgList);
+      el.innerHTML = `<div class="tb-w"><table class="tb"><thead><tr><th>Post</th><th>Channel</th><th>Status</th><th></th></tr></thead><tbody>${pg.rows.map(m => `<tr onclick="openMessage(${m.id})"><td><b>${esc(m.name)}</b>${m.sticky ? `<small>Stays last in the channel</small>` : ""}</td><td class="m wide">#${esc(chName(m.channelId))}</td><td class="st9"><span class="dot ${m.messageId ? "g" : ""}">${m.messageId ? "Posted" : "Draft"}</span></td><td class="act">${m.messageId && DC.guildId ? `<a class="btn btn-sm" style="text-decoration:none;border:1px solid var(--border-strong);display:inline-block;color:var(--text)" href="https://discord.com/channels/${esc(DC.guildId)}/${esc(m.channelId)}/${esc(m.messageId)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">View</a>` : ""}<button type="button" class="btn btn-sm" onclick="event.stopPropagation();openMessage(${m.id})">Edit</button></td></tr>`).join("")}</tbody></table></div>${pg.foot}`;
     }
     function setColor(c) {
       const none = !c;
@@ -4865,7 +5038,7 @@
       document.getElementById("dc-sw").innerHTML = SWATCHES.map(([c, n]) => `<button type="button" class="sw${c ? "" : " clear"}${c === now ? " on" : ""}" title="${n}" aria-label="${n}" style="${c ? `--c:${c}` : ""}" onclick="swPick('${c}')"></button>`).join("");
     }
     function swPick(c) { setColor(c); swRender(); renderPreview(); }
-    function openMessage(id) { const m = DC.messages.find(x => x.id === id); if (m) fillForm(m); }
+    function openMessage(id) { const m = DC.messages.find(x => x.id === id); if (m) { fillForm(m); lfShow("post", "form"); } }
 
     const BTN_TYPES = { channel: "Go to channel", link: "Open website link", vouch: "Leave a vouch", products: "Browse products", ticket: "Open a ticket", boost: "Claim boost reward" };
     const KIND_NAMES = { checkout: "Purchase", inquiry: "Question", concern: "Concern", giveaway: "Giveaways", warranty: "Warranty", reseller: "Reseller deals" };
@@ -5050,7 +5223,7 @@
     function logoShow(p) { LP = p; document.body.classList.toggle("logo-bottom", p === "bottom"); document.querySelectorAll("[data-lp]").forEach(b => b.classList.toggle("on", b.dataset.lp === p)); }
     async function logoLoad() { if (LP) return; LP = "bottom"; try { logoShow((await api("/api/bot-texts")).place || "bottom"); } catch (e) { logoShow("bottom"); } }
     async function logoPlace(p) { if (p === LP) return; const was = LP; logoShow(p); try { await api("/api/bot-texts", { place: p }); toast("Saved. New messages use it now."); } catch (e) { logoShow(was); toast(e.message); } }
-    let pnGroup = "All";
+    let pnGroup = "Start here";
     function pnPick(g) { pnGroup = g; renderPanelGallery(); }
     // News posts are new every time. Panels (tickets, rules, vouches…) are posted once, so a posted one is edited in place.
     const PN_NEWS = new Set(["announcement", "sale", "promo", "update", "maintenance", "reopened", "newproduct", "restock", "twupdate", "twmaint", "event", "blank"]);
@@ -5063,7 +5236,7 @@
       document.getElementById("pn-layout").innerHTML = SERVER_LAYOUT.map(([g, who, chs]) => `<div><h5>${esc(g)}<small>${esc(who)}</small></h5>${chs.map(([n, re, what]) => { const c = chFind(re); all++; if (c) have++; return `<p><b class="${c ? "ok" : "no"}">${c ? "✓ #" + esc(c.name) : esc(n)}</b><span>${esc(what)}</span></p>`; }).join("")}</div>`).join("");
       document.getElementById("pn-lay-n").textContent = `You have ${have} of ${all} channels`;
       const keys = Object.keys(PRESETS), n = g => keys.filter(k => PRESETS[k].g === g).length;
-      document.getElementById("pn-tabs").innerHTML = ["All", ...PRESET_GROUPS].map(g => `<button type="button" class="${g === pnGroup ? "on" : ""}" onclick="pnPick('${esc(g)}')">${esc(g)}${g === "Blank" ? "" : `<i>${g === "All" ? keys.length : n(g)}</i>`}</button>`).join("");
+      document.getElementById("pn-tabs").innerHTML = PRESET_GROUPS.map(g => `<button type="button" class="${g === pnGroup ? "on" : ""}" onclick="pnPick('${esc(g)}')">${esc(g)}${g === "Blank" ? "" : `<i>${g === "All" ? keys.length : n(g)}</i>`}</button>`).join("");
       el.innerHTML = PRESET_GROUPS.filter(g => pnGroup === "All" || g === pnGroup).map(g => (pnGroup === "All" ? `<h4 class="pn-group">${esc(g)}</h4>` : "") + keys.filter(k => PRESETS[k].g === g).map(k => {
         const p = PRESETS[k], m = presetPost(k), d = m.data;
         const inner = p.kind === "products" ? `<div class="dpv-auth">seershop</div><h1>Products</h1><div>Choose a product to see its details, or press <b>Order here</b> to buy.</div><div class="dpv-sel"><span>All products</span><span>&#8964;</span></div><hr>${(DC.opti || []).slice(0, 3).map((o, k) => (k ? "" : `<h3>${esc(o.category)}</h3>`) + `<div><b>${esc(o.product)}</b> · ${short(o.tiers[0].price)}</div>`).join("")}<hr><div class="dpv-sel ph"><span>Choose a product</span><span>&#8964;</span></div><div class="dpv-btns"><span class="dpv-btn success">Order here</span></div>`
@@ -5072,7 +5245,7 @@
         const posted = postedAs(k), fit = chPublic(p.re);
         const where = posted.length ? `Posted in <b>${posted.map(x => "#" + esc(chName(x.channelId))).join(", ")}</b>` : p.ch ? `For <b>${fit ? "#" + esc(fit.name) : esc(p.ch)}</b>${fit ? "" : ` <span class="miss">not in your server yet</span>`}` : "Any channel";
         return `<div class="pn-card" onclick="panelUse('${k}')"><div class="pn-prev dpv" aria-hidden="true"><div class="pn-zoom"><div class="dpv-box${d.color ? "" : " clear"}" style="margin:0;${d.color ? `border-left-color:${esc(d.color)}` : ""}">${inner}</div>${p.kind === "products" || k === "blank" ? "" : pvButtons(d.buttons)}</div></div>
-          <div class="pn-meta"><div class="pn-t"><b>${esc(p.label)}</b>${posted.length ? `<span class="tagx live">POSTED</span>` : ""}</div><p>${esc(p.desc)}</p>
+          <div class="pn-meta"><div class="pn-t"><b>${esc(p.label)}</b>${posted.length ? `<span class="tagx live">Posted</span>` : ""}</div><p>${esc(p.desc)}</p>
           <div class="pn-foot"><span class="pn-where">${where}</span>${posted.length && p.kind !== "products" ? `<button type="button" class="btn btn-sm" title="Put this template's text and buttons into your posted message" onclick="event.stopPropagation();panelUse('${k}', true)">Use new text</button>` : ""}<button type="button" class="btn btn-sm" aria-label="${posted.length ? "Edit" : "Use"} ${esc(p.label)}">${posted.length ? "Edit" : "Use"}</button></div></div></div>`;
       }).join("")).join("");
     }
@@ -5086,7 +5259,7 @@
         if (renew) { const m = presetPost(k); fillForm({ ...posted, data: m.data }); toast("New text added. Check it, then press Save & update in Discord."); }
         else fillForm(posted);
       } else await usePreset(k);
-      document.getElementById("dc-form-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+      lfShow("post", "form"); scrollTo({ top: 0 });
     }
     function renderPreview() {
       if (!cur) return;
@@ -5174,14 +5347,8 @@
       try {
         ADM = (await api("/api/admins")).admins;
         if (!ADM.length) { el.innerHTML = `<p class="empty">No admins yet.</p>`; return; }
-        el.innerHTML = `<div class="table-wrap"><table>
-          <thead><tr><th>Username</th><th>Added</th><th></th></tr></thead>
-          <tbody>${ADM.map(a => `<tr>
-            <td>${esc(a.username)}</td>
-            <td class="sub">${esc(a.createdAt)}<div>by ${esc(a.createdBy)}</div></td>
-            <td class="num" style="white-space:nowrap"><button class="btn btn-sm" onclick="admForm(${a.id})">Edit</button>
-              <button class="btn btn-sm btn-danger" data-id="${a.id}" onclick="removeAdmin(this)">Remove</button></td>
-          </tr>`).join("")}</tbody></table></div>`;
+        const nm = p => String(PERM_NAMES[p] || p);
+        el.innerHTML = `<table class="tb"><thead><tr><th>Username</th><th>Can do</th><th>Added</th><th></th></tr></thead><tbody>${ADM.map(a => `<tr><td><b>${esc(a.username)}</b></td><td class="m wide">${esc((a.perms || ["dispense"]).map(nm).join(", "))}</td><td class="m wide">${esc(a.createdAt)}<small>by ${esc(a.createdBy)}</small></td><td class="act"><button class="btn btn-sm" onclick="admForm(${a.id})">Edit</button><button class="btn btn-sm btn-danger" data-id="${a.id}" onclick="removeAdmin(this)">Remove</button></td></tr>`).join("")}</tbody></table>`;
       } catch (x) { el.innerHTML = `<p class="empty">${esc(x.message)}</p>`; }
     }
     let admEdit = null;
@@ -5189,14 +5356,13 @@
       const a = id ? ADM.find(x => x.id === id) : null;
       admEdit = a ? a.id : null;
       document.getElementById("adm-title").textContent = a ? "Edit " + a.username : "Add an admin";
-      document.getElementById("adm-cancel").classList.toggle("hidden", !a);
       const n = document.getElementById("adm-name"); n.value = a ? a.username : ""; n.disabled = !!a;
       document.getElementById("adm-pass").value = "";
       document.getElementById("adm-pass").placeholder = a ? "Leave empty to keep their password" : "Share it with them privately";
       document.getElementById("adm-pass-l").textContent = a ? "New password (optional)" : "Password (at least 8 characters)";
       document.getElementById("adm-perms").innerHTML = permBoxes(a ? a.perms || ["dispense"] : ["dispense"]);
       document.getElementById("btn-adm").textContent = a ? "Save changes" : "Add admin";
-      if (a) window.scrollTo({ top: 0, behavior: "smooth" });
+      lfShow("adm", a ? "form" : "list");
     }
     async function addAdmin(e) {
       e.preventDefault();
@@ -5221,7 +5387,7 @@
         await api("/api/admins", { username, password, perms });
         document.getElementById("adm-name").value = ""; document.getElementById("adm-pass").value = "";
         document.getElementById("adm-perms").innerHTML = permBoxes(["dispense"]);
-        toast(`${username} added. They can sign in now.`); loadAdmins();
+        toast(`${username} added. They can sign in now.`); lfShow("adm", "list"); loadAdmins();
       } catch (x) { toast(x.message); }
       setBusy(btn, false);
     }
@@ -5336,7 +5502,7 @@
             <b class="mono">${l.price != null ? peso(l.price) : ""}</b><span>${vouchBadge(l.vouch)}</span></div>
           ${open ? `<div class="co-body"><div class="kv kv2" style="margin-top:8px">${det.map(([x, y]) => `<div><span>${esc(x)}</span><b>${esc(y)}</b></div>`).join("")}</div>${isOwner() && l.id ? `<div class="ip-acts" style="margin-top:10px">${delBtn("Delete entry", `logDel(${l.id})`)}</div>` : ""}</div>` : ""}</div>`;
       }).join("") +
-        `<div class="list-foot"><span class="sub">${(logPage - 1) * PER_PAGE + 1}–${Math.min(logs.length, logPage * PER_PAGE)} of ${logs.length}</span>${isOwner() ? delBtn(`Delete all shown (${logs.length})`, "logDelShown()") : ""}${pagerHTML(logPage, pages, n => `logPage=${n};renderAuditLogs()`)}</div>`;
+        pageFoot(logPage, logs.length, n => `logPage=${n};renderAuditLogs()`, isOwner() ? delBtn(`Delete all shown (${logs.length})`, "logDelShown()") : "");
       LOG_IDS = logs.map(l => l.id).filter(Boolean);
     }
 
@@ -5350,7 +5516,7 @@
       const open = CO.orders.filter(o => o.status === "open").length;
       document.getElementById("co-open-n").textContent = open || "";
       renderOrders(); renderCodes();
-      if (!cfEdit) codeForm(null);
+      if (!cfEdit && lfView("code") !== "form") codeForm(null);
       coSec((document.querySelector("#co-tabs .on") || {}).dataset?.co || "orders");
     }
     function coSec(sec) {
@@ -5372,7 +5538,7 @@
       const pages = Math.max(1, Math.ceil(list.length / PER_PAGE)); coPage = Math.min(coPage, pages);
       CO_IDS = list.filter(o => o.status !== "open").map(o => o.id);
       el.innerHTML = list.slice((coPage - 1) * PER_PAGE, coPage * PER_PAGE).map(orderRow).join("") +
-        `<div class="list-foot"><span class="sub">${(coPage - 1) * PER_PAGE + 1}–${Math.min(list.length, coPage * PER_PAGE)} of ${list.length}</span>${isOwner() && CO_IDS.length ? delBtn(`Delete finished shown (${CO_IDS.length})`, "coDelShown()") : ""}${pagerHTML(coPage, pages, n => `coPage=${n};renderOrders()`)}</div>`;
+        pageFoot(coPage, list.length, n => `coPage=${n};renderOrders()`, isOwner() && CO_IDS.length ? delBtn(`Delete finished shown (${CO_IDS.length})`, "coDelShown()") : "");
     }
     function orderRow(o) {
       const open = coOpen.has(o.id);
@@ -5435,11 +5601,13 @@
     // Discount codes
     function codeStatus(c) { return { live: "Live", scheduled: "Scheduled", ended: "Ended", off: "Off" }[c.status] || c.status; }
     function renderCodes() {
-      const el = document.getElementById("co-codes");
-      document.getElementById("co-codes-n").textContent = CO.codes.length ? CO.codes.length + " total" : "";
-      if (!CO.codes.length) { el.innerHTML = `<p class="empty">No codes yet. Create one on the left.</p>`; return; }
-      el.innerHTML = CO.codes.map(c => {
-        const scope = c.products && c.products.length ? cfScopeText(c.products).replace(/^only on /, "").replace(/^./, m => m.toUpperCase()) : "All products";
+      const el = document.getElementById("co-codes"), foot = document.getElementById("cd-foot"), kind = c => c.status === "live" || c.status === "scheduled" ? "live" : "off", n = k => k === "all" ? CO.codes.length : k === "mine" ? CO.codes.filter(c => c.userId).length : CO.codes.filter(c => kind(c) === k).length;
+      document.getElementById("cd-f").innerHTML = [["all", "All"], ["live", "Live"], ["off", "Ended or off"], ["mine", "Rewards"]].map(([k, l]) => `<button type="button" class="${CDF === k ? "on" : ""}" onclick="CDF='${k}';PGN.code=1;renderCodes()">${l}<small>${n(k)}</small></button>`).join("");
+      const q = document.getElementById("cd-q").value.trim().toLowerCase(), list = CO.codes.filter(c => (CDF === "all" || (CDF === "mine" ? c.userId : kind(c) === CDF)) && (!q || c.code.toLowerCase().includes(q)));
+      if (!list.length) { el.innerHTML = `<p class="empty">${CO.codes.length ? "No codes here." : "No codes yet. Press New code to make your first one."}</p>`; foot.innerHTML = ""; return; }
+      const pg = paged("code", list, renderCodes); foot.innerHTML = pg.foot;
+      el.innerHTML = pg.rows.map(c => {
+        const inc = (c.products || []).filter(k => k[0] !== "!"), scope = inc.length ? cfScopeText(inc).replace(/^only on /, "").replace(/^./, m => m.toUpperCase()) : "All products";
         const bits = [c.label, scope, `${c.uses}${c.maxUses ? " / " + c.maxUses : ""} used`];
         if (c.expiresText) bits.push((c.status === "ended" ? "ended " : "ends ") + c.expiresText);
         if (c.startsText && c.status === "scheduled") bits.push("starts " + c.startsText);
@@ -5451,6 +5619,8 @@
           <div class="sub">${bits.map(esc).join(" · ")}</div>${who}</div>`;
       }).join("");
     }
+    let CDF = "all";
+    function codeNew() { codeForm(null); lfShow("code", "form"); }
     const CODE_OPEN = new Set();
     function codeWho(id) { CODE_OPEN.has(id) ? CODE_OPEN.delete(id) : CODE_OPEN.add(id); renderCodes(); }
     function copyText(t) { if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast("Copied " + t)).catch(() => { fallbackCopy(t); toast("Copied " + t); }); else { fallbackCopy(t); toast("Copied " + t); } }
@@ -5459,7 +5629,6 @@
       const c = id ? CO.codes.find(x => x.id === id) : null;
       cfEdit = c ? c.id : null;
       document.getElementById("cf-title").textContent = c ? "Edit " + c.code : "New discount code";
-      document.getElementById("cf-cancel").classList.toggle("hidden", !c);
       document.getElementById("cf-code").value = c ? c.code : "";
       document.getElementById("cf-kind").value = c ? c.kind : "percent";
       document.getElementById("cf-value").value = c ? c.value : "";
@@ -5472,7 +5641,7 @@
       document.getElementById("cf-active").checked = c ? c.active : true;
       cfProducts = new Set(c && c.products ? c.products : []);
       cfScope(!cfProducts.size ? "all" : [...cfProducts].every(k => k.startsWith("*\n*\n")) ? "tier" : "some", true);
-      if (c) window.scrollTo({ top: 0, behavior: "smooth" });
+      lfShow("code", c ? "form" : "list");
     }
     function cfGenerate() {
       const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", a = new Uint32Array(8);
@@ -5635,9 +5804,7 @@
       if (sec === "posts" && !cur) newMessage(dcMode === "products" ? "products" : "card");
       setHash("discord/" + (sec === "posts" ? dcMode : sec));
     }
-    let GW = [], gwOpen = null;
-    const gwShown = new Set();
-    function gwToggle(id) { gwShown.has(id) ? gwShown.delete(id) : gwShown.add(id); renderGiveaways(); }
+    let GW = [], gwOpen = null, GWF = "all", GWV = null;
     // Prize picker: category → product → tier fills in the prize name (you can still type anything).
     function gwPickInit() {
       const c = document.getElementById("gw-cat"); if (!c || !S || !S.catalog) return;
@@ -5668,8 +5835,8 @@
     }
     async function loadGiveaways() {
       logoLoad();
-      if (!DC.loaded) { try { const c = await api("/api/discord/channels"); DC.channels = c.channels; DC.roles = c.roles || []; DC.guildId = c.guildId; DC.loaded = true; } catch (e) {} }
-      gwRolesRender(); gwBanner();
+      if (!DC.loaded) { try { const c = await api("/api/discord/channels"); DC.channels = c.channels; DC.roles = c.roles || []; DC.booster = c.booster || null; DC.guildId = c.guildId; DC.loaded = true; } catch (e) {} }
+      gwRolesRender(); gwPv();
       const ch = document.getElementById("gw-ch");
       if (!ch.options.length) ch.innerHTML = channelOptions("", "Choose a channel", "giveaway");
       if (!document.getElementById("gw-end").value) gwIn(24);
@@ -5680,73 +5847,80 @@
         // Your last choice comes back; the first time it picks your chat channel and the Member role.
         const chat = (DC.channels || []).find(c => c.type !== 4 && !c.priv && /chat|general|lounge/i.test(c.name)), mem = (DC.roles || []).find(r => /^members?$/i.test(r.name));
         ac.innerHTML = channelOptions("", "Don't announce it");
-        ap.innerHTML = `<option value="none">Don't ping anyone</option><option value="everyone">@everyone</option>` + (DC.roles || []).filter(r => r.name !== "@everyone").map(r => `<option value="${esc(r.id)}">@${esc(r.name)}</option>`).join("");
+        ap.innerHTML = `<option value="none">Don't ping anyone</option><option value="everyone">@everyone</option>` + gwAllRoles().filter(r => r.name !== "@everyone").map(r => `<option value="${esc(r.id)}">@${esc(r.name)}</option>`).join("");
         ac.value = ann ? ann.channelId || "" : chat ? chat.id : ""; ap.value = ann ? ann.ping : mem ? mem.id : "none";
         if (ac.selectedIndex < 0) ac.selectedIndex = 0; if (ap.selectedIndex < 0) ap.selectedIndex = 0;
         gwAnnUI();
       }
       renderGiveaways();
     }
+    // Running, waiting for a claim, not claimed in time, ended or cancelled.
+    const gwState = g => { if (g.status !== "ended") return g.status === "running" ? ["run", "g", "Running"] : ["end", "", "Cancelled"]; const c = (g.winnerIds || []).map(id => (g.claims || {})[id]); return c.includes("waiting") ? ["wait", "y", "Waiting for claim"] : c.includes("late") ? ["end", "d", "Not claimed"] : ["end", "", "Ended"]; };
     function renderGiveaways() {
-      const el = document.getElementById("gw-list");
-      if (!GW.length) { el.innerHTML = `<p class="empty">No giveaways yet.</p>`; return; }
-      const st = { running: ["live", "Running"], ended: ["completed", "Ended"], cancelled: ["cancelled", "Cancelled"] };
-      el.innerHTML = GW.map(g => `<div class="co-row"><div class="co-head" onclick="if(!event.target.closest('button'))gwToggle(${g.id})">
-          <button type="button" class="tog" onclick="gwToggle(${g.id})" aria-expanded="${gwShown.has(g.id)}">${gwShown.has(g.id) ? "&minus;" : "+"}</button><span><b>${esc(g.prize)}</b> <span class="who">· ${g.status === "running" ? "ends" : "ended"} ${esc(g.endsText || "")}</span></span>
-          <span class="sub">${g.entries} entr${g.entries === 1 ? "y" : "ies"}</span><span class="stx ${st[g.status][0]}">${st[g.status][1]}</span></div>
-          ${gwShown.has(g.id) ? `<div class="co-body">
-            <div class="kv" style="margin-top:8px">${[["Channel", "#" + chName(g.channelId)], ["Winners", String(g.winners)], ["Who can join", (g.allow || []).length ? g.allow.map(id => "@" + ((DC.roles || []).find(r => r.id === id) || { name: id }).name).join(", ") : "Everyone"], ...((g.deny || []).length ? [["Can't join", g.deny.map(id => "@" + ((DC.roles || []).find(r => r.id === id) || { name: id }).name).join(", ")]] : []), [g.status === "running" ? "Ends" : "Ended", g.endsText || ""], ["Posted by", g.createdBy + " · " + g.time]].map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join("")}</div>
-            ${g.description ? `<div class="sub" style="margin:8px 0">${mdBlock(g.description)}</div>` : ""}
-            ${g.status === "ended" ? `<div class="gw-wins">${g.winnerIds.length ? g.winnerIds.map((id, k) => { const c = (g.claims || {})[id]; return `<div><b>@${esc((g.winnerNames || [])[k] || id)}</b><span class="stx ${c === "claimed" ? "completed" : c === "late" ? "cancelled" : "open"}">${c === "claimed" ? "Claimed" : c === "late" ? "Time's up" : "Waiting · claim by " + esc((g.deadlines || {})[id] || "")}</span></div>`; }).join("") : `<p class="sub">No winners.</p>`}
-              ${(g.rerolls || []).length ? `<div class="sub" style="margin-top:6px">${g.rerolls.map(r => `↻ @${esc(r.old)} ${esc(r.why)}${r.new ? ` → @${esc(r.new)}` : ""} · ${esc(r.time)}`).join("<br>")}</div>` : ""}</div>` : ""}
-            <div class="ip-acts" style="margin-top:8px">
-              <button type="button" class="btn btn-sm" onclick="gwEntries(${g.id})">${gwOpen && gwOpen.id === g.id ? "Hide" : "Show"} participants</button>
-              ${g.status !== "cancelled" && g.messageId ? `<button type="button" class="btn btn-sm" onclick="gwEdit(${g.id})">Edit</button>` : ""}
-              ${g.status === "running" ? `<button type="button" class="btn btn-sm btn-primary" onclick="gwAct(${g.id},'end')">End now</button><button type="button" class="btn btn-sm btn-danger" onclick="gwAct(${g.id},'cancel')">Cancel</button>` : ""}
-              ${g.status === "ended" ? `<button type="button" class="btn btn-sm" onclick="gwAct(${g.id},'reroll')">Reroll</button>` : ""}
-              ${g.status !== "running" && isOwner() ? delBtn("Delete", `gwDel(${g.id})`) : ""}
-            </div>
-            ${gwOpen && gwOpen.id === g.id ? `<div class="pp-list" style="margin:10px 0 0">${gwOpen.entries.length ? gwOpen.entries.map(e => `<div class="sub" style="margin:2px 0">@${esc(e.userName)} <span class="mono">${esc(e.userId)}</span> · ${esc(e.time)}${g.winnerIds.includes(e.userId) ? ' <span class="tagp">Winner</span>' : ""}</div>`).join("") : "No participants yet."}</div>` : ""}
-          </div>` : ""}</div>`).join("") +
-        (isOwner() && GW.some(g => g.status !== "running") ? `<div class="list-foot">${delBtn(`Delete finished (${GW.filter(g => g.status !== "running").length})`, "gwDelDone()")}</div>` : "");
+      const el = document.getElementById("gw-list"), n = k => k === "all" ? GW.length : GW.filter(g => gwState(g)[0] === k).length;
+      document.getElementById("gw-f").innerHTML = [["all", "All"], ["run", "Running"], ["wait", "Waiting for claim"], ["end", "Ended"]].map(([k, l]) => `<button type="button" class="${GWF === k ? "on" : ""}" onclick="GWF='${k}';PGN.gw=1;renderGiveaways()">${l}<small>${n(k)}</small></button>`).join("");
+      if (lfView("gw") === "one") gwOne();
+      const q = document.getElementById("gw-q").value.trim().toLowerCase(), by = document.getElementById("gw-s").value;
+      const list = GW.filter(g => (GWF === "all" || gwState(g)[0] === GWF) && (!q || [g.prize, ...(g.winnerNames || [])].join(" ").toLowerCase().includes(q)));
+      if (by === "ent") list.sort((a, b) => b.entries - a.entries); if (by === "end") list.sort((a, b) => (a.status !== "running") - (b.status !== "running") || (a.status === "running" ? 1 : -1) * (new Date(a.endsAt) - new Date(b.endsAt)));
+      if (!list.length) { el.innerHTML = `<div class="tb-w"><p class="empty">${GW.length ? "No giveaways here." : "No giveaways yet. Press New giveaway to post your first one."}</p></div>`; return; }
+      const pg = paged("gw", list, renderGiveaways), done = GW.filter(g => g.status !== "running").length;
+      el.innerHTML = `<div class="tb-w"><table class="tb"><thead><tr><th>Prize</th><th class="r">Winners</th><th class="r">Entries</th><th>Ends</th><th>Status</th><th></th></tr></thead><tbody>${pg.rows.map(g => { const s = gwState(g); return `<tr onclick="gwView9(${g.id})"><td><b>${esc(g.prize)}</b><small>#${esc(chName(g.channelId))}</small></td><td class="r nop">${g.winners}</td><td class="r nop">${g.entries}</td><td class="m wide">${esc(g.endsText || "")}</td><td class="st9"><span class="dot ${s[1]}">${s[2]}</span></td><td class="act"><button type="button" class="btn btn-sm" onclick="event.stopPropagation();gwView9(${g.id})">Open</button></td></tr>`; }).join("")}</tbody></table></div>${pg.foot}` +
+        (isOwner() && GWF === "end" && done ? `<div class="list-foot">${delBtn(`Delete all finished giveaways (${done})`, "gwDelDone()")}</div>` : "");
     }
+    // One giveaway: its details, winners, participants and what you can do with it.
+    function gwView9(id) { GWV = id; gwOne(); lfShow("gw", "one"); if (!gwOpen || gwOpen.id !== id) { gwOpen = null; PGN.gwe = 1; gwEntries(id); } }
+    function gwOne() {
+      const el = document.getElementById("gw-one"), g = GW.find(x => x.id === GWV); if (!g) { lfShow("gw", "list"); return; }
+      const rn = id => "@" + (gwAllRoles().find(r => r.id === id) || { name: id }).name, s = gwState(g), E = gwOpen && gwOpen.id === g.id ? gwOpen.entries : null, pg = E && paged("gwe", E, gwOne);
+      el.innerHTML = `<button type="button" class="bk" onclick="gwBack()">All giveaways</button>
+        <div class="lh"><h2>${esc(g.prize)}</h2><span style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end">${g.status !== "cancelled" && g.messageId ? `<button type="button" class="btn btn-sm" onclick="gwEdit(${g.id})">Edit</button>` : ""}${g.status === "running" ? `<button type="button" class="btn btn-sm btn-primary" onclick="gwAct(${g.id},'end')">End now</button><button type="button" class="btn btn-sm btn-danger" onclick="gwAct(${g.id},'cancel')">Cancel giveaway</button>` : ""}${g.status === "ended" ? `<button type="button" class="btn btn-sm" onclick="gwAct(${g.id},'reroll')">Reroll</button>` : ""}${g.status !== "running" && isOwner() ? delBtn("Delete", `gwDel(${g.id})`) : ""}</span></div>
+        <div class="ov-pair" style="margin-top:0"><div><section class="panel st-card"><div class="v9-h"><h3>Details</h3><span class="dot ${s[1]}">${s[2]}</span></div>
+          <div class="kv">${[["Channel", "#" + chName(g.channelId)], ["Winners", String(g.winners)], ["Who can join", (g.allow || []).length ? g.allow.map(rn).join(", ") : "Everyone"], ...((g.deny || []).length ? [["Can't join", g.deny.map(rn).join(", ")]] : []), [g.status === "running" ? "Ends" : "Ended", g.endsText || ""], ["Posted by", g.createdBy], ["Posted", g.time]].map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join("")}</div>
+          ${g.description ? `<div class="sub" style="margin:16px 0 0">${mdBlock(g.description)}</div>` : ""}</section>
+          ${g.status === "ended" ? `<section class="panel st-card"><div class="v9-h"><h3>Winners</h3></div>${(g.winnerIds || []).length ? g.winnerIds.map((id, k) => { const c = (g.claims || {})[id]; return `<div class="v9-row"><p><b>@${esc((g.winnerNames || [])[k] || id)}</b>${c === "waiting" ? `<small>Claim by ${esc((g.deadlines || {})[id] || "")}</small>` : ""}</p><span class="dot ${c === "claimed" ? "g" : c === "late" ? "d" : c ? "y" : ""}">${c === "claimed" ? "Claimed" : c === "late" ? "Time's up" : c ? "Waiting" : "Picked"}</span></div>`; }).join("") : `<p class="v9-note" style="margin:0">No winners.</p>`}${(g.rerolls || []).length ? `<p class="sub" style="margin:12px 0 0">${g.rerolls.map(r => `@${esc(r.old)} ${esc(r.why)}${r.new ? `. New winner: @${esc(r.new)}` : ""}, ${esc(r.time)}`).join("<br>")}</p>` : ""}</section>` : ""}</div>
+          <section class="panel st-card"><div class="v9-h"><h3>Participants</h3><span class="sub">${g.entries}</span></div>${!E ? `<p class="empty">Loading…</p>` : E.length ? pg.rows.map(e => `<div class="v9-row keep"><p><b>@${esc(e.userName)}</b><small>Joined ${esc(e.time)}</small></p>${(g.winnerIds || []).includes(e.userId) ? `<span class="dot g">Winner</span>` : ""}</div>`).join("") + pg.foot : `<p class="v9-note" style="margin:0">Nobody has joined yet.</p>`}</section></div>`;
+    }
+    function gwNew() { gwMode(null); lfShow("gw", "form"); }
+    function gwBack() { const was = lfView("gw"); if (was === "form" && GWE) { const id = GWE.id; gwMode(null); GWV = id; gwOne(); lfShow("gw", "one"); return; } lfShow("gw", "list"); renderGiveaways(); }
     // ---- giveaway extras: roles to ping, banner, live preview
+    // The booster role is made by Discord itself, so it comes separately from the server's other roles.
+    const gwAllRoles = () => [...DC.booster ? [DC.booster] : [], ...DC.roles || []];
     function gwRolesRender() {
-      const list = (id, picked, extra) => { const el = document.getElementById(id); if (!el) return; const on = new Set(picked);
-        el.innerHTML = (DC.roles || []).length ? DC.roles.map(r => `<label class="gw-role"><input type="checkbox" value="${esc(r.id)}"${on.has(r.id) ? " checked" : ""} onchange="${extra}gwPv()" /> @${esc(r.name)}</label>`).join("") : `<p class="sub">No roles found.</p>`; };
-      list("gw-roles", gwRolesPicked(), ""); list("gw-allow", gwPicked("gw-allow"), "gwOnly(this,'gw-deny');"); list("gw-deny", gwPicked("gw-deny"), "gwOnly(this,'gw-allow');");
+      for (const [id, extra] of [["gw-roles", "rpMax(this,5);"], ["gw-allow", "gwOnly(this,'gw-deny');"], ["gw-deny", "gwOnly(this,'gw-allow');"]]) {
+        const el = document.getElementById(id), on = new Set(gwPicked(id)), R = gwAllRoles();
+        el.innerHTML = `<button type="button" class="rp-b" aria-haspopup="true" onclick="rpOpen(this)"></button><div class="rp-p">${R.length ? R.map(r => `<label><input type="checkbox" value="${esc(r.id)}"${on.has(r.id) ? " checked" : ""} onchange="${extra}rpDraw();gwPv()" /> @${esc(r.name)}${DC.booster && r.id === DC.booster.id ? "<small>Boosters</small>" : ""}</label>`).join("") : `<label>No roles found.</label>`}</div>`;
+      }
+      rpDraw();
     }
+    function rpDraw() { document.querySelectorAll(".rp").forEach(el => { const b = el.querySelector(".rp-b"), on = [...el.querySelectorAll("input:checked")].map(i => i.parentElement.childNodes[1].textContent.trim()); if (b) b.innerHTML = on.length ? on.map(n => `<span>${esc(n)}</span>`).join("") : "Choose roles"; }); }
+    function rpOpen(b) { const el = b.parentElement, was = el.classList.contains("open"); document.querySelectorAll(".rp.open").forEach(x => x.classList.remove("open")); el.classList.toggle("open", !was); }
+    function rpMax(box, n) { if (box.closest(".rp").querySelectorAll("input:checked").length > n) { box.checked = false; toast(`Up to ${n} roles.`); } }
+    document.addEventListener("click", e => { document.querySelectorAll(".rp.open").forEach(x => { if (!x.contains(e.target)) x.classList.remove("open"); }); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".rp.open").forEach(x => { x.classList.remove("open"); x.querySelector(".rp-b").focus(); }); });
     function gwRolesPicked() { return [...document.querySelectorAll("#gw-roles input:checked")].map(i => i.value).slice(0, 5); }
     const gwPicked = id => [...document.querySelectorAll(`#${id} input:checked`)].map(i => i.value);
     // A role can't be both allowed and blocked: ticking it on one side clears it on the other.
     function gwOnly(box, other) { if (box.checked) { const o = document.querySelector(`#${other} input[value="${box.value}"]`); if (o) o.checked = false; } }
     let GWA = "all";
-    function gwAccess(m) { GWA = m; document.querySelectorAll("[data-gwa]").forEach(b => b.classList.toggle("on", b.dataset.gwa === m)); document.getElementById("gw-allow").classList.toggle("hidden", m !== "roles"); gwPv(); }
+    function gwAccess(m) { GWA = m; document.querySelectorAll("[data-gwa]").forEach(b => b.classList.toggle("on", b.dataset.gwa === m)); document.getElementById("gw-allow-w").classList.toggle("hidden", m !== "roles"); gwPv(); }
     const gwAllow = () => GWA === "roles" ? gwPicked("gw-allow") : [];
-    async function gwBanner() {
-      const cv = document.getElementById("gw-cv"); if (!cv) return;
-      const mode = document.getElementById("gw-bg").value, off = mode === "none" || mode === "keep";
-      cv.classList.toggle("hidden", off);
-      document.getElementById("gw-bg-h").classList.toggle("hidden", !(GWE && mode === "keep" && (document.getElementById("gw-prize").value.trim() !== GWE.prize || Number(document.getElementById("gw-n").value) !== GWE.winners)));
-      if (!off) await bannerDraw(cv, { mode, bgSel: "gw-bg", redraw: gwBanner, title: document.getElementById("gw-prize").value.trim() || "Prize", tag: "GIVEAWAY", sub: `${Number(document.getElementById("gw-n").value) || 1} winner${Number(document.getElementById("gw-n").value) > 1 ? "s" : ""}` });
-      gwPv();
-    }
     let GWPV = "post";
-    function gwPvTab(t) { GWPV = t; document.querySelectorAll("[data-gwp]").forEach(b => b.classList.toggle("on", b.dataset.gwp === t)); gwPv(); }
+    function gwPvTab(t) { GWPV = t; document.getElementById("gw-pvs").value = t; gwPv(); }
     function gwPv() {
       const el = document.getElementById("gw-pv"); if (!el) return;
       const prize = document.getElementById("gw-prize").value.trim() || "Prize", n = Number(document.getElementById("gw-n").value) || 1;
       const hrs = Number(document.getElementById("gw-claim").value) || 12, desc = document.getElementById("gw-desc").value.trim();
-      const roles = gwRolesPicked().map(id => (DC.roles || []).find(r => r.id === id)).filter(Boolean);
+      const roles = gwRolesPicked().map(id => gwAllRoles().find(r => r.id === id)).filter(Boolean);
       const notify = document.getElementById("gw-notify").checked;
-      const roleOf = id => (DC.roles || []).find(r => r.id === id);
+      const roleOf = id => gwAllRoles().find(r => r.id === id);
       const allowR = gwAllow().map(roleOf).filter(Boolean), denyR = gwPicked("gw-deny").map(roleOf).filter(Boolean);
-      const bg = document.getElementById("gw-bg").value, banner = bg === "keep" ? (GWE && GWE.image) || "" : bg !== "none" ? document.getElementById("gw-cv").toDataURL("image/jpeg", .7) : "";
       const ping = r => `<span class="dpv-ping">@${esc(r.name)}</span>`, user = u => `<span class="dpv-ping">@${u}</span>`;
       const head = `<div class="dpv-head"><span class="dpv-ava"></span><span class="dpv-name">seershop</span><span class="dpv-app">APP</span></div>`;
       const box = (color, title, body, img, foot, thumb) => `<div class="dpv-box" style="border-left-color:${color}"><div class="dpv-auth">seershop</div>${thumb ? `<img class="dpv-thumb" src="${thumb}" alt="">` : ""}<div class="dpv-t">${title}</div><div class="dpv-d">${body}</div>${img ? `<img class="dpv-img" src="${img}" alt="">` : ""}<div class="sm">${foot}</div></div>`;
       const end = document.getElementById("gw-end").value ? new Date(document.getElementById("gw-end").value) : new Date(Date.now() + 864e5);
       const when = end.toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      const left = Math.max(0, end - Date.now()) / 36e5, inTxt = left >= 36 ? `in ${Math.round(left / 24)} days` : left >= 22 ? "in 1 day" : left >= 1.5 ? `in ${Math.round(left)} hours` : "in 1 hour";
       const note = `<div class="dpv-sm">Winners claim by pressing <b>Claim prize</b>, which opens a giveaway ticket. Claim within <b>${hrs} hours</b> or the prize is rerolled.</div>`;
       const until = new Date(end.getTime() + hrs * 36e5).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
       const claimBtn = `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Claim prize</span></div>`;
@@ -5756,7 +5930,7 @@
       let html = head;
       if (GWPV === "post") {
         html += (notify && roles.length ? `<div class="dpv-content">${roles.map(ping).join(" ")}</div>` : "") +
-          box("#3b82f6", esc(prize), `${desc ? mdBlock(desc) : ""}<p><b>Who can join:</b> ${allowR.length ? allowR.map(ping).join(" ") : "Everyone"}${denyR.length ? `<br><b>Can't join:</b> ${denyR.map(ping).join(" ")}` : ""}${roles.length ? `<br><b>Notified:</b> ${roles.map(ping).join(" ")}` : ""}</p><p><b>Ends</b> in 1 day (${esc(when)})<br><b>Winners:</b> ${n}<br><b>Entries:</b> 0</p>${note}`, banner, "Press Enter to join") +
+          box("#3b82f6", esc(prize), `${desc ? mdBlock(desc) : ""}<p><b>Who can join:</b> ${allowR.length ? allowR.map(ping).join(" ") : "Everyone"}${denyR.length ? `<br><b>Can't join:</b> ${denyR.map(ping).join(" ")}` : ""}${roles.length ? `<br><b>Notified:</b> ${roles.map(ping).join(" ")}` : ""}</p><p><b>Ends</b> ${esc(inTxt)} (${esc(when)})<br><b>Winners:</b> ${n}<br><b>Entries:</b> 0</p>${note}`, "", "Press Enter to join") +
           `<div class="dpv-btns dpv-out"><span class="dpv-btn success">Enter giveaway</span></div>`;
       } else if (GWPV === "win") {
         html += winBox(["kenjiplays", "miko.rr", "jaz"].slice(0, Math.min(3, n)), "");
@@ -5768,13 +5942,12 @@
     }
     function gwName(g, id) { const e = gwOpen && gwOpen.id === g.id ? gwOpen.entries.find(x => x.userId === id) : null; return e ? "@" + e.userName : id; }
     async function gwEntries(id) {
-      if (gwOpen && gwOpen.id === id) { gwOpen = null; return renderGiveaways(); }
       try { gwOpen = { id, entries: (await api("/api/giveaways/entries?id=" + id)).entries }; renderGiveaways(); } catch (x) { toast(x.message); }
     }
     async function gwAct(id, action) {
       const msg = { end: "End this giveaway now and pick the winners?", cancel: "Cancel this giveaway? Its message is removed from Discord.", reroll: "Reroll the winners who haven't claimed yet? People who already claimed keep their prize." }[action];
       if (!await ask(msg)) return;
-      try { await api("/api/giveaways/action", { id, action }); toast(action === "cancel" ? "Giveaway cancelled" : "Winners picked and posted"); if (gwOpen && gwOpen.id === id) gwOpen = null; loadGiveaways(); }
+      try { await api("/api/giveaways/action", { id, action }); toast(action === "cancel" ? "Giveaway cancelled" : "Winners picked and posted"); loadGiveaways(); }
       catch (x) { toast(x.message); }
     }
     // ---- editing a posted giveaway: the same form, filled in
@@ -5785,28 +5958,25 @@
       document.getElementById("gw-h").textContent = g ? (ended ? "Edit ended giveaway" : "Edit giveaway") : "New giveaway";
       document.getElementById("gw-hs").textContent = g ? `In #${chName(g.channelId)}` : "";
       document.getElementById("btn-gw").textContent = g ? "Save & update in Discord" : "Post giveaway";
-      document.getElementById("btn-gw-x").classList.toggle("hidden", !g);
       document.querySelectorAll("[data-gwnew]").forEach(d => d.classList.toggle("hidden", !!g));
       document.querySelectorAll("[data-gwrun]").forEach(d => d.classList.toggle("hidden", ended));
       document.getElementById("gw-claim-h").classList.toggle("hidden", !ended);
-      const keep = document.querySelector("#gw-bg option[value=keep]"); keep.hidden = keep.disabled = !(g && g.image);
       v("gw-prize", g ? g.prize : ""); v("gw-desc", g ? g.description || "" : ""); v("gw-n", g ? g.winners : 1); v("gw-claim", g ? g.claimHours : 12);
       v("gw-wt", g ? g.winTitle : ""); v("gw-wm", g ? g.winText : ""); v("gw-wh", g ? g.howText : ""); v("gw-et", g ? g.endText : "");
-      v("gw-bg", g ? (g.image ? "keep" : "none") : "dark");
       if (g) v("gw-end", gwLocal(g.endsAt)); else gwIn(24);
       const tick = (id, list) => document.querySelectorAll(`#${id} input`).forEach(i => { i.checked = list.includes(i.value); });
       const allow = g ? ((g.allow || []).length ? g.allow : g.requiredRoleId ? [g.requiredRoleId] : []) : [];
       tick("gw-roles", g ? g.roles || [] : []); tick("gw-allow", allow); tick("gw-deny", g ? g.deny || [] : []);
       document.getElementById("gw-notify").checked = g ? g.notify !== false : true;
+      document.getElementById("gw-txt").open = false;
       if (ended || (g && (g.winTitle || g.winText || g.howText || g.endText))) document.getElementById("gw-txt").open = true;
-      gwAccess(allow.length ? "roles" : "all"); GWPV = ended ? "ended" : "post"; gwPvTab(GWPV); gwBanner();
+      gwAccess(allow.length ? "roles" : "all"); GWPV = ended ? "ended" : "post"; gwPvTab(GWPV); rpDraw();
     }
     function gwAnnUI() {
       const ac = document.getElementById("gw-ac"), ap = document.getElementById("gw-ap"), on = !!ac.value; ap.disabled = !on;
       document.getElementById("gw-an-h").textContent = !on ? "" : `A short post with a Join button goes to #${chName(ac.value)}${ap.value === "none" ? "." : ` and pings ${ap.options[ap.selectedIndex].text} once.`} It changes to "Giveaway ended" when it's over.`;
     }
-    function gwEdit(id) { const g = GW.find(x => x.id === id); if (!g) return; gwMode(g); document.getElementById("gw-h").scrollIntoView({ behavior: "smooth", block: "center" }); }
-    function gwEditStop() { gwMode(null); }
+    function gwEdit(id) { const g = GW.find(x => x.id === id); if (!g) return; gwMode(g); lfShow("gw", "form"); }
     async function gwCreate(e) {
       e.preventDefault();
       const end = document.getElementById("gw-end").value;
@@ -5824,14 +5994,9 @@
       if (GWE ? !await ask(`Update the "${body.prize}" giveaway in Discord? Nobody is pinged again.${GWE.status === "running" && GWE.entries ? ` The ${GWE.entries} ${GWE.entries === 1 ? "person" : "people"} who joined stay in.` : ""}`) : !await ask(`Post the "${body.prize}" giveaway in #${chName(body.channelId)}?${body.roles.length && body.notify ? ` It pings ${body.roles.length} role${body.roles.length > 1 ? "s" : ""}.` : ""} ${body.allow.length ? `Only ${body.allow.length} role${body.allow.length > 1 ? "s" : ""} can join.` : "Everyone can join."}${body.deny.length ? ` ${body.deny.length} role${body.deny.length > 1 ? "s are" : " is"} blocked.` : ""}${annQ}`)) return;
       const btn = document.getElementById("btn-gw"); setBusy(btn, true);
       try {
-        const bg = document.getElementById("gw-bg").value;
-        if (bg === "none") body.image = "";
-        else if (bg !== "keep") {
-          const cv = document.getElementById("gw-cv"); let out = cv.toDataURL("image/webp", .9); if (!out.startsWith("data:image/webp")) out = cv.toDataURL("image/jpeg", .9);
-          body.image = (await api("/api/media", { image: out })).url;
-        }
+        body.image = "";
         const res = await api("/api/giveaways", body); toast(res.warning || (GWE ? "Giveaway updated" : "Giveaway posted"));
-        if (GWE) gwMode(null); else ["gw-prize", "gw-desc", "gw-wt", "gw-wm", "gw-wh", "gw-et"].forEach(id => { document.getElementById(id).value = ""; });
+        gwMode(null); lfShow("gw", "list");
         loadGiveaways(); }
       catch (x) { toast(x.message); }
       setBusy(btn, false);
@@ -6312,7 +6477,7 @@
       try { LK = await api("/api/appearance"); } catch (x) { toast(x.message); return; }
       if (!CO && canTab("checkout")) { try { CO = await api("/api/checkout"); } catch (e) {} }
       const t = LK.theme, p = LK.promo;
-      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=107" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
+      document.getElementById("lk-themes").innerHTML = LK_THEMES.map(([k, label, c]) => `<button type="button" class="lk-theme" data-t="${k}" onclick="lkPick('${k}')"><img class="lk-shot" src="/assets/themes/${k}.webp?v=108" alt="" width="320" height="225" loading="lazy"><b>${label}</b><span class="lk-d">${LK_DESC[k] || ""}</span>${LK.season === k ? `<small>In season now</small>` : ""}</button>`).join("");
       LK.edit = { theme: { ...t }, promo: { ...p, cats: [...(p.cats || [])] } };
       document.getElementById("lk-auto").checked = !!t.auto; document.getElementById("lk-lights").checked = t.lights !== false; document.getElementById("lk-scene").checked = t.scene !== false; document.getElementById("lk-ban").checked = t.banner !== false; document.getElementById("lk-bt").value = t.bannerTitle || ""; document.getElementById("lk-bx").value = t.bannerText || ""; document.getElementById("lk-ban-f").classList.toggle("lk-dim", t.banner === false); document.getElementById("lk-parts").checked = t.particles !== false; document.getElementById("lk-cards").checked = t.cardLights !== false; document.getElementById("lk-scroll").checked = t.scrollbar !== false;
       document.getElementById("pr-tpls").innerHTML = Object.entries(PR_TPL).map(([k, [label]]) => `<button type="button" class="chip" onclick="lkTpl('${k}')">${label}</button>`).join("");
@@ -6443,8 +6608,8 @@
       const act = (label, ic, fn, show = true) => show ? `<button type="button" class="ov-act" onclick="${fn}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[ic]}</svg><span>${label}</span></button>` : "";
       document.getElementById("ov-acts").innerHTML = [
         act("Restock a product", "box", "fromHome(()=>navGo('v-restock'))", hasPerm("restock")), act("Deliver by hand", "send", "fromHome(()=>navGo('bot'))", canTab("bot")),
-        act("New discount code", "tag", "fromHome(()=>navGo('c-codes'))", canTab("checkout")),
-        act("New post", "post", "fromHome(()=>navGo('d-posts'))", canTab("discord") && hasPerm("discord")), act("New giveaway", "party", "fromHome(()=>navGo('d-giveaways'))", canTab("discord") && hasPerm("discord"))
+        act("New discount code", "tag", "fromHome(()=>navGo('c-codes').then(()=>codeNew()))", canTab("checkout")),
+        act("New post", "post", "fromHome(()=>navGo('d-posts'))", canTab("discord") && hasPerm("discord")), act("New giveaway", "party", "fromHome(()=>navGo('d-giveaways').then(()=>gwNew()))", canTab("discord") && hasPerm("discord"))
       ].join("");
       const topWrap = document.getElementById("ov-topwrap");
       if (canTab("customers")) {
@@ -6454,7 +6619,7 @@
         }).catch(() => { topWrap.classList.add("hidden"); });
       } else topWrap.classList.add("hidden");
       const TYPE = { DISPENSE: "Order", RESTOCK: "Restock", CATALOG: "Change", IMPORT: "Import" };
-      document.getElementById("ov-log").innerHTML = (S.logs || []).slice(0, 8).map(l => `<div class="ov-log"><span class="badge ${l.type === "DISPENSE" ? "dispense" : l.type === "RESTOCK" ? "restock" : "catalog"}">${TYPE[l.type] || l.type}</span><span>${esc(l.item)}${l.recipient && l.recipient !== "—" ? " · " + esc(l.recipient.replace(/ \(\d+\)$/, "")) : ""}</span><small>${esc(l.time)}</small></div>`).join("") || `<p class="empty">No activity yet.</p>`;
+      document.getElementById("ov-log").innerHTML = (S.logs || []).slice(0, 6).map(l => `<div class="ov-log"><span class="badge ${l.type === "DISPENSE" ? "dispense" : l.type === "RESTOCK" ? "restock" : "catalog"}">${TYPE[l.type] || l.type}</span><span>${esc(l.item)}${l.recipient && l.recipient !== "—" ? " · " + esc(l.recipient.replace(/ \(\d+\)$/, "")) : ""}</span><small>${esc(l.time)}</small></div>`).join("") || `<p class="empty">No activity yet.</p>`;
     }
 
     // ---------- Quick jump (Ctrl+K): pages, products, orders and actions ----------
@@ -6497,11 +6662,11 @@
 
     // ---------- Referrals & points ----------
     let LY = null;
-    const prizeRow = (id, p) => `<div class="ly-prize" id="${id}"><select data-f="kind"><option value="percent"${p.kind !== "amount" ? " selected" : ""}>% off</option><option value="amount"${p.kind === "amount" ? " selected" : ""}>₱ off</option></select>
-      <input type="number" min="0" step="0.01" data-f="value" value="${esc(p.value)}" placeholder="Value" aria-label="Value" />
-      <input type="number" min="0" data-f="min" value="${esc(p.min || "")}" placeholder="Min order ₱" aria-label="Minimum order" />
-      <input type="number" min="0" data-f="cap" value="${esc(p.cap || "")}" placeholder="Max off ₱" aria-label="Most off" />
-      <input type="number" min="0" max="365" data-f="days" value="${esc(p.days || "")}" placeholder="Valid days" aria-label="Valid days" /></div>`;
+    const prizeRow = (id, p) => `<div class="ly-prize" id="${id}"><div><label>Discount</label><select data-f="kind"><option value="percent"${p.kind !== "amount" ? " selected" : ""}>% off</option><option value="amount"${p.kind === "amount" ? " selected" : ""}>₱ off</option></select></div>
+      <div><label>Value</label><input type="number" min="0" step="0.01" data-f="value" value="${esc(p.value)}" aria-label="Value" /></div>
+      <div><label>Min order (₱)</label><input type="number" min="0" data-f="min" value="${esc(p.min || "")}" placeholder="None" aria-label="Minimum order" /></div>
+      <div><label>Max off (₱)</label><input type="number" min="0" data-f="cap" value="${esc(p.cap || "")}" placeholder="No limit" aria-label="Most off" /></div>
+      <div><label>Valid days</label><input type="number" min="0" max="365" data-f="days" value="${esc(p.days || "")}" placeholder="No end" aria-label="Valid days" /></div></div>`;
     const readPrize = el => { const o = {}; el.querySelectorAll("[data-f]").forEach(i => { o[i.dataset.f] = i.dataset.f === "kind" ? i.value : Number(i.value) || 0; }); return o; };
     async function lyLoad() {
       try { LY = await api("/api/loyalty"); } catch (x) { toast(x.message); return; }
@@ -6509,7 +6674,7 @@
       document.getElementById("ly-login").classList.toggle("hidden", !!LY.loginOn);
       document.getElementById("ly-ref-on").checked = !!r.on;
       document.getElementById("ly-ref-a").innerHTML = prizeRow("ly-pa", r.referrer); document.getElementById("ly-ref-f").innerHTML = prizeRow("ly-pf", r.friend);
-      document.getElementById("ly-refs").innerHTML = LY.referrals.length ? LY.referrals.map(x => `<div class="cu-line"><span><b><a href="#" onclick="event.preventDefault();cuGo('${esc(x.referrer)}')">Inviter</a> → <a href="#" onclick="event.preventDefault();cuGo('${esc(x.friend)}')">friend</a></b><small>${esc(x.at)}${x.codes.length ? " · codes " + x.codes.map(esc).join(", ") : ""}</small></span><span class="cu-tag ${x.done ? "good" : "warn"}">${x.done ? "Rewarded" : "Waiting for delivery"}</span></div>`).join("") : `<p class="sub">No referrals yet.</p>`;
+      { const drawRefs = () => { const pg = paged("refs", LY.referrals, drawRefs); document.getElementById("ly-refs").innerHTML = LY.referrals.length ? pg.rows.map(x => `<div class="cu-line"><span><b><a href="#" onclick="event.preventDefault();cuGo('${esc(x.referrer)}')">Inviter</a> → <a href="#" onclick="event.preventDefault();cuGo('${esc(x.friend)}')">friend</a></b><small>${esc(x.at)}${x.codes.length ? " · codes " + x.codes.map(esc).join(", ") : ""}</small></span><span class="cu-tag ${x.done ? "good" : "warn"}">${x.done ? "Rewarded" : "Waiting for delivery"}</span></div>`).join("") : `<p class="sub">No referrals yet.</p>`; document.getElementById("ly-refs").insertAdjacentHTML("beforeend", pg.foot); }; drawRefs(); }
       document.getElementById("ly-pts-on").checked = !!p.on;
       document.getElementById("ly-per").value = p.perHundred; document.getElementById("ly-vouch").value = p.vouch;
       LY.list = JSON.parse(JSON.stringify(p.rewards || []));
@@ -6547,7 +6712,7 @@
       document.getElementById("wl-launch").checked = st.launcher !== false;
       document.getElementById("wl-login").classList.toggle("hidden", !!WL.loginOn);
       document.getElementById("wl-stats").textContent = `${WL.stats.spins} spin${WL.stats.spins === 1 ? "" : "s"} so far · ${WL.stats.won} won a code`;
-      document.getElementById("wl-recent").innerHTML = WL.recent.length ? WL.recent.map(r => `<div class="cu-line"><span><b class="mono">${r.code ? esc(r.code) : "No prize"}</b><small>${esc(r.at)} · <a href="#customers/${esc(r.userId)}" onclick="event.preventDefault();cuGo('${esc(r.userId)}')">customer</a></small></span>${r.code ? `<span class="cu-tag ${r.used ? "good" : ""}">${r.used ? "Used" : "Not used yet"}</span>` : ""}</div>`).join("") : `<p class="sub">No spins yet.</p>`;
+      { const drawSpins = () => { const pg = paged("spins", WL.recent, drawSpins); document.getElementById("wl-recent").innerHTML = WL.recent.length ? pg.rows.map(r => `<div class="cu-line"><span><b class="mono">${r.code ? esc(r.code) : "No prize"}</b><small>${esc(r.at)} · <a href="#customers/${esc(r.userId)}" onclick="event.preventDefault();cuGo('${esc(r.userId)}')">customer</a></small></span>${r.code ? `<span class="cu-tag ${r.used ? "good" : ""}">${r.used ? "Used" : "Not used yet"}</span>` : ""}</div>`).join("") : `<p class="sub">No spins yet.</p>`; document.getElementById("wl-recent").insertAdjacentHTML("beforeend", pg.foot); }; drawSpins(); }
       wlSlices();
     }
     function wlSlices() {
@@ -6597,7 +6762,7 @@
     // ---------- Bot replies: the wording of every message the bot sends on its own ----------
     const BT = { list: null, texts: {}, grp: "All" };
     async function btLoad() {
-      if (!(DC.channels || []).length) try { const ch = await api("/api/discord/channels"); DC.channels = ch.channels; DC.roles = ch.roles || []; DC.guildId = ch.guildId; } catch (e) {}
+      if (!(DC.channels || []).length) try { const ch = await api("/api/discord/channels"); DC.channels = ch.channels; DC.roles = ch.roles || []; DC.booster = ch.booster || null; DC.guildId = ch.guildId; } catch (e) {}
       try { const r = await api("/api/bot-texts"); BT.list = r.list; BT.texts = r.texts || {}; } catch (x) { return; }
       btRender();
     }
@@ -6633,9 +6798,12 @@
     async function kyGo(page) {
       KY.page = page;
       const cat = document.getElementById("ky-cat").value, q = document.getElementById("ky-q").value.trim();
-      try { KY.data = await api(`/api/keys/all?page=${page}&cat=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}${KY.mode === "given" ? "&given=1" : ""}`); } catch (x) { toast(x.message); return; }
+      try { KY.data = await api(`/api/keys/all?per=${PER_PAGE}&page=${page}&cat=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}${KY.mode === "given" ? "&given=1" : ""}`); } catch (x) { toast(x.message); return; }
       const sel = document.getElementById("ky-cat");
       if (sel.options.length <= 1) { KY.data.cats.forEach(c => sel.add(new Option(c, c))); sel.value = cat; }
+      const C = KY.data.counts || {}, sum = Object.values(C).reduce((a, b) => a + b, 0);
+      SEC.keys = cat || "*"; SECON.keys = k => { document.getElementById("ky-cat").value = k === "*" ? "" : k; kyGo(0); };
+      secNav(document.getElementById("ky9"), "keys", [["*", "All categories", sum], ...KY.data.cats.map(c => [c, c, C[c] || 0])]);
       kyDraw();
     }
     const kyMask = v => v.length <= 6 ? "••••••" : "••••••••" + v.slice(-4);
@@ -6643,24 +6811,11 @@
       const d = KY.data; if (!d) return;
       const show = document.getElementById("ky-show").checked;
       document.getElementById("ky-total").textContent = `· ${d.total.toLocaleString()} ${d.given ? "given out" : "in stock"}`;
-      let last = "";
-      if (d.given) {
-        document.getElementById("ky-list").innerHTML = d.keys.length ? `<div class="ky-tab ky-given"><div class="ky-r ky-hd"><span>Product · tier</span><span>Key</span><span>Given to</span><span></span></div>${d.keys.map(k => `<div class="ky-r">
-            <span><b>${esc(k.prod)}</b><br><span class="sub">${esc(k.cat)} · ${esc(k.tier)}</span></span>
-            <code class="ky-v${show ? "" : " masked"}" title="${show ? "" : "Tick Show keys to see it"}">${esc(show ? k.value : kyMask(k.value))}</code>
-            <span>${esc((k.customer || "-").replace(/\s*\(\d{17,20}\)$/, ""))}<br><span class="sub">${esc(k.givenAt)}${k.ref ? ` · <code>${esc(k.ref)}</code>` : ""}${k.by ? ` · by ${esc(k.by)}` : ""}</span></span>
-            <span class="ky-acts"><button type="button" class="btn btn-sm" onclick="kyCopy(${k.id}, this)">Copy</button><button type="button" class="btn btn-sm" onclick="kyFix(${k.id}, 'restock')">Return to stock</button><button type="button" class="btn btn-sm btn-danger" onclick="kyFix(${k.id}, 'remove')">Remove</button></span></div>`).join("")}</div>` : `<p class="sub">No given-out keys match.</p>`;
-        const pages = Math.ceil(d.total / d.per);
-        document.getElementById("ky-pg").innerHTML = pages > 1 ? `<button type="button" class="btn btn-sm" ${d.page ? "" : "disabled"} onclick="kyGo(${d.page - 1})">‹ Previous</button><span class="sub">Page ${d.page + 1} of ${pages}</span><button type="button" class="btn btn-sm" ${d.page + 1 < pages ? "" : "disabled"} onclick="kyGo(${d.page + 1})">Next ›</button>` : "";
-        return;
-      }
-      document.getElementById("ky-list").innerHTML = d.keys.length ? `<div class="ky-tab"><div class="ky-r ky-hd"><span>Product · tier</span><span>Key</span><span>Added</span><span></span></div>${d.keys.map(k => {
-        const head = k.cat + " / " + k.prod;
-        const grp = head !== last ? `<div class="ky-grp">${esc(k.cat)} <b>${esc(k.prod)}</b></div>` : ""; last = head;
-        return grp + `<div class="ky-r"><span>${esc(k.tier)}</span><code class="ky-v${show ? "" : " masked"}" title="${show ? "" : "Tick Show keys to see it"}">${esc(show ? k.value : kyMask(k.value))}</code><span class="sub">${esc(k.addedAt)}${k.addedBy ? " · " + esc(k.addedBy) : ""}</span><button type="button" class="btn btn-sm" onclick="kyCopy(${k.id}, this)">Copy</button></div>`;
-      }).join("")}</div>` : `<p class="sub">No keys match.</p>`;
-      const pages = Math.ceil(d.total / d.per);
-      document.getElementById("ky-pg").innerHTML = pages > 1 ? `<button type="button" class="btn btn-sm" ${d.page ? "" : "disabled"} onclick="kyGo(${d.page - 1})">‹ Previous</button><span class="sub">Page ${d.page + 1} of ${pages}</span><button type="button" class="btn btn-sm" ${d.page + 1 < pages ? "" : "disabled"} onclick="kyGo(${d.page + 1})">Next ›</button>` : "";
+      const val = k => `<span class="mk9"${show ? "" : ' style="white-space:nowrap"'}>${esc(show ? k.value : kyMask(k.value))}</span>`, what = k => `<td><b>${esc(k.prod)}</b><small>${esc(k.tier)}</small></td><td class="wide">${val(k)}</td>`;
+      document.getElementById("ky-list").innerHTML = !d.keys.length ? `<div class="tb-w"><p class="empty">${d.given ? "No given-out keys match." : "No keys match."}</p></div>` : `<div class="tb-w"><table class="tb${d.given ? " k9" : ""}"><thead><tr><th>Product</th><th>Key</th><th>${d.given ? "Given to" : "Added"}</th><th></th></tr></thead><tbody>${d.keys.map(k => d.given
+        ? `<tr>${what(k)}<td class="wide">${esc((k.customer || "-").replace(/\s*\(\d{17,20}\)$/, ""))}<small>${esc(k.givenAt)}${k.by ? ` by ${esc(k.by)}` : ""}${k.ref ? `, ${esc(k.ref)}` : ""}</small></td><td class="act"><button type="button" class="btn btn-sm" onclick="kyCopy(${k.id}, this)">Copy</button><button type="button" class="btn btn-sm" onclick="kyFix(${k.id}, 'restock')">Return</button><button type="button" class="btn btn-sm btn-danger" onclick="kyFix(${k.id}, 'remove')">Remove</button></td></tr>`
+        : `<tr>${what(k)}<td class="m nop">${esc(k.addedAt)}${k.addedBy ? `<small>by ${esc(k.addedBy)}</small>` : ""}</td><td class="act"><button type="button" class="btn btn-sm" onclick="kyCopy(${k.id}, this)">Copy</button></td></tr>`).join("")}</tbody></table></div>`;
+      document.getElementById("ky-pg").innerHTML = pageFoot(d.page + 1, d.total, n => `kyGo(${n - 1})`);
     }
     async function kyCopy(id, btn) {
       const k = KY.data.keys.find(x => x.id === id); if (!k) return;
@@ -6746,7 +6901,7 @@
     let WA = null;
     async function waLoad() {
       try { WA = await api("/api/warranty"); } catch (x) { toast(x.message); return; }
-      if (!DC.loaded) { try { const ch = await api("/api/discord/channels"); DC.channels = ch.channels; DC.roles = ch.roles || []; DC.guildId = ch.guildId; DC.loaded = true; } catch (e) {} }
+      if (!DC.loaded) { try { const ch = await api("/api/discord/channels"); DC.channels = ch.channels; DC.roles = ch.roles || []; DC.booster = ch.booster || null; DC.guildId = ch.guildId; DC.loaded = true; } catch (e) {} }
       const st = WA.settings;
       document.getElementById("wa-ch").innerHTML = channelOptions(WA.channelId || "", "Not set (uses another ticket channel)", "warranty");
       document.getElementById("wa-days").value = st.days;
@@ -6814,8 +6969,8 @@
     function waFocusRule() {
       const sel = document.getElementById("wa-pv-prod"); if (!sel.value) return;
       const [cat, prod] = sel.value.split("\n");
-      document.getElementById("wa-q").value = prod; WA.topen = WA.topen || new Set(); WA.topen.add(cat + "\n" + prod); waRender();
-      const el = document.querySelector(`#wa-rules .wa-prod`); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      document.getElementById("wa-q").value = ""; WA.topen = WA.topen || new Set(); WA.topen.add(cat + "\n" + prod); WA.po.add(cat + "\n" + prod); PGN.wa = 1 + Math.floor(WA.products.filter(p => p.category === cat).findIndex(p => p.product === prod) / PER_PAGE); SEC.wa = "c:" + cat; waRender();
+      const el = [...document.querySelectorAll(`#wa-rules .wa-prod`)].find(e => e.dataset.k === cat + "\n" + prod); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
     }
     function waEditProductText() { const sel = document.getElementById("wa-pv-prod"); if (!sel.value) return; const [cat, prod] = sel.value.split("\n"); openEditBy(cat, prod, "details"); setTimeout(() => { const t = document.getElementById("edit-warranty"); if (t) { t.scrollIntoView({ block: "center" }); t.focus(); } }, 400); }
     async function waGoProduct() {
@@ -6823,7 +6978,7 @@
       await navGo("d-warranty");
       const t0 = Date.now(), iv = setInterval(() => {
         const sel = document.getElementById("wa-pv-prod");
-        if (sel && sel.options.length || Date.now() - t0 > 6000) { clearInterval(iv); if (sel && cat) { sel.value = cat + "\n" + prod; waPreview(); } document.querySelector(".wa-co-card").scrollIntoView({ behavior: "smooth", block: "start" }); }
+        if (sel && sel.options.length || Date.now() - t0 > 6000) { clearInterval(iv); if (sel && cat) { sel.value = cat + "\n" + prod; waPreview(); } secGo("wa", "pop"); }
       }, 150);
     }
     // Different warranty per tier: rows under the product, folded until used.
@@ -6844,20 +6999,15 @@
       if (!WA) return;
       const q = document.getElementById("wa-q").value.trim().toLowerCase();
       const cats = [...new Set(WA.products.map(p => p.category))];
-      if (!WA.shut) WA.shut = new Set();
-      document.getElementById("wa-rules").innerHTML = cats.map(c => {
-        const prods = WA.products.filter(p => p.category === c && (!q || (c + " " + p.product).toLowerCase().includes(q)));
-        if (q && !prods.length && !c.toLowerCase().includes(q)) return "";
-        const open = q || !WA.shut.has(c), ce = waEff(c);
-        return `<section class="wa-cat${open ? " open" : ""}" data-cat="${esc(c)}">
-          <header onclick="if(!event.target.closest('input,textarea,label'))waToggle(this.closest('.wa-cat').dataset.cat)"><button type="button" class="tog" aria-expanded="${!!open}">${open ? "&minus;" : "+"}</button><b>${esc(c)}</b><span class="wa-chip" data-chip="${esc(c)}">${waChip(ce)}</span><span class="sub">${prods.length} product${prods.length === 1 ? "" : "s"}</span></header>
-          ${open ? `<div class="wa-body"><div class="wa-crule"><h5>Whole category</h5>${waEditor("c", c, WA.cats[c], String(Number(document.getElementById("wa-days").value) || WA.settings.days))}</div>
-            <h5>Products</h5>${prods.map(p => { const k = c + "\n" + p.product, pe = waEff(c, p.product); return `<div class="wa-prod"><div class="wa-ph"><b>${esc(p.product)}</b><span class="wa-chip" data-chip="${esc(k)}">${waChip(pe)}</span></div>${waEditor("p", k, WA.prods[k], ce.none ? "None" : String(ce.days))}${waTiers(c, p)}</div>`; }).join("") || `<p class="sub">No products.</p>`}</div>` : ""}
-        </section>`;
-      }).join("") || `<p class="sub">Nothing matches.</p>`;
+      const S5 = document.querySelectorAll('[data-dsec="warranty"] > section'), W = document.querySelector('[data-dsec="warranty"]');
+      secNav(W, "wa", [["set", "Settings", "", [S5[1], S5[3]]], ["pop", "Checkout pop-up", "", S5[0]], ["", "Rules by category"], ...cats.map(c => ["c:" + c, c, WA.products.filter(p => p.category === c).length, S5[2]])]);
+      SECON.wa = () => { PGN.wa = 1; waRender(); };
+      WA.po = WA.po || new Set(); const cur = q ? null : (SEC.wa || "").startsWith("c:") ? SEC.wa.slice(2) : cats[0];
+      document.querySelector("#wa-rules").previousElementSibling.previousElementSibling.querySelector("h3").textContent = cur ? `Warranty for ${cur}` : "Warranty rules";
+      const hit = WA.products.filter(p => q ? (p.category + " " + p.product).toLowerCase().includes(q) : p.category === cur), pg = paged("wa", hit, waRender), ce0 = c => waEff(c);
+      document.getElementById("wa-rules").innerHTML = (cur ? `<div class="wa-crule"><h4 class="st-sub" style="margin-top:0">Whole category</h4>${waEditor("c", cur, WA.cats[cur], String(Number(document.getElementById("wa-days").value) || WA.settings.days))}</div><h4 class="st-sub">Products</h4>` : "") + (pg.rows.map(p => { const c = p.category, k = c + "\n" + p.product, pe = waEff(c, p.product), ce = ce0(c), open = WA.po.has(k); return `<div class="wa-prod" data-k="${esc(k)}"><div class="wa-ph"><b>${esc(p.product)}</b><span class="wa-chip" data-chip="${esc(k)}">${waChip(pe)}</span>${q ? `<span class="sub">${esc(c)}</span>` : ""}<button type="button" class="btn btn-sm" data-k="${esc(k)}" aria-expanded="${open}" onclick="waOpen(this.dataset.k)">${open ? "Close" : "Edit"}</button></div>${open ? `<div class="wa-in">${waEditor("p", k, WA.prods[k], ce.none ? "None" : String(ce.days))}${waTiers(c, p)}</div>` : ""}</div>`; }).join("") || `<p class="empty">Nothing matches.</p>`) + pg.foot;
     }
-    function waToggle(c) { WA.shut.has(c) ? WA.shut.delete(c) : WA.shut.add(c); waRender(); }
-    function waAll() { const cats = [...new Set(WA.products.map(p => p.category))]; if (WA.shut.size) WA.shut.clear(); else cats.forEach(c => WA.shut.add(c)); waRender(); }
+    function waOpen(k) { WA.po.has(k) ? WA.po.delete(k) : WA.po.add(k); waRender(); }
     function waEdit(el) {
       setTimeout(waPreview, 0);
       const box = el.closest(".wa-ed"), store = box.dataset.kind === "c" ? WA.cats : WA.prods, k = box.dataset.key;
@@ -6937,15 +7087,16 @@
       if (!CU_ONE) { document.getElementById("cu-listview").classList.remove("hidden"); document.getElementById("cu-oneview").classList.add("hidden"); }
       try { const r = await api("/api/customers"); CU = r.customers || []; cuRender(); } catch (x) { document.getElementById("cu-list").innerHTML = `<p class="empty">${esc(x.message)}</p>`; }
     }
-    function cuSearch() { clearTimeout(cuTimer); cuTimer = setTimeout(cuRender, 120); }
+    function cuSearch() { clearTimeout(cuTimer); cuTimer = setTimeout(() => { PGN.cu = 1; cuRender(); }, 120); }
     function cuRender() {
       const q = document.getElementById("cu-q").value.trim().toLowerCase().replace(/^@/, "");
       const list = CU.filter(c => !q || (c.name || "").toLowerCase().includes(q) || c.id.includes(q));
-      document.getElementById("cu-count").textContent = `${list.length} of ${CU.length}`;
-      document.getElementById("cu-list").innerHTML = list.length ? list.slice(0, 200).map(c => `<button type="button" class="cu-row" onclick="cuGo('${esc(c.id)}')">${cuAv(c.name)}
+      document.getElementById("cu-count").textContent = q ? `${list.length} of ${CU.length}` : `${CU.length} customer${CU.length === 1 ? "" : "s"}`; const pg = paged("cu", list, cuRender);
+      document.getElementById("cu-list").innerHTML = list.length ? pg.rows.map(c => `<button type="button" class="cu-row" onclick="cuGo('${esc(c.id)}')">${cuAv(c.name)}
         <span><b>@${esc(c.name || "unknown")}</b><small>${c.purchases} purchase${c.purchases === 1 ? "" : "s"} · ${c.orders} website order${c.orders === 1 ? "" : "s"} · ${c.tickets} ticket${c.tickets === 1 ? "" : "s"}${c.lastAt ? " · last " + esc(c.lastAt) : ""}</small></span>
         <span class="cu-tags">${c.openOrders ? `<span class="cu-tag warn">${c.openOrders} waiting</span>` : ""}${c.openTickets ? `<span class="cu-tag warn">${c.openTickets} open ticket${c.openTickets === 1 ? "" : "s"}</span>` : ""}${c.blocked ? `<span class="cu-tag bad">Blocked</span>` : ""}</span>
         <span class="cu-spent">${peso(c.spent)}</span></button>`).join("") : `<p class="empty">${CU.length ? "Nobody matches that." : "No customers yet. They show up after their first order or ticket."}</p>`;
+      document.getElementById("cu-list").insertAdjacentHTML("beforeend", pg.foot);
     }
     function cuGo(id) { showTab("customers").then(() => cuOpen(id)); }
     function cuBack() { CU_ONE = null; setHash("customers"); document.getElementById("cu-oneview").classList.add("hidden"); document.getElementById("cu-listview").classList.remove("hidden"); cuLoad(); }
@@ -6953,13 +7104,13 @@
       const box = document.getElementById("cu-oneview");
       document.getElementById("cu-listview").classList.add("hidden"); box.classList.remove("hidden");
       box.innerHTML = `<p class="empty">Loading…</p>`; setHash("customers/" + id);
-      let c; try { c = await api("/api/customers/one?id=" + encodeURIComponent(id)); } catch (x) { box.innerHTML = `<button type="button" class="link-btn" onclick="cuBack()">&larr; All customers</button><p class="empty">${esc(x.message)}</p>`; return; }
+      let c; try { c = await api("/api/customers/one?id=" + encodeURIComponent(id)); } catch (x) { box.innerHTML = `<button type="button" class="bk" onclick="cuBack()">All customers</button><p class="empty">${esc(x.message)}</p>`; return; }
       CU_ONE = c;
       const name = (c.member && c.member.username) || c.name || "unknown", s = c.stats;
       const STO = { pending: ["Pending", "warn"], waiting: ["Pending", "warn"], delivered: ["Delivered", "good"], cancelled: ["Cancelled", ""], refunded: ["Refunded", ""] };
       const tag = (t, k) => `<span class="cu-tag ${k || ""}">${esc(t)}</span>`;
       const sec = (title, n, body, emptyText) => `<div class="cu-sec"><h4>${title}${n ? ` (${n})` : ""}</h4>${n ? body : `<p class="sub">${emptyText}</p>`}</div>`;
-      box.innerHTML = `<button type="button" class="link-btn" onclick="cuBack()" style="margin-bottom:12px">&larr; All customers</button>
+      box.innerHTML = `<button type="button" class="bk" onclick="cuBack()">All customers</button>
         <div class="cu-head">${cuAv(name, c.member && c.member.avatar)}<div><h3>${esc((c.member && c.member.display) || name)}</h3><div class="sub">@${esc(name)} · <span class="mono">${esc(c.id)}</span>${s.since ? " · first seen " + esc(s.since) : ""}</div>
           <div class="cu-tags" style="justify-content:flex-start;margin-top:6px">${c.inServer ? tag("In server", "good") : tag("Not in server", "warn")}${c.reseller ? tag("Reseller", "good") : ""}${c.blocked ? tag("Blocked" + (c.blocked.note ? ": " + c.blocked.note : ""), "bad") : ""}</div></div>
           <div class="acts"><a class="btn btn-sm" style="text-decoration:none;display:inline-block;border:1px solid var(--border-strong);border-radius:10px;color:var(--text);padding:6px 12px;font-size:12px" href="https://discord.com/users/${esc(c.id)}" target="_blank" rel="noopener">Discord profile</a>${isOwner() ? (c.blocked ? `<button type="button" class="btn btn-sm" onclick="cuBlock(false)">Unblock</button>` : `<button type="button" class="btn btn-sm btn-danger" onclick="cuBlock(true)">Block</button>`) : ""}</div></div>
@@ -6970,6 +7121,9 @@
         ${sec("Tickets", c.tickets.length, c.tickets.map(t => `<div class="cu-line ${canTab("tickets") ? "click" : ""}" ${canTab("tickets") ? `onclick="showTab('tickets').then(() => openTicket(${t.id}))"` : ""}><span><b>${esc(t.kindName)} · ${esc(t.subject || (t.orderRef ? "Order " + t.orderRef : "Ticket"))}</b><small>Opened ${esc(t.opened)}${t.closed ? " · closed " + esc(t.closed) : ""}</small></span>${t.status === "open" ? tag("Open", "warn") : tag("Closed")}</div>`).join(""), "No tickets.")}
         ${sec("Personal codes", c.codes.length, c.codes.map(k => `<div class="cu-line"><span><b class="mono">${esc(k.code)}</b><small>${esc(k.label)}${k.source ? " · from " + esc(k.source) : ""}${k.expires ? " · until " + esc(k.expires) : ""}</small></span>${tag({ ready: "Ready", used: "Used", expired: "Expired", off: "Off" }[k.status] || k.status, k.status === "ready" ? "good" : "")}</div>`).join(""), "No personal codes.")}`;
       if (isOwner()) cuWipeUi(c);
+      const S4 = [...box.querySelectorAll(".cu-sec")], w = document.createElement("div"), kb = document.getElementById("cu-keys-btn")?.parentElement; S4[0].before(w); w.append(...kb ? [S4[0], kb, ...S4.slice(1)] : S4);
+      SEC.cu1 = "o"; secNav(w, "cu1", [["o", "Website orders", c.orders.length, S4[0]], ["p", "Purchases", c.deliveries.length, [S4[1], kb]], ["t", "Tickets", c.tickets.length, S4[2]], ["c", "Personal codes", c.codes.length, S4[3]]], true);
+      S4.forEach((x, k) => { PGN["cu1" + k] = 1; const rows = [...x.querySelectorAll(".cu-line")], foot = document.createElement("div"); x.append(foot); const draw = () => { const pg = paged("cu1" + k, rows, draw); rows.forEach(r => r.classList.toggle("sn-off", !pg.rows.includes(r))); foot.innerHTML = pg.foot; }; draw(); });
     }
     // Owner only: remove one entry from a customer's history, or wipe them completely (handy for test accounts).
     function cuWipeUi(c) {
@@ -7011,7 +7165,9 @@
     let BL = [];
     async function blLoad() { try { const r = await api("/api/resellers"); BL = r.blocklist || []; blRender(); } catch (x) { toast(x.message); } }
     function blRender() {
-      document.getElementById("bl-list").innerHTML = BL.length ? BL.map((b, i) => `<div class="bl-row"><div><b>${b.name ? "@" + esc(b.name) : esc(b.id)}</b>${b.name && b.id ? ` <span class="sub mono">${esc(b.id)}</span>` : ""}${b.note ? `<small>${esc(b.note)}</small>` : ""}</div><button type="button" class="btn btn-sm" onclick="blRemove(${i})">Unblock</button></div>`).join("") : `<p class="sub" style="margin:0">Nobody is blocked.</p>`;
+      const pg = paged("bl", BL, blRender);
+      document.getElementById("bl-list").innerHTML = BL.length ? pg.rows.map(b => [b, BL.indexOf(b)]).map(([b, i]) => `<div class="bl-row"><div><b>${b.name ? "@" + esc(b.name) : esc(b.id)}</b>${b.name && b.id ? ` <span class="sub mono">${esc(b.id)}</span>` : ""}${b.note ? `<small>${esc(b.note)}</small>` : ""}</div><button type="button" class="btn btn-sm" onclick="blRemove(${i})">Unblock</button></div>`).join("") : `<p class="sub" style="margin:0">Nobody is blocked.</p>`;
+      document.getElementById("bl-list").insertAdjacentHTML("beforeend", pg.foot);
     }
     async function blSave(msg) { try { const r = await api("/api/blocklist", { list: BL.map(b => ({ who: b.name || b.id, id: b.id, name: b.name, note: b.note, at: b.at })) }); BL = r.list; blRender(); toast(msg); } catch (x) { toast(x.message); blLoad(); } }
     async function blAdd() {
@@ -7066,13 +7222,17 @@
       document.getElementById("dl-on").checked = (RS.dealCfg || {}).on !== false; document.getElementById("dl-min").value = (RS.dealCfg || {}).min || 5;
       dlRender();
     }
+    // The products of the category you're in, or every match while searching.
+    const rsShown = () => { const q = document.getElementById("rs-q").value.trim().toLowerCase(), cur = (SEC.rs || "").startsWith("c:") ? SEC.rs.slice(2) : RS.products[0]?.category; return RS.products.filter(p => q ? (p.category + " " + p.product).toLowerCase().includes(q) : p.category === cur); };
     function rsRender() {
       if (!RS) return;
-      const q = document.getElementById("rs-q").value.trim().toLowerCase();
-      const list = RS.products.filter(p => !q || (p.category + " " + p.product).toLowerCase().includes(q));
+      const P = document.querySelectorAll("#tab-resellers > section"), cats = [...new Set(RS.products.map(p => p.category))];
+      secNav(document.getElementById("tab-resellers"), "rs", [["who", "Who's a reseller", "", P[0]], ["apps", "Applications", ((RS.apps || []).filter(a => a.status === "pending").length) || "", P[1]], ["deals", "Package deals", "", P[2]], ["", "Prices by category"], ...cats.map(c => ["c:" + c, c, RS.products.filter(p => p.category === c).length, P[3]])]);
+      SECON.rs = () => { PGN.rs = 1; rsRender(); };
+      const all = rsShown(), pg = paged("rs", all, rsRender), list = pg.rows;
       const set = Object.keys(RS.edit).filter(k => RS.edit[k] !== "" && RS.edit[k] != null).length;
-      document.getElementById("rs-count").textContent = `${set} reseller price${set === 1 ? "" : "s"} set`;
-      document.getElementById("rs-list").innerHTML = list.length ? list.map(p => `<div class="rs-prod"><div class="rs-ph"><b>${esc(p.product)}</b><span class="sub">${esc(p.category)}</span></div>
+      document.getElementById("rs-count").textContent = `${set} reseller price${set === 1 ? "" : "s"} set`; document.getElementById("rs-foot").innerHTML = pg.foot;
+      document.getElementById("rs-list").innerHTML = list.length ? list.map(p => `<div class="rs-prod"><div class="rs-ph"><b>${esc(p.product)}</b>${document.getElementById("rs-q").value.trim() ? `<span class="sub">${esc(p.category)}</span>` : ""}</div>
         ${p.tiers.map(t => { const k = rsKey(p.category, p.product, t.tier), v = RS.edit[k]; const off = v && t.price ? Math.round((1 - v / t.price) * 100) : null;
           return `<div class="rs-row"><span>${esc(t.tier)}${t.bundleQty > 1 ? ` <span class="tagx">BUNDLE</span>` : ""}</span><span class="sub mono">${t.price != null ? peso(t.price) : "no price"}</span>
           <input type="number" min="0" step="0.01" placeholder="Normal" value="${v ?? ""}" data-k="${esc(k)}" oninput="rsSet(this)" ${t.price == null ? "disabled" : ""} />
@@ -7082,8 +7242,8 @@
       const off = v && price ? Math.round((1 - Number(v) / price) * 100) : null; const o = row.querySelector(".rs-off"); o.textContent = off != null ? (off > 0 ? off + "% off" : "not lower") : ""; o.classList.toggle("bad", off != null && off <= 0);
       const set = Object.keys(RS.edit).length; document.getElementById("rs-count").textContent = `${set} reseller price${set === 1 ? "" : "s"} set`; }
     function rsFill() {
-      const pct = Math.min(99, Math.max(1, Number(document.getElementById("rs-pct").value) || 15)), q = document.getElementById("rs-q").value.trim().toLowerCase(); let n = 0;
-      RS.products.filter(p => !q || (p.category + " " + p.product).toLowerCase().includes(q)).forEach(p => p.tiers.forEach(t => { const k = rsKey(p.category, p.product, t.tier); if (t.price != null && (RS.edit[k] == null || RS.edit[k] === "")) { RS.edit[k] = Math.round(t.price * (100 - pct)) / 100; n++; } }));
+      const pct = Math.min(99, Math.max(1, Number(document.getElementById("rs-pct").value) || 15)); let n = 0;
+      rsShown().forEach(p => p.tiers.forEach(t => { const k = rsKey(p.category, p.product, t.tier); if (t.price != null && (RS.edit[k] == null || RS.edit[k] === "")) { RS.edit[k] = Math.round(t.price * (100 - pct)) / 100; n++; } }));
       rsRender(); toast(n ? `Filled ${n} price${n === 1 ? "" : "s"} at ${pct}% off. Check them, then save.` : "Every box already has a price.");
     }
     function rsApps() {
@@ -7263,7 +7423,7 @@
     }
     async function v9go(k) { await showTab("tools"); await v9show(k); }
     async function v9show(k) {
-      V9 = k; setHash("tools/" + k); const el = V9P(); el.innerHTML = `<p class="empty">Loading…</p>`;
+      V9 = k; NC9 = false; setHash("tools/" + k); const el = V9P(); el.innerHTML = `<p class="empty">Loading…</p>`;
       try {
         if (["setup", "channels", "roles"].includes(k) || k === "panels" && isOwner()) SV = await api("/api/server");
         if (k === "panels") { PT = (await api("/api/panel-texts")).list; PK9 = null; }
@@ -7278,7 +7438,15 @@
       if (V9 === k) v9draw();
     }
     const V9R = {};
-    function v9draw() { const y = scrollY; V9P().innerHTML = V9R[V9](); if (V9 === "restock") rsDraw(); if (V9 === "channels") chDrag(); if (V9 === "forms") fqDrag(); scrollTo(0, y); }
+    // Which parts each page shows in its left menu.
+    const V9S = {
+      setup: el => { const s = el.querySelectorAll(":scope > section"); secNav(el, "setup", [["ch", "Channels", `${SV.need.filter(n => n.id).length}/${SV.need.length}`, s[0]], ["ro", "Roles", `${SV.needRoles.filter(n => n.id).length}/${SV.needRoles.length}`, s[1]], ["pay", "Payment details", "", s[2]]]); },
+      guard: el => { const d = el.querySelectorAll(":scope > [data-s]"); secNav(el, "guard", [["m", "Staff mentions", VGD.mention.on ? "On" : "Off", d[0]], ["s", "Spam protection", VGD.on ? "On" : "Off", d[1]], ["p", "Partners", "", d[2]]]); },
+      channels: el => { if (NC9) return; const c = SV.categories.filter(k => k.id || SV.channels.some(x => x.cat === k.id)); SECON.chans = () => {}; secNav(el, "chans", [...c.map(k => ["c" + k.id, k.name, SV.channels.filter(x => x.cat === k.id).length, el.querySelector(`.v9-cbox[data-key="${k.id}"]`)]), ["all", "All channels", SV.channels.length, [...el.querySelectorAll(".v9-cbox"), el.querySelector("#ch-tip")]]]); },
+      boosts: el => { const s = el.querySelectorAll(":scope > section"); secNav(el, "boosts", [["list", "Boosters", VBO.list.length, s[2]], ["check", "To check", VBO.checks.length, s[1]], ["reward", "Reward", "", s[0]]]); },
+      panels: el => { if (PK9) return; const L = (DC.messages || []).length, n = g => PT.filter(p => p.group === g).length; SECON.msgs = () => { PGN.msgs = 1; v9draw(); }; secNav(el, "msgs", [["Panels", "Panels", n("Panels")], ...isOwner() ? [["own", "Your posts", L]] : [], ...["Orders", "PC Optimization", "Tickets", "Channel posts"].map(g => [g, g, n(g)])]); }
+    };
+    function v9draw() { const y = scrollY; V9P().className = ""; V9P().innerHTML = V9R[V9](); if (V9S[V9]) V9S[V9](V9P()); if (V9 === "restock") rsDraw(); if (V9 === "channels") chDrag(); if (V9 === "forms") fqDrag(); scrollTo(0, y); }
     // Sends a change, then draws the page from the answer.
     async function svPost(path, body, okText) { const r = await api("/api/server/" + path, body); SV = r; if (V9P().offsetParent) v9draw(); toast(r.warn || okText); return r; }
     const chLabel = c => (c.type === "voice" ? "Voice: " : "# ") + c.name, svCh = id => SV.channels.find(c => c.id === id);
@@ -7309,13 +7477,14 @@
     async function paySave(b) { const pay = {}; for (const k of Object.keys(VPAY.pay)) pay[k] = { label: vq("pi-l-" + k).value, text: vq("pi-t-" + k).value, img: vq("pi-i-" + k).value }; setBusy(b, true); try { VPAY = await api("/api/pay-info", { pay, hours: vq("pi-h").value }); toast("Payment details saved"); } catch (x) { toast(x.message); } setBusy(b, false); }
 
     // ---- Channels
+    let NC9 = false;
     const slug9 = v => v.toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 90);
     V9R.channels = () => {
       const cats = SV.categories.filter(c => c.id), panels = (DC.messages || []).filter(m => m.kind === "card" || m.kind === "products");
       const row = c => `<div class="v9-row keep" data-key="${c.id}" data-name="${esc(c.name)}"><span class="grip">&#8942;&#8942;</span><p><b>${esc(chLabel(c))}</b><small>${esc(seeName(c.see))}${c.type === "voice" ? "" : c.write === "all" ? ", everyone can write" : ", only staff write"}${c.used.length ? `. Used for: ${esc(c.used.join(", "))}` : ""}</small></p>
         ${sbtn(`chEdit('${c.id}')`, "Edit")}${sbtn(`chDel('${c.id}')`, "Delete", "btn-danger")}</div>`;
       const list = `<div id="ch9">` + SV.categories.map(k => { const all = SV.channels.filter(c => c.cat === k.id), box = t => `<div class="v9-box" data-cat="${k.id}" data-type="${t}">${all.filter(c => c.type === t).map(row).join("")}</div>`; return !k.id && !all.length ? "" : `<section class="v9-cbox" data-key="${k.id}" data-name="${esc(k.name)}"><h4 class="v9-cat">${k.id ? `<span class="grip">&#8942;&#8942;</span>` : ""}${esc(k.name)}</h4>${box("text")}${box("voice")}</section>`; }).join("") + `</div>`;
-      return canNote() + v9sec("Make a channel", `<div class="v9-grid">
+      if (NC9) return canNote() + `<button type="button" class="bk" onclick="NC9=false;v9draw()">All channels</button><div class="fp one">` + v9sec("New channel", `<div class="v9-grid">
         ${v9in("nc-n", "Name", "", "customer-lounge", `<span id="nc-pv">Spaces become dashes</span>`, `oninput="ncPv()" maxlength="90"`)}
         ${v9sel("nc-t", "Type", [["text", "Text channel"], ["voice", "Voice channel"]], "text", "", "ncType()")}
         ${v9sel("nc-g", "Category", [...cats.map(c => [c.id, c.name]), ["", "No category"], ["+", "New category"]], cats[0]?.id, "", "ncType()")}
@@ -7324,15 +7493,15 @@
         <div class="nc-tx">${v9sel("nc-w", "Who can write", [["all", "Everyone who sees it"], ["staff", "Only staff and the bot"]], "all")}</div>
         <div class="nc-tx">${v9sel("nc-p", "Post a panel in it", [["", "No panel"], ...panels.map(m => [m.id, m.name])], "")}</div>
         <div class="nc-tx">${v9in("nc-d", "Description (optional)", "", "What this channel is for")}</div></div>
-        <div class="v9-acts">${sbtn("chMake(this)", "Make channel", "btn-primary")}</div>`) +
-        v9sec("Your channels", `<p class="v9-note">Drag a channel to move it, also into another category. Drag a category by its dots to move all of it. Renaming a channel also updates it in every post.</p>${list}`);
+        <div class="v9-acts" style="justify-content:flex-end">${sbtn("NC9=false;v9draw()", "Cancel")}${sbtn("chMake(this)", "Make channel", "btn-primary")}</div>`) + `</div>`;
+      return canNote() + v9sec("Channels", `<p class="v9-note">Drag a channel to change its place. Renaming a channel also updates it in every post.</p><p class="v9-note" id="ch-tip">Here you can also drag a channel into another category, and drag a category by its dots.</p>${list}`, sbtn("NC9=true;v9draw();scrollTo(0,0)", "New channel", "btn-primary"));
     };
     function ncPv() { const n = vq("nc-n").value, v = vq("nc-t").value === "voice"; vq("nc-pv").textContent = n.trim() ? `It will be named ${v ? n.trim() : "# " + slug9(n)}` : "Spaces become dashes"; }
     function ncType() { const v = vq("nc-t").value === "voice"; V9P().querySelectorAll(".nc-tx").forEach(e => e.classList.toggle("hidden", v)); vq("nc-ngw").classList.toggle("hidden", vq("nc-g").value !== "+"); ncPv(); }
     async function chMake(b) {
       const g = vq("nc-g").value, body = { name: vq("nc-n").value, type: vq("nc-t").value, category: g === "+" ? "" : g, newCategory: g === "+" ? vq("nc-ng").value : "", see: vq("nc-see").value, write: vq("nc-w").value, topic: vq("nc-d").value, panel: vq("nc-t").value === "text" ? vq("nc-p").value : "" };
       if (!body.name.trim()) return toast("Type a name first."); if (g === "+" && !body.newCategory.trim()) return toast("Name the new category.");
-      setBusy(b, true); try { const r = await svPost("channel", body, "The channel is now in your server"); if (body.panel && r.made) loadDiscord(); } catch (x) { toast(x.message); setBusy(b, false); }
+      setBusy(b, true); try { NC9 = false; let r; try { r = await svPost("channel", body, "The channel is now in your server"); } catch (x) { NC9 = true; throw x; } if (body.panel && r.made) loadDiscord(); } catch (x) { toast(x.message); setBusy(b, false); }
     }
     async function chSort(body) { const el = vq("ch9"); el.classList.add("wait"); try { await svPost("move", body, "Moved"); } catch (x) { toast(x.message); v9draw(); } }
     function chDrag() {
@@ -7352,7 +7521,7 @@
     // ---- Roles
     const rFields = (r, n) => `<label>${n ? "Name" : "Name"}</label><input name="name" value="${esc(r.name)}" placeholder="VIP" maxlength="90" autocomplete="off"${r.managed ? " disabled" : ""} /><label>Colour</label><input type="color" name="color" value="${r.plain ? "#99aab5" : r.color}" style="height:42px;padding:4px" />${r.managed ? "" : `<label>How members get it</label><select name="button">${v9opt([["", "Staff or the bot gives it"], ...svText().map(c => [c.id, "A button in # " + c.name])], r.button || "")}</select>`}<label class="check-row"><input type="checkbox" name="hoist"${r.hoist ? " checked" : ""} /> Show these members in their own list</label><label class="check-row"><input type="checkbox" name="mentionable"${r.mentionable ? " checked" : ""} /> Anyone can mention it</label>`;
     const howRole = r => r.booster ? "While boosting the server" : r.managed ? "Made by an app" : r.used.length ? r.used.join(", ") : r.button ? `Members press a button in # ${svCh(r.button)?.name || "?"}` : r.power ? "Has admin powers" : "Staff give it by hand";
-    V9R.roles = () => canNote() + v9sec("Your roles", `<p class="v9-note">Roles made here never get any powers. The bot can only change roles that are below its own role in your server.</p>` + SV.roles.map(r => `<div class="v9-row keep"><i class="v9-dot" style="background:${r.plain ? "transparent" : r.color}"></i><p><b>${esc(r.name)}</b><small>${esc(howRole(r))}${r.canEdit || r.booster ? "" : r.managed ? "" : ". Above the bot's role"}</small></p>${r.canEdit ? sbtn(`roEdit('${r.id}')`, "Edit") + sbtn(`roDel('${r.id}')`, "Delete", "btn-danger") : ""}</div>`).join(""), sbtn("roMake()", "Make a role", "btn-primary"));
+    V9R.roles = () => { const pg = paged("roles", SV.roles, v9draw); return canNote() + v9sec("Your roles", `<p class="v9-note">Roles made here never get any powers. The bot can only change roles that are below its own role in your server.</p>` + pg.rows.map(r => `<div class="v9-row keep"><i class="v9-dot" style="background:${r.plain ? "transparent" : r.color}"></i><p><b>${esc(r.name)}</b><small>${esc(howRole(r))}${r.canEdit || r.booster ? "" : r.managed ? "" : ". Above the bot's role"}</small></p>${r.canEdit ? sbtn(`roEdit('${r.id}')`, "Edit") + sbtn(`roDel('${r.id}')`, "Delete", "btn-danger") : ""}</div>`).join("") + pg.foot, sbtn("roMake()", "Make a role", "btn-primary")); };
     const roBody = f => ({ name: f.name, color: f.color, button: f.button || "", hoist: !!f.hoist, mentionable: !!f.mentionable });
     async function roMake() { await v9dlg(`<h3>Make a role</h3>${rFields({ name: "", color: "#6fd3ff" }, 1)}`, [["ok", "Make role", "btn-primary"], ["", "Go back"]], async f => f.name.trim() ? void await svPost("role", roBody(f), "The role is now in your server") : "Type a name first."); }
     async function roEdit(id) { const r = SV.roles.find(x => x.id === id); await v9dlg(`<h3>Edit ${esc(r.name)}</h3>${rFields(r)}`, [["ok", "Save", "btn-primary"], ["", "Go back"]], async f => { const b = roBody(f); if (r.plain && b.color === "#99aab5") b.color = ""; await svPost("role", { id, ...b }, "Saved"); }); }
@@ -7363,11 +7532,12 @@
     V9R.panels = () => PK9 ? p9edit() : p9list();
     function p9list() {
       const L = DC.messages || [], own = isOwner(), chan = k => { const x = SV && SV.need.find(y => y.key === k); return x && x.id && svCh(x.id); };
-      const row = p => { const c = p.ch && chan(p.ch); return `<div class="v9-row"><p><b>${esc(p.name)}</b><small>${esc(p.where)}${p.ch && SV ? c ? `. In # ${esc(c.name)}` : ". No channel yet" : ""}${p.own ? ". Edited" : ""}</small></p>${p.ch && SV && !c && p.group === "Panels" ? sbtn("navGo('v-setup')", "Choose a channel") : ""}${sbtn(`p9open('${p.key}')`, "Edit", "btn-primary")}</div>`; };
-      const grp = (g, t, note) => v9sec(t, `<p class="v9-note">${note}</p>` + PT.filter(p => p.group === g).map(row).join(""));
-      return grp("Panels", "Panels that update by themselves", "You can change the text, buttons, color and picture. The live numbers keep updating.") +
-        (own ? v9sec("Your own panels and posts", L.length ? L.map(m => { const c = SV.channels.find(x => x.id === m.channelId); return `<div class="v9-row"><p><b>${esc(m.name)}</b><small>${m.messageId ? "Posted in" : "Not posted. For"} ${c ? "# " + esc(c.name) : "a channel that no longer exists"}${m.kind === "products" ? ". Follows your prices and stock" : ""}</small></p>${sbtn(m.kind === "products" ? "navGo('d-products')" : `navGo('d-posts').then(()=>openMessage(${m.id}))`, "Edit", "btn-primary")}${sbtn(`pnCopy(${m.id})`, "Post in a channel")}</div>`; }).join("") : `<p class="v9-note">Nothing yet. Start from a template.</p>`, sbtn("navGo('d-panels')", "Start from a template")) : "") +
-        grp("Orders", "Order messages", "What customers get in their ticket and DMs, in the order they see them.") + grp("PC Optimization", "PC Optimization messages", "The same, for bookings.") + grp("Tickets", "Ticket messages", "In question tickets.") + grp("Channel posts", "Posts the bot makes", "Posted by themselves when something happens.");
+      const row = p => { const c = p.ch && chan(p.ch); return `<div class="v9-row keep"><p><b>${esc(p.name)}</b><small>${esc(p.where)}${p.ch && SV ? c ? `. In # ${esc(c.name)}` : ". No channel yet" : ""}${p.own ? ". Edited" : ""}</small></p>${p.ch && SV && !c && p.group === "Panels" ? sbtn("navGo('v-setup')", "Choose a channel") : ""}${sbtn(`p9open('${p.key}')`, "Edit")}</div>`; };
+      const NOTE = { Panels: ["Panels", "They update by themselves. You can change the text, buttons, color and picture."], own: ["Your posts", "Posts you made. Post one again in another channel, or edit it."], Orders: ["Order messages", "What customers get in their ticket and DMs, in the order they see them."], "PC Optimization": ["PC Optimization messages", "What customers get for a booking."], Tickets: ["Ticket messages", "In question tickets, and DMs about them."], "Channel posts": ["Channel posts", "Posted by themselves when something happens."] };
+      const g = NOTE[SEC.msgs] && (SEC.msgs !== "own" || own) ? SEC.msgs : "Panels";
+      const mine = m => { const c = SV && SV.channels.find(x => x.id === m.channelId); return `<div class="v9-row"><p><b>${esc(m.name)}</b><small>${m.messageId ? "Posted in" : "Not posted. For"} ${c ? "# " + esc(c.name) : "a channel that no longer exists"}${m.kind === "products" ? ". Follows your prices and stock" : ""}</small></p>${sbtn(`pnCopy(${m.id})`, "Post in a channel")}${sbtn(m.kind === "products" ? "navGo('d-products')" : `navGo('d-posts').then(()=>openMessage(${m.id}))`, "Edit")}</div>`; };
+      const pg = paged("msgs", g === "own" ? L : PT.filter(p => p.group === g), v9draw);
+      return v9sec(NOTE[g][0], `<p class="v9-note">${NOTE[g][1]}</p>` + (pg.rows.map(g === "own" ? mine : row).join("") || `<p class="v9-note">Nothing yet. Start from a ready-made post.</p>`) + pg.foot, g === "own" ? sbtn("navGo('d-panels')", "New post", "btn-primary") : "");
     }
     const p9raw = p => JSON.parse(JSON.stringify({ key: p.key, title: p.title, body: p.body, color: p.color, img: p.img, pos: p.pos, btn: Object.fromEntries(p.btn.map(b => [b.id, { l: b.l, s: b.s }])), x: Object.fromEntries(p.x.map(e => [e.id, e.t])) }));
     async function p9open(k) { PK9 = k; PD9 = p9raw(PT.find(p => p.key === k)); PO9 = JSON.stringify(PD9); v9draw(); scrollTo(0, 0); }
@@ -7375,7 +7545,7 @@
     function p9edit() {
       const p = PT.find(x => x.key === PK9), d = PD9, STY = [["1", "Blue"], ["2", "Grey"], ["3", "Green"], ["4", "Red"]];
       const chans = SV ? svText() : [], roles = SV ? SV.roles : [];
-      return `<div class="v9-acts" style="margin:0 0 14px">${sbtn("p9back()", "Back to all panels")}</div><div class="v9-two p9"><div>` +
+      return `<div class="v9-acts" style="margin:0 0 14px"><button type="button" class="bk" style="margin:0" onclick="p9back()">All messages</button></div><div class="v9-two p9"><div>` +
         v9sec(esc(p.name), `<p class="v9-note">${esc(p.where)}.</p>
           <label for="p9-t"${p.sm === 2 ? ' class="hidden"' : ""}>Title</label><input id="p9-t"${p.sm === 2 ? ' class="hidden"' : ""} maxlength="200" value="${esc(d.title)}" autocomplete="off" oninput="PD9.title=this.value;p9pv()" />
           <label for="p9-b">Message</label>
@@ -7483,12 +7653,12 @@
       const ment = v9sec(!m.on ? "Members can mention staff" : m.ready ? "Members can't mention staff" : "Members can't mention staff, but it's not ready yet", `<p class="v9-note">Discord stops the message before it's sent, so your staff get no ping. The member sees the message below, and only they see it. Replying to a staff message always works. This also counts in tickets.</p>` +
         (m.on && m.note ? `<div class="v9-row"><p><b class="v9-bad">Something's missing</b><small>${esc(m.note)}</small></p>${m.perms && g.invite ? `<button type="button" class="btn-sm btn-primary" onclick="open(VGD.invite, '_blank', 'noopener')">Give permissions</button>` : ""}</div>` : "") +
         `<div class="v9-grid">${v9sel("gm-sec", "They can't write for", secs, m.sec)}</div>${m.no30 ? `<div class="hint">Discord didn't accept 30 seconds, so it's 1 minute.</div>` : ""}<label for="gm-text">Message they see</label><input type="text" id="gm-text" maxlength="150" value="${esc(m.text)}" /><div class="hint">Up to 150 characters. It's Discord's own message, so it can't be an embed.</div><div class="v9-acts">${sbtn("gmSave(this)", "Save", "btn-primary")}${m.on ? sbtn("gmSave(this, false)", "Turn off", "btn-danger") : sbtn("gmSave(this, true)", "Turn on")}</div>`);
-      return `<div class="v9-two"><div>` + ment +
+      return `<div data-s>` + ment + `</div><div data-s><div class="v9-two"><div>` +
         v9sec(!g.on ? "Spam protection is off" : bad.length || g.note ? "Spam protection is on, but not ready yet" : "Spam protection is on", `<p class="v9-note">${g.on ? `Alerts go to <b># ${esc(g.alerts ? g.alerts.name : "mod-alerts")}</b>${g.trapCh && g.trap ? `. The trap is <b># ${esc(g.trapCh.name)}</b>` : ""}.` : "Turning it on makes a private <b># mod-alerts</b> channel and a trap channel, and blocks invite links. You can turn it off any time."}</p>` + warn.join(""), g.on ? sbtn("gdSave(this, false)", "Turn off", "btn-danger") : sbtn("gdSave(this, true)", "Turn on", "btn-primary")) +
         v9sec("What it stops", tick("links", "Invite links to other servers", "Discord blocks them before anyone sees them. Your own server's invites always work.") + tick("same", "The same message in many channels", "Same text, link or picture from one person in 3 or more channels within 10 minutes. Deleted everywhere, within about a minute.") + tick("trap", "Anyone who writes in the trap channel", "Real members are told not to. Spam accounts write everywhere, so they catch themselves.") + `<div class="v9-grid">${v9sel("gd-mute", "Mute them for", [[1, "1 hour"], [6, "6 hours"], [24, "24 hours"], [72, "3 days"], [168, "7 days"]], g.mute, "Nobody is banned by itself. You choose that in the alert.")}</div>`) +
-        v9sec("Partners", `<p class="v9-note">Two ways to let partners in. Staff can always post invite links.</p><div class="v9-grid">${v9sel("gd-partner", "Role that can post invite links", [["", "Nobody yet"], ...g.roles.map(r => [r.id, r.name])], g.partner)}</div>${g.partner ? "" : `<div class="v9-acts">${sbtn("gdPartner(this)", "Make a Partner role")}</div>`}<label for="gd-allow">Invite links anyone can post</label><textarea id="gd-allow" rows="3" maxlength="2000" placeholder="https://discord.gg/partner-server">${esc(g.allow)}</textarea><div class="hint">One per line.</div>`) +
         `<div class="v9-acts">${sbtn(`gdSave(this)`, "Save", "btn-primary")}</div></div><div class="stick">` +
-        v9sec("What staff see", `<div class="dpv"><div class="dpv-box" style="margin:0;border-left-color:#ff5a7a"><h1>Spam stopped</h1><div><b>Member:</b> @juan<br><b>What:</b> The same message in 6 channels<br><b>Joined:</b> 2 days ago</div><hr><div><b>Done already:</b> Muted for 24 hours, 6 messages deleted.</div></div><div class="dpv-btns"><span class="dpv-btn danger">Ban</span><span class="dpv-btn">It was a mistake, unmute</span></div></div>`) + `</div></div>`;
+        v9sec("What staff see", `<div class="dpv"><div class="dpv-box" style="margin:0;border-left-color:#ff5a7a"><h1>Spam stopped</h1><div><b>Member:</b> @juan<br><b>What:</b> The same message in 6 channels<br><b>Joined:</b> 2 days ago</div><hr><div><b>Done already:</b> Muted for 24 hours, 6 messages deleted.</div></div><div class="dpv-btns"><span class="dpv-btn danger">Ban</span><span class="dpv-btn">It was a mistake, unmute</span></div></div>`) + `</div></div></div><div data-s>` +
+        v9sec("Partners", `<p class="v9-note">Two ways to let partners in. Staff can always post invite links.</p><div class="v9-grid">${v9sel("gd-partner", "Role that can post invite links", [["", "Nobody yet"], ...g.roles.map(r => [r.id, r.name])], g.partner)}</div>${g.partner ? "" : `<div class="v9-acts" style="margin:0 0 18px">${sbtn("gdPartner(this)", "Make a Partner role")}</div>`}<label for="gd-allow">Invite links anyone can post</label><textarea id="gd-allow" rows="3" maxlength="2000" placeholder="https://discord.gg/partner-server">${esc(g.allow)}</textarea><div class="hint">One per line.</div><div class="v9-acts">${sbtn(`gdSave(this)`, "Save", "btn-primary")}</div>`) + `</div>`;
     };
     async function gdSave(b, on) {
       if (on === false && !await ask("Turn off spam protection? Your channels stay.")) return;
@@ -7511,10 +7681,11 @@
 
     // ---- Boosts
     V9R.boosts = () => {
+      const pgB = paged("boosters", VBO.list, v9draw);
       const r = VBO.reward, nm = u => esc(VBO.names[u] || "User " + u.slice(-4)), d = t => t ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" }) : "";
       return v9sec("Reward", `<p class="v9-note">${r.on ? `<b>1 boost = 1 code</b>: ${r.kind === "amount" ? peso(r.value) : r.value + "%"} off${r.cap && r.kind !== "amount" ? ` up to ${peso(r.cap)}` : ""}, and a new code every 30 days for each boost they keep. Codes only work while the member is boosting. If you change the reward, only new codes change. Codes members already have stay as they are, and boosts made before the change to 20% still give the old 25%.` : "Boost rewards are off."}</p><div class="v9-acts">${isOwner() ? sbtn("navGo('d-settings').then(()=>setTimeout(()=>document.getElementById('sdc-boost').scrollIntoView({block:'center'}),300))", "Change the reward") : ""}</div>`) +
         v9sec("Boosts to check", VBO.checks.length ? VBO.checks.map(c => `<div class="v9-row"><p><b>${nm(c.uid)}</b><small>${esc(c.text)}</small></p>${isOwner() ? sbtn(`boDecide('${c.uid}','${c.ref}',true)`, "Approve", "btn-primary") + sbtn(`boDecide('${c.uid}','${c.ref}',false)`, "Reject", "btn-danger") : ""}</div>`).join("") : `<p class="v9-note" style="margin:0">Nothing to check. If someone removes a boost and adds it again, it shows here and in your staff orders channel first.</p>`) +
-        v9sec(`Boosters${VBO.total != null ? `: ${VBO.total} boost${VBO.total === 1 ? "" : "s"} in the server` : ""}`, VBO.list.length ? VBO.list.map(b => `<div class="v9-row keep"><p><b>${nm(b.uid)}</b><small>${b.off ? "Stopped boosting. Their codes are paused" : `${b.boosts} boost${b.boosts === 1 ? "" : "s"}, ${b.open ? `${b.open} code${b.open === 1 ? "" : "s"} to claim` : "next code on " + d(b.next)}`}</small></p></div>`).join("") : `<p class="v9-note" style="margin:0">Nobody is boosting yet.</p>`);
+        v9sec(`Boosters${VBO.total != null ? `: ${VBO.total} boost${VBO.total === 1 ? "" : "s"} in the server` : ""}`, VBO.list.length ? pgB.rows.map(b => `<div class="v9-row keep"><p><b>${nm(b.uid)}</b><small>${b.off ? "Stopped boosting. Their codes are paused" : `${b.boosts} boost${b.boosts === 1 ? "" : "s"}, ${b.open ? `${b.open} code${b.open === 1 ? "" : "s"} to claim` : "next code on " + d(b.next)}`}</small></p></div>`).join("") + pgB.foot : `<p class="v9-note" style="margin:0">Nobody is boosting yet.</p>`);
     };
     async function boDecide(uid, ref, ok) { if (!await ask(ok ? "Give a code for this boost?" : "Reject this boost? They get no code for it.")) return; try { const r = await api("/api/boosts", { decide: { uid, ref, ok } }); toast(r.text); await v9show("boosts"); } catch (x) { toast(x.message); } }
 
@@ -7552,13 +7723,15 @@
       const kinds = [["", "All types"], ...Object.entries(TK.kinds || KIND_NAMES)];
       const inStatus = t => tkStatus === "all" || t.status === tkStatus;
       document.getElementById("tk-kind").innerHTML = kinds.map(([k, v]) => `<option value="${k}"${tkKind === k ? " selected" : ""}>${esc(v)} (${TK.tickets.filter(t => (!k || t.kind === k) && inStatus(t)).length})</option>`).join("");
-      document.getElementById("tk-status").innerHTML = [["open", "Open"], ["closed", "Transcripts"], ["all", "All"]].map(([k, v]) => `<button type="button" class="${tkStatus === k ? "on" : ""}" onclick="tkStatus='${k}';renderTickets()">${v} <small>${k === "all" ? TK.tickets.length : TK.tickets.filter(t => t.status === k).length}</small></button>`).join("");
+      document.getElementById("tk-status").innerHTML = [["open", "Open"], ["closed", "Transcripts"], ["all", "All"]].map(([k, v]) => `<button type="button" class="${tkStatus === k ? "on" : ""}" onclick="tkStatus='${k}';PGN.tk=1;renderTickets()">${v} <small>${k === "all" ? TK.tickets.length : TK.tickets.filter(t => t.status === k).length}</small></button>`).join("");
       const q = document.getElementById("tk-q").value.trim().toLowerCase();
       const list = TK.tickets.filter(t => (!tkKind || t.kind === tkKind) && inStatus(t) && (!q || [t.userName, t.subject, t.orderRef || "", "#" + t.id].join(" ").toLowerCase().includes(q)));
       document.getElementById("tk-n").textContent = `${TK.tickets.filter(t => t.status === "open").length} open`;
-      document.getElementById("tk-list").innerHTML = list.length ? list.map(t => `<button type="button" class="tk-row${tkCur && tkCur.id === t.id ? " on" : ""}" onclick="openTicket(${t.id})">
+      const pg = paged("tk", list, renderTickets);
+      document.getElementById("tk-list").innerHTML = list.length ? pg.rows.map(t => `<button type="button" class="tk-row${tkCur && tkCur.id === t.id ? " on" : ""}" onclick="openTicket(${t.id})">
           <div class="t1"><span>#${t.id} · @${esc(t.userName)}</span><span style="display:flex;gap:5px;align-items:center">${t.orderStatus ? `<span class="ost ${t.orderStatus}">${{ pending: "Pending", delivered: "Delivered", cancelled: "Cancelled", refunded: "Refunded" }[t.orderStatus]}</span>` : ""}<span class="stx ${t.status === "open" ? "open" : "ended"}">${esc((TK.kinds || KIND_NAMES)[t.kind] || t.kind)}${t.status === "closed" ? " · transcript" : ""}</span></span></div>
           <div class="t2">${esc(t.subject || "No subject")} · ${esc(t.time)}</div></button>`).join("") : `<p class="empty">No tickets here.</p>`;
+      document.getElementById("tk-list").insertAdjacentHTML("beforeend", pg.foot);
       TK_IDS = list.filter(t => t.status === "closed").map(t => t.id);
       if (isOwner() && TK_IDS.length && tkStatus !== "open") document.getElementById("tk-list").insertAdjacentHTML("beforeend", `<div class="list-foot">${delBtn(`Delete transcripts shown (${TK_IDS.length})`, "tkDelShown()")}</div>`);
     }
@@ -7776,7 +7949,7 @@
         else if (e.key === "Enter") { e.preventDefault(); if (b[at]) put(b[at].dataset.id); }
         else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); insClose(true); }
       });
-      if (!get().length) { l.innerHTML = "<p>Loading…</p>"; try { const ch = await api("/api/discord/channels"); DC.channels = ch.channels; DC.roles = ch.roles || []; DC.guildId = ch.guildId; } catch (e) { toast(e.message); } if (!INS || INS.box !== box) return; }
+      if (!get().length) { l.innerHTML = "<p>Loading…</p>"; try { const ch = await api("/api/discord/channels"); DC.channels = ch.channels; DC.roles = ch.roles || []; DC.booster = ch.booster || null; DC.guildId = ch.guildId; } catch (e) { toast(e.message); } if (!INS || INS.box !== box) return; }
       draw(); q.focus({ preventScroll: true });
     }
     document.addEventListener("mousedown", e => { if (INS && !e.target.closest(".ins") && !INS.btn.contains(e.target)) insClose(); });
