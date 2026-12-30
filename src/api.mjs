@@ -1035,7 +1035,7 @@ import { eq as eq2 } from "./d1orm.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 var requestStore = new AsyncLocalStorage();
 var CFG_KEYS = new Set(["checkout_enabled", "checkout_category_id", "checkout_staff_role_id", "checkout_welcome", "order_channel_id", "verify_channel_id", "verify_role_id", "vouch_channel_id", "vouch_role_customer", "vouch_role_optimized", "ticket_forms", ...["checkout", "inquiry", "concern", "giveaway", "warranty", "reseller"].flatMap((k) => [`ticket_channel_${k}`, `ticket_welcome_${k}`]),
-  "panel_texts", "chat_channel_id", "staff_orders_channel_id", "mig_status96", "mig_ping97", "staff_people", "staff_names", "staff_avail", "stock_channel_id", "stock_role_id", "stock_sold", "restock_channel_id", "restock_role_id", "boost_panel_channel_id", "boost_channel_id", "reward_vouch", "reward_boost", "pay_info", "pay_hours", "dm_delivery", "dm_ticket", "report_channel_id", "report_hour", "remind_hours", "resellers", "blocklist", "warranty_cfg", "bot_texts", "logo_place", "lowstock_channel_id", "lowstock_threshold", "ticket_quiet_hours", "ticket_done_hours", "ticket_notes", "staff_thread", "mig_v90", "mig_boost_v72", "boost_check", "discord_invite", "staff_ids_cache", "tos_text", "role_buttons"]);
+  "panel_texts", "chat_channel_id", "staff_orders_channel_id", "mig_status96", "mig_ping97", "mig_status107", "mention_rule", "guard", "mod_alerts_channel_id", "trap_channel_id", "partner_role_id", "staff_people", "stock_channel_id", "stock_role_id", "stock_sold", "restock_channel_id", "restock_role_id", "boost_panel_channel_id", "boost_channel_id", "reward_vouch", "reward_boost", "pay_info", "pay_hours", "dm_delivery", "dm_ticket", "report_channel_id", "report_hour", "remind_hours", "resellers", "blocklist", "warranty_cfg", "bot_texts", "logo_place", "lowstock_channel_id", "lowstock_threshold", "ticket_quiet_hours", "ticket_done_hours", "ticket_notes", "staff_thread", "mig_v90", "mig_boost_v72", "boost_check", "discord_invite", "staff_ids_cache", "tos_text", "role_buttons"]);
 async function cfgAll() {
   const st = requestStore.getStore();
   if (!st) return null;
@@ -1571,7 +1571,7 @@ async function repostMessage(row) {
 }
 async function restickAll() {
   const rows = await db.select({ channelId: botMessages.channelId }).from(botMessages).where(and(eq3(botMessages.sticky, true), isNotNull(botMessages.messageId)));
-  // The boost, stock and staff status panels are already kept last in their channels. Another sticky there would push them back and forth forever.
+  // The boost and stock panels are already kept last in their channels. Another sticky there would push them back and forth forever.
   const own = new Set((await getMany(["boost_panel_channel_id", "stock_channel_id", "staff_orders_channel_id"]).then(Object.values)).filter(Boolean).map(String));
   const channels = [...new Set(rows.map((r) => r.channelId))].filter((c) => !own.has(String(c)));
   const results = await Promise.allSettled(channels.map((c) => restickChannel(c)));
@@ -2436,7 +2436,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v104";
+var SITE_VERSION = "v107";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -2862,7 +2862,7 @@ async function routeInteraction(i, context) {
   if (i.type === 2) return await handleCommand(i, context);
   const user = i.member?.user || i.user;
   const id = i.data?.custom_id || "";
-  const cart = await handleCartInteraction(i, context) || await handleOrderButtons(i, context) || await handleStockButtons(i, context) || await handleBooking(i, context) || await handleAvail(i, context) || await handleTicketSticky(i, context) || await handleBoostButtons(i, context);
+  const cart = await handleCartInteraction(i, context) || await handleOrderButtons(i, context) || await handleStockButtons(i, context) || await handleBooking(i, context) || await handleTicketSticky(i) || await handleGuardButtons(i, context) || await handleBoostButtons(i, context);
   if (cart) return cart;
   const support = await handleSupportInteraction(i, context);
   if (support) return support;
@@ -4376,7 +4376,7 @@ function ticketOpenMessage(t, cfg, details, form) {
     content: pings,
     allowed_mentions: { users: [t.userId, ...staff], roles: !staff.length && role ? [role] : [] },
     embeds: [welcome ? { ...e, description: welcome } : e],
-    components: [{ type: 1, components: [helpBtn()] }]
+    components: []
   };
 }
 // Messages in the newer layout have no embeds; read their boxes back as one embed each (dividers become "---").
@@ -4561,7 +4561,6 @@ var COMMANDS = [
   { name: "stock", description: "See what's in stock right now" },
   { name: "order", description: "Look up one of your orders", options: [{ type: 3, name: "transaction_id", description: "The 12-character code on your receipt, like K7QM-4X2P-9HTA", required: true, max_length: 20 }] },
   { name: "ticket", description: "Open a support ticket" },
-  { name: "callstaff", description: "Waiting for a reply? Tell our staff and see who is available" },
   { name: "help", description: "See everything the bot can do" },
   // Staff only
   { name: "orders", description: "Staff: open website orders", staff: true },
@@ -5877,7 +5876,6 @@ var COMMAND_HELP = {
   stock: "What's in stock right now, by category. Green = in stock, red = out of stock.",
   order: "Looks up one of the member's own orders by Transaction ID, with a Copy keys button.",
   ticket: "Buttons to open a private ticket (only the ticket types that have a channel set).",
-  callstaff: "For customers in a ticket. Mentions all staff in the staff orders channel and shows the customer who is available. Only they see the reply.",
   help: "Lists every command.",
   orders: "Staff only. Open website orders, oldest first, with links to their tickets.",
   lowstock: "Staff only. Products at or below your low-stock number, sold out first.",
@@ -5998,7 +5996,6 @@ async function handleCommand(i, context) {
       return { content: `Ticket #${t.id} closed. The transcript is saved in the Vault.` };
     });
   }
-  if (name === "callstaff") return later(() => cmdCallStaff(i, uid));
   if (name === "codes") return later(() => cmdCodes(uid));
   if (name === "stock") return later(() => cmdStock());
   if (name === "order") return later(() => cmdOrder(uid, i.data?.options?.find((o) => o.name === "transaction_id")?.value));
@@ -6013,7 +6010,7 @@ async function handleCommand(i, context) {
     "**Commands**",
     ...(await customCommands().catch(() => [])).filter((c) => c.on !== false && !c.staff).map((c) => `\`/${c.name}\` ${c.description}`),
     "`/shop` Open the shop", "`/stock` See what's in stock", "`/order` Look up one of your orders and copy its keys",
-    "`/ticket` Open a support ticket", "`/callstaff` Tell our staff you're waiting in your ticket", "`/codes` See your unused reward codes", "`/claim` Claim your server boost reward codes",
+    "`/ticket` Open a support ticket", "`/codes` See your unused reward codes", "`/claim` Claim your server boost reward codes",
     ...isStaffMember(i, (await ticketSettings().catch(() => ({}))).staffRoleId) ? ["", "**Staff**", "`/orders` Open website orders", "`/lowstock` Products running low", "`/customer` A member's orders, vouches and codes", "`/close` Close the ticket you're in"] : [],
     "", "-# Boost rewards: 1 code per boost, then 1 more for every 30 days you keep boosting. Every code works once."
   ].join("\n") });
@@ -6162,7 +6159,7 @@ async function handleSupportInteraction(i, context) {
         const msg = ticketOpenMessage(th.ticket, th.cfg);
         if (kind === "giveaway") msg.embeds[0].description = [msg.embeds[0].description, await winnerNote(String(user.id))].filter(Boolean).join("\n\n");
         await discordSend("POST", `/channels/${th.threadId}/messages`, msg);
-        return done(await tx("tk_opened", { ticket: `<#${th.threadId}>` }) + await openedStatus(), ticketRow(i.guild_id, th.threadId));
+        return done(await tx("tk_opened", { ticket: `<#${th.threadId}>` }), ticketRow(i.guild_id, th.threadId));
       } catch (e) {
         console.error("ticket open", e);
         return done(e instanceof HttpError ? e.message : "Something went wrong opening your ticket. Please try again.");
@@ -7244,6 +7241,7 @@ async function staffRoute(path, m, req, me) {
   if (path === "/api/panel-texts") return await handlePanelTexts(req, me);
   if (path === "/api/pay-info") return await handlePayInfo(req, me);
   if (path === "/api/staff-status") return await handleStaffStatus(req, me);
+  if (path === "/api/guard") return await handleGuard(req, me);
   if (path === "/api/boosts") return await handleBoosts(req, me);
   if (path === "/api/panels/copy" && m === "POST") return await handlePanelCopy(req, me);
   if (path === "/api/server" || path.startsWith("/api/server/") && m === "POST") return await handleServer(req, me, path);
@@ -7395,6 +7393,9 @@ async function upgradeOldPosts() {
 }
 async function scheduledTick(minute) {
   await ensureDbSchema();
+  await loadLogo().catch(() => {});
+  // Spam first. When there was a lot to clean up, everything else waits one minute.
+  if (await guardRun(minute).catch((e) => { console.error("spam protection", e); return false; })) return;
   await restickAll().catch((e) => console.error("sticky messages", e));
   await uploadLogo().catch((e) => console.error("logo emoji", e));
   if (await getSetting("panel_look") !== `100${logoPlace}${logoTag ? 1 : 0}`) { await refreshProductsPanels(); await setSetting("panel_look", `100${logoPlace}${logoTag ? 1 : 0}`); }
@@ -7407,8 +7408,8 @@ async function scheduledTick(minute) {
   await stockUpdates().catch((e) => console.error("stock channel", e));
   await allStaffPinged().catch((e) => console.error("ticket pings", e));
   await dropStatusChannel().catch((e) => console.error("status channel", e));
-  await statusUpkeep().catch((e) => console.error("staff status", e));
-  await staffPanel(true).catch((e) => console.error("staff panel", e));
+  await dropStaffStatus().catch((e) => console.error("staff status", e));
+  await mentionRule().catch((e) => console.error("mention rule", e));
   if (minute % 5 !== 0) await upgradeOldPosts().catch((e) => console.error("old posts", e));
   // Quiet questions and delivered orders. One ticket at a time, on the minutes with less other work, so it stays inside the free plan.
   if (minute % 5 === 1 || minute % 5 === 3) await ticketRulesRun().catch((e) => console.error("ticket rules", e));
@@ -7444,7 +7445,7 @@ async function getMany(keys) {
   return Object.fromEntries(keys.map((k) => [k, map.has(k) ? map.get(k) : null]));
 }
 var parseJson = (raw, fb) => { try { const v = JSON.parse(raw || ""); return v && typeof v === "object" ? v : fb; } catch { return fb; } };
-var ASSET_V = "104";
+var ASSET_V = "107";
 var asset90 = (p) => `${siteUrl()}/assets/${p}?v=${ASSET_V}`;
 var GREEN90 = 0x5cf0b5, AMBER90 = 0xffb547, GREY90 = 0x949ba4, PINK90 = 0xf47fff;
 var btn90 = (label, custom_id, style = 2, disabled = false) => ({ type: 2, style, label: cut(label, 80), custom_id, ...disabled ? { disabled: true } : {} });
@@ -7481,7 +7482,7 @@ async function follow90(i, payload) {
   } catch { return false; }
 }
 // The same message without its buttons (a step that is done).
-var withoutRows = (m) => ({ flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: cleanParts(m.components || []).map((c) => c.type === 1 ? { ...c, components: (c.components || []).filter((b) => /^ts:/.test(b.custom_id || "")) } : c.type === 17 ? { ...c, keep: true } : c).filter((c) => c.type !== 1 || c.components.length) });
+var withoutRows = (m) => ({ flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: cleanParts(m.components || []).filter((c) => c.type !== 1).map((c) => c.type === 17 ? { ...c, keep: true } : c) });
 async function dropButtons(msg, channelId) {
   if (!msg?.id || !((msg.flags || 0) & COMPONENTS_V2) || !(msg.components || []).some((c) => c.type === 1)) return;
   await discordSend("PATCH", `/channels/${channelId}/messages/${msg.id}`, withoutRows(msg)).catch(() => {});
@@ -7573,7 +7574,7 @@ var toTicket = (o, msg) => o.channelId ? discordSend("POST", `/channels/${o.chan
 // ---- 1. the order is placed
 async function orderOpenBox(o, welcome, staff = []) {
   const f = flowOf(o), opti = optiOrder(o), key = opti ? "book_new" : "order_new", v = { ...orderVars(o), status: statusPart(o, 0) };
-  const box = await tpl91(key, v, { ping: [o.discordUserId, ...staff].map((x) => `<@${x}>`).join(" "), users: [o.discordUserId, ...staff], buttons: [...Number(o.total) <= 0 ? [] : f.pay ? [{ k: "pay", id: `o:pay:${o.id}` }] : PAY_WITH.map((p) => ({ k: "pay", label: `Pay with ${p}`, id: `o:pay:${o.id}:${p}` })), helpBtn()] });
+  const box = await tpl91(key, v, { ping: [o.discordUserId, ...staff].map((x) => `<@${x}>`).join(" "), users: [o.discordUserId, ...staff], buttons: [...Number(o.total) <= 0 ? [] : f.pay ? [{ k: "pay", id: `o:pay:${o.id}` }] : PAY_WITH.map((p) => ({ k: "pay", label: `Pay with ${p}`, id: `o:pay:${o.id}:${p}` }))] });
   // A first message set in the ticket settings still replaces the first line, until this text is edited itself.
   if (welcome && !(await texts91())[key]) { const c = box.components.find((x) => x.type === 17).components[0], d = PANELS91[key].b.split("\n")[0]; c.content = c.content.replace(d, () => welcome); }
   return box;
@@ -7582,10 +7583,7 @@ async function orderPlaced(o, { guildId, welcome }) {
   const f = flowOf(o), opti = optiOrder(o);
   const first = await toTicket(o, await orderOpenBox(o, welcome, await allStaff(o.discordUserId)));
   if (!first.ok) return false;
-  const st = await serviceStatus(opti ? "opti" : "prod");
   if ((await opsSettings()).dmTicket) await dmUser(o.discordUserId, await tpl91(opti ? "book_dm" : "order_dm", orderVars(o), { buttons: [{ k: "view", url: threadUrl(guildId, o.channelId) }] })).catch((e) => console.error("order dm", e));
-  // Only the customer gets this one.
-  if (st && (st.s === "w" || st.s === "x")) await dmUser(o.discordUserId, await tpl91("away", { back: md(st.back || "") }, { buttons: [link90("View ticket", threadUrl(guildId, o.channelId))] })).catch((e) => console.error("away dm", e));
   await postStaff(o, { title: opti ? "New booking" : "New order", extra: opti ? "" : await stockNote(o), buttons: [btn90("Cancel order", `o:cx:${o.id}`, 4)] }).catch((e) => console.error("staff new order", e));
   // A free order (100% coupon) has nothing to pay: it goes straight to staff.
   if (Number(o.total) <= 0) { const p = await stepOrder(o.id, ["new"], { stage: "receipt", due: 0 }); if (p) await orderMarkPaid(o.id, "the bot (nothing to pay)").catch((e) => console.error("free order", e)); }
@@ -7733,21 +7731,19 @@ async function orderSession(id, by, when90, len) {
   await toTicket(o, set);
   await postStaff(o, { title: "Session booked", extra: `**Session:** ${md(when90)}${len ? `, about ${md(len)}` : ""}`, buttons: [btn90("Start session", `o:go:${o.id}`, 3), btn90("Change time", `o:st:${o.id}`)], ping: false });
 }
-async function orderStart(id, by, uid, until) {
+async function orderStart(id) {
   const o = await stepOrder(id, ["session", "paid"], { stage: "progress" });
   if (!o) throw new HttpError(409, "This order was already handled.");
-  await setPerson(uid, "x", until).catch((e) => console.error("status", e));
   await toTicket(o, await tpl91("book_start", {}, toCustomer(o)));
-  await postStaff(o, { title: "Session in progress", color: AMBER90, extra: "The staff status now shows PC Optimization as **In a session**.", buttons: [btn90("Finish session", `o:fin:${o.id}`, 3)], ping: false });
+  await postStaff(o, { title: "Session in progress", color: AMBER90, extra: "Press **Finish session** when you are done.", buttons: [btn90("Finish session", `o:fin:${o.id}`, 3)], ping: false });
 }
-async function orderFinish(id, by, uid) {
+async function orderFinish(id, by) {
   const lock = await stepOrder(id, ["progress", "session"], { stage: "sending" });
   if (!lock) throw new HttpError(409, "This order was already handled.");
   for (const l of (lock.items || []).filter((x) => !x.delivered)) {
     const paid = Math.round((Number(l.line) - Number(l.discount || 0)) * 100) / 100;
     await db.insert(auditLogs).values({ type: "DISPENSE", code: await freshOrderCode(), item: itemLabel(l.category, l.product, l.tier), qty: l.qty, recipient: `${lock.discordName} (${lock.discordUserId})`, note: `Order ${lock.ref}`, admin: by, unit: (paid / l.qty).toFixed(2), price: paid.toFixed(2), channelId: lock.channelId, webOrderId: lock.id, discordOk: true });
   }
-  if (uid) await setPerson(uid, "a", "").catch((e) => console.error("status", e));
   const [o] = await db.update(shopOrders).set({ status: "completed", items: (lock.items || []).map((l) => ({ ...l, delivered: true })), flow: { ...flowOf(lock), stage: "done", doneBy: by, doneAt: Date.now() } }).where(eq8(shopOrders.id, lock.id)).returning();
   await finishOrder(o, by);
 }
@@ -7810,7 +7806,6 @@ async function handleOrderButtons(i, context) {
   } else {
     const cfg = await ticketSettings();
     if (!isStaffMember(i, cfg.staffRoleId)) return no("Only staff can do this.");
-    context.waitUntil(touchPerson(String(user.id)).catch(() => {}));
   }
   const run = (fn, { drop = true } = {}) => {
     context.waitUntil((async () => {
@@ -7823,7 +7818,7 @@ async function handleOrderButtons(i, context) {
     })());
     return deferEdit();
   };
-  if (act === "pay") return run(async () => { await orderPay(oid, arg); return { say: await helpLine(ch) }; });
+  if (act === "pay") return run(async () => { await orderPay(oid, arg); });
   if (act === "paid") return run(async () => { const r = await orderPaid(oid); return r.missing ? { missing: true, say: box90({ priv: true, title: "No receipt attached yet", color: AMBER90, parts: ["Please attach a photo of your payment receipt in this ticket.\n\nThen press **I've paid** again."] }) } : r; });
   if (act === "ok") return run(() => orderMarkPaid(oid, by));
   if (act === "no") return privBox(box90({ priv: true, title: "Payment not received?", color: AMBER90, parts: ["The customer is asked to check the payment and attach the correct receipt."], buttons: [btn90("Yes, ask again", `o:noy:${oid}`, 4), btn90("Go back", `o:back:${oid}`)] }));
@@ -7849,11 +7844,10 @@ async function handleOrderButtons(i, context) {
     const p = await staffPeople();
     if (p.set && p.list.some((x) => x.opti) && !p.list.some((x) => x.opti && x.id === String(user.id))) return no(`${p.list.filter((x) => x.opti).map((x) => `<@${x.id}>`).join(" or ")} does this step. You can still check the payment.`);
     if (i.type === 3 && act === "st") return modal90(`o:stok:${oid}`, "Session time", [textIn("Date and time (PH time)", "when", { ph: "December 28, 7:00 PM", max: 80 }), textIn("How long, about", "len", { ph: "2 hours", max: 40, required: false })]);
-    if (i.type === 3 && act === "go") return modal90(`o:gook:${oid}`, "Start the session", [textIn("Finished at about", "until", { ph: "9:00 PM", max: 40, required: false })]);
     const v = modalValues(i.data?.components);
     if (act === "stok") return run(() => orderSession(oid, by, String(v.when || "").trim(), String(v.len || "").trim()));
-    if (act === "gook") return run(() => orderStart(oid, by, String(user.id), String(v.until || "").trim()));
-    if (act === "fin") return run(() => orderFinish(oid, by, String(user.id)));
+    if (act === "go" || act === "gook") return run(() => orderStart(oid));
+    if (act === "fin") return run(() => orderFinish(oid, by));
   }
   return no("This button isn't active anymore.");
 }
@@ -7915,7 +7909,7 @@ async function keepLast(slot, ch, build, { force = false, quiet = false } = {}) 
   if (old?.id) await discordSend("DELETE", `/channels/${old.c}/messages/${old.id}`).catch(() => {});
   return true;
 }
-// Edits one message in place when its text changes (staff status, boost panel).
+// Edits one message in place when its text changes (boost panel, trap channel).
 async function keepPost(slot, ch, build, { force = false } = {}) {
   const old = await getJsonSetting(slot, null).catch(() => null);
   if (!ch) { if (old?.id) { await discordSend("DELETE", `/channels/${old.c}/messages/${old.id}`).catch(() => {}); await setSetting(slot, ""); } return false; }
@@ -8196,7 +8190,6 @@ async function bookingPanel(c, member, note = "") {
     if (q.code?.userId && q.code.userId !== member.id) { problem = `The code ${q.code.code} belongs to another account.`; c.code = ""; q = await buildQuote(items, null, member); }
     else if (q.codeError) { problem = q.codeError; c.code = ""; }
   }
-  const st = await serviceStatus("opti");
   const inner = [{ type: 10, content: `## Book a PC Optimization${note ? `\n**${note}**` : ""}` },
     select90("bk:pack", "1. Package", OPTI_PACKAGES.map((x) => ({ label: `${x.tier}, ${pesoShort(x.price)}`, value: x.tier, description: cut(x.summary, 100), default: x.tier === c.pack }))),
     select90("bk:pay", "2. Payment", PAY_WITH.map((x) => ({ label: x, value: x, default: x === c.pay })), !pack),
@@ -8204,7 +8197,7 @@ async function bookingPanel(c, member, note = "") {
   ];
   if (pack) inner.push({ type: 10, content: `**Your answers**\n${answersText([["Package", `${pack.tier}, ${pack.summary}`], ...c.answers])}` });
   if (q) inner.push(divider(), { type: 10, content: `${q.discount ? `Subtotal: ${peso(q.subtotal)}\nCoupon \`${q.code.code}\`: \u2212${peso(q.discount)}\n` : ""}**Total: ${peso(q.total)}**${problem ? `\n\n**${problem}**` : ""}` });
-  inner.push(divider(), { type: 10, content: `${st ? `**Right now:** ${statusWord(st)}\n` : ""}-# We set your session time in the ticket after payment. PC Optimization is always a separate order. By confirming, you accept our Terms of Service.` });
+  inner.push(divider(), { type: 10, content: `-# We set your session time in the ticket after payment. PC Optimization is always a separate order. By confirming, you accept our Terms of Service.` });
   return { flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: [{ type: 17, keep: true, ...accent("#6fd3ff"), components: inner }, { type: 1, components: [btn90("Confirm booking", "bk:go", 3, !(q && c.pay)), btn90("Change my answers", "bk:edit")] }] };
 }
 async function handleBooking(i, context) {
@@ -8250,25 +8243,13 @@ async function handleBooking(i, context) {
 }
 
 // ============================================================================
-// v90: staff status. Shown by service, not by person.
+// Your staff list: who is mentioned for orders and tickets, and who members can't mention.
 // ============================================================================
-var ST_WORD = { a: "Available", b: "Busy, replies may be slow" };
-var statusWord = (p) => p.s === "w" ? `Away${p.back ? `, back at ${md(p.back)}` : ""}` : p.s === "x" ? `In a session${p.back ? `, until about ${md(p.back)}` : ""}` : ST_WORD[p.s] || "Away";
 async function staffPeople() {
-  const s = await getMany(["staff_people", "staff_avail", "staff_names", "checkout_staff_role_id"]);
+  const s = await getMany(["staff_people", "checkout_staff_role_id"]);
   const list = (parseJson(s.staff_people, []) || []).filter((p) => p && isId2(p.id)).map((p) => ({ id: String(p.id), name: String(p.name || "Staff"), prod: !!p.prod, opti: !!p.opti }));
-  const av = parseJson(s.staff_avail, {});
-  return { set: list.length > 0, list: list.map((p) => ({ ...p, ...{ s: "w", back: "", seen: 0 }, ...av[p.id] || {} })), names: s.staff_names === "1", role: isId2(s.checkout_staff_role_id) ? s.checkout_staff_role_id : null };
+  return { set: list.length > 0, list, role: isId2(s.checkout_staff_role_id) ? s.checkout_staff_role_id : null };
 }
-function statusOf(list, kind) {
-  const L = list.filter((p) => kind === "opti" ? p.opti : p.prod);
-  if (!L.length) return null;
-  const has = (f) => L.find((p) => f.includes(p.s));
-  if (has("a")) return { s: "a", back: "" };
-  if (kind === "opti") { const x = has("b") || has("x"); return x ? { s: x.s, back: x.back } : { s: "w", back: L.find((p) => p.back)?.back || "" }; }
-  return has("bx") ? { s: "b", back: "" } : { s: "w", back: L.find((p) => p.back)?.back || "" };
-}
-async function serviceStatus(kind) { const p = await staffPeople(); return p.set ? statusOf(p.list, kind) : null; }
 // Who is mentioned for a new order, receipt or ticket: everyone for that service, also when they're away.
 async function staffPing(kind) {
   const p = await staffPeople();
@@ -8278,28 +8259,6 @@ async function staffPing(kind) {
   if (!L.length) L = p.list;
   const ids = L.map((x) => x.id);
   return { text: ids.map((x) => `<@${x}>`).join(" "), users: ids, roles: [] };
-}
-async function setPerson(id, s, back = "") {
-  const p = await staffPeople();
-  if (!p.list.some((x) => x.id === String(id))) return false;
-  const av = await getJsonSetting("staff_avail", {}) || {};
-  av[id] = { s, back: String(back || "").slice(0, 40), seen: Date.now() };
-  await setSetting("staff_avail", JSON.stringify(av));
-  await staffPanel().catch((e) => console.error("staff panel", e));
-  return true;
-}
-// Staff who press order buttons are clearly around, so their 12 hours start again.
-async function touchPerson(id) {
-  const av = await getJsonSetting("staff_avail", {}) || {};
-  if (!av[id] || av[id].s === "w" || Date.now() - (av[id].seen || 0) < 18e5) return;
-  av[id].seen = Date.now();
-  await setSetting("staff_avail", JSON.stringify(av));
-}
-async function statusUpkeep() {
-  const p = await staffPeople();
-  if (!p.set) return;
-  const late = p.list.filter((x) => x.s !== "w" && Date.now() - (x.seen || 0) > 12 * 36e5);
-  if (late.length) { const av = await getJsonSetting("staff_avail", {}) || {}; for (const x of late) av[x.id] = { s: "w", back: "", seen: Date.now() }; await setSetting("staff_avail", JSON.stringify(av)); }
 }
 // v97: every ticket mentions all staff. Forms saved with only some of them are changed once.
 async function allStaffPinged() {
@@ -8316,32 +8275,22 @@ async function dropStatusChannel() {
   if (isId2(t?.id)) await discordSend("DELETE", `/channels/${t.id}`).catch(() => {});
   await setSetting("staff_thread", ""); await setSetting("staff_status_channel_id", ""); await setSetting("mig_status96", "1");
 }
-// Your staff's own buttons, always last in the staff orders channel. This is the only place in Discord to change a status.
-async function staffPanelBox() {
-  const p = await staffPeople();
-  return tpl91("avail", { staff: p.list.map((x) => `**${md(x.name)}:** ${statusWord(x)}`).join("\n") }, { date: false, buttons: ["a", "b", "x", "w"].map((k) => ({ k, id: `av:${k}` })) });
-}
-// move: goes back to the bottom after new orders. Otherwise it's only changed in place.
-async function staffPanel(move = false, force = false) {
-  const { orders } = await staffChannels(), ch = orders && (await staffPeople()).set ? orders : null;
-  return move ? keepLast("staff_panel", ch, staffPanelBox, { force, quiet: true }) : keepPost("staff_panel", ch, staffPanelBox);
-}
-async function handleAvail(i, context) {
-  const id = i.data?.custom_id || "";
-  if (!id.startsWith("av:")) return null;
-  const [, s, ok] = id.split(":"), uid = String((i.member?.user || i.user)?.id || "");
-  const p = await staffPeople();
-  if (!p.list.some((x) => x.id === uid)) return privBox(box90({ priv: true, color: AMBER90, parts: ["You're not on the staff list yet. Add yourself in the Vault: Discord, then Staff status."] }));
-  if (i.type === 3 && s === "x") return modal90("av:x:1", "In a session", [textIn("Finished at about", "back", { ph: "9:00 PM", max: 40, required: false })]);
-  if (i.type === 3 && s === "w") return modal90("av:w:1", "I'm away", [textIn("Back at", "back", { ph: "10:00 AM", max: 40, required: false })]);
-  const back = ok ? String(modalValues(i.data?.components).back || "").trim() : "";
-  context.waitUntil(setPerson(uid, s, back).catch((e) => console.error("availability", e)));
-  return deferEdit();
+// v107: staff status is gone everywhere. The bot takes down what is left of it once.
+async function dropStaffStatus() {
+  if (await getSetting("mig_status107")) return;
+  await keepPost("staff_panel", null);
+  const { orders } = await staffChannels(), r = orders ? await discordGet(`/channels/${orders}/messages?limit=100`).catch(() => null) : { status: 404 };
+  if (!r || r.status === 429 || r.status >= 500) return;
+  for (const m of (Array.isArray(r.data) ? r.data : []).filter((m) => m.author?.bot && JSON.stringify(m.components || []).includes('"av:')).slice(0, 10)) await discordSend("DELETE", `/channels/${orders}/messages/${m.id}`).catch(() => {});
+  const all = await getJsonSetting("panel_texts", {}).catch(() => ({})) || {};
+  for (const k of ["avail", "helpline", "call", "called", "wait", "mention", "away"]) delete all[k];
+  await setSetting("panel_texts", JSON.stringify(all));
+  await db.delete(settings).where(inArray(settings.key, ["staff_avail", "staff_names", "mention_dm", "chat_seen"]));
+  await setSetting("mig_status107", "1");
 }
 async function handleStaffStatus(req, me) {
   if (req.method === "POST") {
     const b = await req.json().catch(() => ({}));
-    if (b.set) { const ok = await setPerson(String(b.set.id), ["a", "b", "x", "w"].includes(b.set.s) ? b.set.s : "w", b.set.back || ""); if (!ok) throw new HttpError(404, "That person isn't on the staff list."); }
     if (Array.isArray(b.people)) {
       const guild = await shopGuildId(), out = [];
       for (const p of b.people.slice(0, 10)) {
@@ -8350,13 +8299,12 @@ async function handleStaffStatus(req, me) {
         if (!out.some((x) => x.id === m.id)) out.push({ id: m.id, name: str(p.name || m.display, "Name", 40), prod: !!p.prod, opti: !!p.opti });
       }
       await setSetting("staff_people", JSON.stringify(out));
-      await db.insert(auditLogs).values({ type: "CATALOG", item: "Staff status", admin: me, note: `${out.length} staff` });
+      await db.insert(auditLogs).values({ type: "CATALOG", item: "Staff list", admin: me, note: `${out.length} staff` });
     }
-    if (typeof b.names === "boolean") await setSetting("staff_names", b.names ? "1" : "0");
-    if (Array.isArray(b.people)) await staffPanel().catch((e) => console.error("staff panel", e));
+    if (Array.isArray(b.people)) await mentionRule().catch((e) => console.error("mention rule", e));
   }
   const p = await staffPeople(), ch = await getSetting("staff_orders_channel_id");
-  return json({ ok: true, people: p.list.map(({ seen, ...x }) => x), names: p.names, prod: statusOf(p.list, "prod"), opti: statusOf(p.list, "opti"), ordersChannelId: ch || null });
+  return json({ ok: true, people: p.list, ordersChannelId: ch || null });
 }
 
 // ============================================================================
@@ -8631,7 +8579,7 @@ async function openFormTicket(i, kind, vals) {
   const th = await openThreadTicket(kind, member, [topic?.a, main?.a].filter(Boolean).join(": ") || TICKET_KINDS[kind], null, i.channel_id ? String(i.channel_id) : null, { answers: list.map((x) => [x.q, x.a]), ping: f.ping });
   if (!th) return { text: await tx("tk_off") };
   await discordSend("POST", `/channels/${th.threadId}/messages`, ticketOpenMessage(th.ticket, th.cfg, null, form));
-  return { text: await tx("tk_opened", { ticket: `<#${th.threadId}>` }) + await openedStatus(), threadId: th.threadId };
+  return { text: await tx("tk_opened", { ticket: `<#${th.threadId}>` }), threadId: th.threadId };
 }
 async function handleForms(req, me) {
   if (req.method === "POST") {
@@ -8728,7 +8676,7 @@ var NEED_CH = [
   ["ticket_channel_checkout", "Order tickets", "tickets", "Support", "member", "Orders, questions, concerns and warranty"],
   ["boost_panel_channel_id", "Boost rewards", "server-boosts", "Community", "member", "Boost the server, get a reward code"],
   ["chat_channel_id", "Community chat", "chat", "Community", "member", "The bot sends a DM to members who mention staff who can't reply right now"],
-  ["staff_orders_channel_id", "Staff orders", "staff-orders", "Staff", "staff", "Every order, one step at a time, and the staff status buttons"]
+  ["staff_orders_channel_id", "Staff orders", "staff-orders", "Staff", "staff", "Every order, one step at a time"]
 ];
 // [setting, when members get it, role to make, colour, mentionable]
 var NEED_ROLE = [
@@ -8749,7 +8697,9 @@ async function serverData() {
   const bits = roles.filter((r) => mine.includes(String(r.id)) || String(r.id) === guild).reduce((a, r) => a | BigInt(r.permissions || 0), 0n), admin = (bits & 8n) !== 0n;
   return { guild, channels: ch.data, roles, botId: String(app.data?.id || ""), top, can: { channels: admin || (bits & 1n << 4n) !== 0n, roles: admin || (bits & 1n << 28n) !== 0n, everyone: admin || (bits & 1n << 17n) !== 0n } };
 }
-async function serverKeys() { return await getMany([...NEED_CH.map((n) => n[0]), ...NEED_ROLE.map((n) => n[0]), "role_buttons", "role_notes"]); }
+// Channels and roles of the spam protection, so the Vault says what they are for.
+var GUARD_CH = [["mod_alerts_channel_id", "Spam alerts"], ["trap_channel_id", "Spam trap"]], GUARD_ROLE = [["partner_role_id", "Partners, can post invite links"]];
+async function serverKeys() { return await getMany([...GUARD_CH.map((n) => n[0]), ...GUARD_ROLE.map((n) => n[0]), ...NEED_CH.map((n) => n[0]), ...NEED_ROLE.map((n) => n[0]), "role_buttons", "role_notes"]); }
 // Reads who can see and write from Discord's own permissions.
 function seeOf(c, guild, memberRole, staffRole) {
   const ow = c.permission_overwrites || [], ev = ow.find((o) => String(o.id) === guild), has = (o, b) => (BigInt(o?.allow || 0) & b) !== 0n, no = (o, b) => (BigInt(o?.deny || 0) & b) !== 0n;
@@ -8801,7 +8751,6 @@ async function makeRole(d, { name, color = 0, hoist = false, mentionable = false
 async function setupChanged(key) {
   if (key === "stock_channel_id") { await setSetting("stock90", JSON.stringify({ last: (await db.select({ id: auditLogs.id }).from(auditLogs).orderBy(desc3(auditLogs.id)).limit(1))[0]?.id || 0 })); await stockUpdates(true); }
   if (key === "boost_panel_channel_id") { const g = await boostGuild(), ch = await getSetting(key); await keepLast("boost_msg", isId2(ch) ? ch : null, () => boostPanelBox(g), { force: true }); }
-  if (key === "staff_orders_channel_id") await staffPanel(true, true);
   if (key === "checkout_staff_role_id") await setSetting("staff_ids_cache", "");
 }
 async function saveNeed(key, id) {
@@ -8811,7 +8760,7 @@ async function saveNeed(key, id) {
 async function serverView(d) {
   d = d || await serverData();
   const keys = await serverKeys(), mem = keys.verify_role_id, staff = keys.checkout_staff_role_id, cats = d.channels.filter((c) => c.type === 4).sort((a, b) => a.position - b.position);
-  const used = (id) => NEED_CH.filter((n) => keys[n[0]] === id).map((n) => n[1]), roleUsed = (id) => NEED_ROLE.filter((n) => keys[n[0]] === id).map((n) => n[1]);
+  const used = (id) => [...NEED_CH, ...GUARD_CH].filter((n) => keys[n[0]] === id).map((n) => n[1]), roleUsed = (id) => [...NEED_ROLE, ...GUARD_ROLE].filter((n) => keys[n[0]] === id).map((n) => n[1]);
   const cv = (c) => ({ id: String(c.id), name: String(c.name), type: c.type === 2 ? "voice" : "text", kind: c.type, topic: c.topic || "", cat: c.parent_id ? String(c.parent_id) : "", position: c.position, ...seeOf(c, d.guild, mem, staff), used: used(String(c.id)) });
   const btns = parseJson(keys.role_buttons, {}), boosterId = d.roles.find((r) => r.tags && "premium_subscriber" in r.tags)?.id;
   return {
@@ -9040,7 +8989,234 @@ function botMissing(d, id, key) {
 }
 
 // ============================================================================
-// v93, v97: the Staff status button in tickets, DMs when staff are mentioned, and posts that remove themselves
+// v105: spam protection. Off until it's turned on in the Vault (Discord, Spam protection).
+// 1. Invite links: Discord's own AutoMod blocks them before anyone sees them.
+// 2. The same message in 3 or more channels: the bot mutes the sender and deletes it everywhere.
+// 3. Trap channel: whoever writes there is muted, and their messages of the last 10 minutes are deleted.
+// Members are only muted, never banned automatically: hacked accounts are often real customers.
+// ============================================================================
+var GUARD_DEFAULT = { on: false, links: true, same: true, trap: true, mute: 24, allow: "", rule: "", own: [] };
+var guardCfg = async () => ({ ...GUARD_DEFAULT, ...await getJsonSetting("guard", {}).catch(() => ({})) || {} });
+var GUARD_PERMS = [[1n << 5n, "Manage Server", "to block invite links"], [1n << 40n, "Timeout Members", "to mute spammers"], [1n << 2n, "Ban Members", "for the Ban button"], [P.manageMsg, "Manage Messages", "to delete spam"]];
+// (?i) = capital letters don't matter. Links to messages in this server (discord.com/channels) are fine.
+var INVITE_PATTERNS = ["(?i)discord\\s?\\.\\s?gg\\s?/\\s?[a-z0-9-]{2,}", "(?i)discord(?:app)?\\s?\\.\\s?com\\s?/\\s?invite\\s?/\\s?[a-z0-9-]{2,}", "(?i)(?:dsc\\.gg|discord\\.me|invite\\.gg|disboard\\.org/server/join)/[a-z0-9-]{2,}"];
+var inviteCode = (v) => (/(?:discord\.gg|discord(?:app)?\.com\/invite)\/([a-z0-9-]{2,40})/i.exec(String(v || "")) || [])[1] || "";
+var muteText = (h) => h >= 168 ? "7 days" : h >= 48 ? `${h / 24} days` : h === 1 ? "1 hour" : `${h} hours`;
+var DEFAULT_INVITE = "https://discord.gg/zyQ7qDM5mC"; // the same as in public/assets/site.js
+var GUARD_NOTE = "Invite links to other servers aren't allowed here. Was this a mistake? Open a ticket.";
+// This server's own invites always work.
+async function ownInvites(guild) {
+  const [inv, van] = await Promise.all([discordGet(`/guilds/${guild}/invites`).catch(() => null), getSetting("discord_invite")]);
+  if (inv?.status !== 200 || !Array.isArray(inv.data)) return null;
+  const list = [...inv.data].sort((a, b) => (Number(b.max_age === 0) - Number(a.max_age === 0)) || (b.uses || 0) - (a.uses || 0)).map((x) => String(x.code));
+  return [...new Set([inviteCode(van), inviteCode(DEFAULT_INVITE), ...list].filter(Boolean))].slice(0, 25).sort();
+}
+// Makes or updates the AutoMod rule. Returns "" when it's fine, or what went wrong.
+async function guardRule(c, guild) {
+  const want = c.on && c.links, k = await getMany(["mod_alerts_channel_id", "checkout_staff_role_id", "partner_role_id"]), path = `/guilds/${guild}/auto-moderation/rules`;
+  if (!want) { if (c.rule) { const r = await discordSend("PATCH", `${path}/${c.rule}`, { enabled: false }); if (r.status === 404) c.rule = ""; } return ""; }
+  const codes = [...new Set([...c.own || [], ...String(c.allow || "").split(/[\s,]+/).map((x) => inviteCode(x) || (/^[a-z0-9-]{2,40}$/i.test(x) ? x : "")).filter(Boolean)])].slice(0, 45);
+  const body = {
+    name: "seershop: invite links", event_type: 1, trigger_type: 1, enabled: true,
+    trigger_metadata: { regex_patterns: INVITE_PATTERNS, allow_list: codes.flatMap((x) => [`*discord.gg/${x}*`, `*discord.com/invite/${x}*`]) },
+    actions: [{ type: 1, metadata: { custom_message: GUARD_NOTE } }, ...isId2(k.mod_alerts_channel_id) ? [{ type: 2, metadata: { channel_id: k.mod_alerts_channel_id } }] : [], { type: 3, metadata: { duration_seconds: Math.min(168, c.mute) * 3600 } }],
+    exempt_roles: [k.checkout_staff_role_id, k.partner_role_id].filter(isId2), exempt_channels: []
+  };
+  let r = c.rule ? await discordSend("PATCH", `${path}/${c.rule}`, body) : null;
+  if (!r || r.status === 404) r = await discordSend("POST", path, body);
+  if (r.ok && r.data?.id) { c.rule = String(r.data.id); return ""; }
+  console.error("automod rule", r.status, JSON.stringify(r.data || {}).slice(0, 300));
+  return r.status === 403 ? "The bot needs Manage Server and Timeout Members to block invite links." : `Discord didn't accept the invite link rule: ${r.data?.message || `error ${r.status}`}`;
+}
+var trapBox = () => tpl91("trap", {}, { date: false, color: 0xff5a7a });
+// Everything the Vault page shows.
+async function guardView(note = "") {
+  const c = await guardCfg(), d = await serverData(), k = await getMany(["mod_alerts_channel_id", "trap_channel_id", "partner_role_id", "verify_channel_id"]);
+  const me = await discordGet(`/guilds/${d.guild}/members/${d.botId}`).catch(() => null), app = await discordGet("/applications/@me").catch(() => null), mine = new Set([d.guild, ...(me?.data?.roles || []).map(String)]);
+  const bits = d.roles.filter((r) => mine.has(String(r.id))).reduce((a, r) => a | BigInt(r.permissions || 0), 0n), has = (b) => (bits & 8n) !== 0n || (bits & b) !== 0n;
+  const ch = (id) => { const x = d.channels.find((y) => String(y.id) === String(id)); return x ? { id: String(x.id), name: String(x.name) } : null; }, flags = Number(app?.data?.flags || 0);
+  return {
+    ok: true, mention: await mentionView(d, has), on: c.on, links: c.links, same: c.same, trap: c.trap, mute: c.mute, allow: c.allow || "", ruleOn: !!c.rule, note,
+    perms: GUARD_PERMS.map(([b, name, why]) => ({ name, why, ok: has(b) })), content: (flags & (1 << 18 | 1 << 19)) !== 0,
+    alerts: ch(k.mod_alerts_channel_id), trapCh: ch(k.trap_channel_id), partner: d.roles.some((r) => String(r.id) === k.partner_role_id) ? k.partner_role_id : "",
+    roles: d.roles.filter((r) => !r.managed && String(r.id) !== d.guild).sort((a, b) => b.position - a.position).map((r) => ({ id: String(r.id), name: String(r.name) })),
+    invite: d.botId ? `https://discord.com/oauth2/authorize?client_id=${d.botId}&permissions=${361045814288n | GUARD_PERMS.reduce((a, [b]) => a | b, 0n)}&scope=bot+applications.commands` : null
+  };
+}
+async function handleGuard(req, me) {
+  if (req.method === "GET") return json(await guardView());
+  const b = await req.json().catch(() => ({})), c = await guardCfg(), was = c.on;
+  if (b.mention) {
+    const m = await mentionCfg(), x = b.mention;
+    if (typeof x.on === "boolean") m.on = x.on;
+    if (x.sec !== undefined) m.sec = MENTION_SECS.includes(Number(x.sec)) ? Number(x.sec) : 30;
+    if (x.text !== undefined) m.text = str(x.text, "Message", 150);
+    await setSetting("mention_rule", JSON.stringify(m)); await mentionRule(true);
+    await db.insert(auditLogs).values({ type: "CATALOG", item: "Staff mentions", admin: me, note: m.on ? `Blocked, ${m.sec} seconds timeout` : "Allowed" });
+    return json(await guardView());
+  }
+  for (const k of ["on", "links", "same", "trap"]) if (typeof b[k] === "boolean") c[k] = b[k];
+  if (b.mute !== undefined) c.mute = [1, 6, 24, 72, 168].includes(Number(b.mute)) ? Number(b.mute) : 24;
+  if (typeof b.allow === "string") c.allow = b.allow.slice(0, 2e3);
+  const d = await serverData(), keys = await serverKeys();
+  if (b.makePartner) await setSetting("partner_role_id", String((d.roles.find((r) => r.name.toLowerCase() === "partner") || await makeRole(d, { name: "Partner", color: 0xa78bfa })).id));
+  else if (typeof b.partner === "string") await setSetting("partner_role_id", isId2(b.partner) ? b.partner : "");
+  let note = "";
+  if (c.on) {
+    const have = (id) => isId2(id) && d.channels.some((x) => String(x.id) === id), byName = (n) => d.channels.find((x) => x.type === 0 && x.name === n), cat = (id) => String(d.channels.find((x) => String(x.id) === id)?.parent_id || "");
+    if (!have(await getSetting("mod_alerts_channel_id"))) {
+      const home = cat(keys.staff_orders_channel_id), x = byName("mod-alerts") || await makeChannel(d, keys, { name: "mod-alerts", category: home, newCategory: home ? "" : "Staff", see: "staff", write: "all", topic: "Spam that was stopped. Only staff can see this." });
+      await setSetting("mod_alerts_channel_id", String(x.id));
+    }
+    if (c.trap && !have(await getSetting("trap_channel_id"))) {
+      const x = byName("do-not-write-here") || await makeChannel(d, keys, { name: "do-not-write-here", category: cat(await getSetting("verify_channel_id")), see: "all", write: "all", topic: "This channel catches spam accounts. Don't write here." });
+      // Everyone must be able to write here, also new accounts that haven't agreed to the terms yet.
+      await discordSend("PUT", `/channels/${x.id}/permissions/${d.guild}`, { type: 0, allow: String(P.view | P.send | P.history), deny: "0" });
+      await setSetting("trap_channel_id", String(x.id));
+    }
+    const own = await ownInvites(d.guild); if (own) c.own = own;
+    // From this moment on; what was written before isn't judged.
+    if (!was) { await setSetting("guard_seen", JSON.stringify(Object.fromEntries(d.channels.filter((x) => x.last_message_id).map((x) => [String(x.id), String(x.last_message_id)])))); await setSetting("guard_state", ""); }
+  }
+  note = await guardRule(c, d.guild);
+  await setSetting("guard", JSON.stringify(c));
+  await mentionRule().catch((e) => console.error("mention rule", e));
+  await keepPost("trap_msg", c.on && c.trap ? await getSetting("trap_channel_id") : null, trapBox).catch((e) => console.error("trap post", e));
+  await db.insert(auditLogs).values({ type: "CATALOG", item: "Spam protection", admin: me, note: c.on ? `On: ${[c.links && "invite links", c.same && "same message in many channels", c.trap && "trap channel"].filter(Boolean).join(", ") || "nothing chosen"}` : "Off" });
+  return json(await guardView(note));
+}
+// What makes two messages the same: the text (or link) and the files. Short everyday words don't count.
+function spamKey(m) {
+  const text = String(m.content || "").toLowerCase().replace(/\s+/g, " ").trim(), files = (m.attachments || []).map((a) => `${a.filename}:${a.size}`).sort().join("|");
+  if (!files && text.length < 12 && !/https?:|discord\.gg/.test(text)) return "";
+  return createHash3("sha256").update(`${text}#${files}`).digest("hex").slice(0, 10);
+}
+var timeId = (at) => String(BigInt(Math.max(0, at - 14200704e5)) << 22n);
+// Every minute. Returns true when it did a lot, so the rest of this minute's work waits for the next one (free plan: 50 requests).
+async function guardRun(minute) {
+  const c = await guardCfg();
+  if (!c.on || !c.same && !c.trap && !c.links) return false;
+  const guild = await shopGuildId(), k = await getMany(["mod_alerts_channel_id", "trap_channel_id", "staff_orders_channel_id", "checkout_staff_role_id", "staff_people"]);
+  let used = 2;
+  if (minute === 7 && c.links) { const own = await ownInvites(guild); used++; if (own && own.join() !== (c.own || []).join()) { c.own = own; await guardRule(c, guild); await setSetting("guard", JSON.stringify(c)); used++; } }
+  const list = await discordGet(`/guilds/${guild}/channels`).catch(() => null);
+  if (list?.status !== 200 || !Array.isArray(list.data)) return false;
+  const text = list.data.filter((x) => (x.type === 0 || x.type === 5) && x.last_message_id), raw = await getSetting("guard_seen"), seen = parseJson(raw, {}) || {};
+  if (!raw) { await setSetting("guard_seen", JSON.stringify(Object.fromEntries(text.map((x) => [x.id, String(x.last_message_id)])))); return false; }
+  const now = Date.now(), old = timeId(now - 6e5), after = (x) => seen[x.id] && BigInt(seen[x.id]) > BigInt(old) ? seen[x.id] : old, alerts = k.mod_alerts_channel_id, trap = c.trap ? k.trap_channel_id : "";
+  const rank = (x) => String(x.id) === trap ? 0 : String(x.id) === alerts ? 1 : 2;
+  const changed = text.filter((x) => String(x.id) !== k.staff_orders_channel_id && BigInt(x.last_message_id) > BigInt(seen[x.id] || 0) && BigInt(x.last_message_id) > BigInt(old)).sort((a, b) => rank(a) - rank(b) || (BigInt(b.last_message_id) > BigInt(a.last_message_id) ? 1 : -1));
+  const st = { r: [], hit: {}, del: [], ...parseJson(await getSetting("guard_state"), {}) || {} }, before = JSON.stringify([seen, st]);
+  if (!changed.length && !st.del.length) return false;
+  const bad = new Map(), links = [];
+  for (const x of changed.slice(0, 9)) {
+    const r = await discordGet(`/channels/${x.id}/messages?limit=100&after=${after(x)}`).catch(() => null); used++;
+    if (!r || r.status === 429 || r.status >= 500) break;
+    seen[x.id] = String(x.last_message_id);
+    for (const m of Array.isArray(r.data) ? r.data : []) {
+      const u = String(m.author?.id || "");
+      if (BigInt(m.id) > BigInt(seen[x.id])) seen[x.id] = String(m.id);
+      if (String(x.id) === alerts) { if (m.type === 24) links.push(m); continue; }
+      if (!u || m.author?.bot || m.webhook_id || m.type !== 0 && m.type !== 19 || st.r.some((y) => y.m === m.id)) continue;
+      const one = { u, n: String(m.author.username || ""), c: String(x.id), m: String(m.id), h: spamKey(m), t: now };
+      st.r.push(one);
+      if (String(x.id) === trap) bad.set(u, { why: "trap", n: one.n });
+    }
+  }
+  st.r = st.r.filter((y) => now - y.t < 6e5).slice(-400);
+  for (const [u, at] of Object.entries(st.hit)) if (now - at.t > 36e5) delete st.hit[u];
+  if (c.same) {
+    const g = new Map();
+    for (const y of st.r) if (y.h) { const id = `${y.u}:${y.h}`; g.set(id, (g.get(id) || new Set()).add(y.c)); }
+    for (const [id, chans] of g) { const [u, h] = id.split(":"); if (chans.size >= 3 && !bad.has(u)) bad.set(u, { why: "same", h, n: st.r.find((y) => y.u === u).n, chans: chans.size }); }
+  }
+  // Already muted: only what's left of their spam in channels that weren't read yet.
+  for (const y of st.r) { const x = st.hit[y.u]; if (x && (!x.h || x.h === y.h)) st.del.push([y.c, y.m]); }
+  const people = new Set((parseJson(k.staff_people, []) || []).map((x) => String(x?.id)));
+  let n = 0;
+  for (const [u, w] of bad) {
+    if (st.hit[u] || people.has(u) || n >= 3) continue;
+    const m = await discordGet(`/guilds/${guild}/members/${u}`).catch(() => null); used++;
+    if (m?.data?.user?.bot || (m?.data?.roles || []).map(String).includes(k.checkout_staff_role_id)) continue;
+    n++;
+    const mine = st.r.filter((y) => y.u === u && (w.why === "trap" || y.h === w.h));
+    st.hit[u] = { t: now, h: w.why === "trap" ? "" : w.h };
+    const mute = m?.status === 200 ? await discordSend("PATCH", `/guilds/${guild}/members/${u}`, { communication_disabled_until: new Date(now + c.mute * 36e5).toISOString() }) : { ok: false, status: 404 }; used += 2;
+    st.del.push(...mine.map((y) => [y.c, y.m]));
+    const joined = Date.parse(m?.data?.joined_at || ""), where = new Set(mine.map((y) => y.c)).size;
+    await guardAlert(alerts, { u, name: w.n, joined, what: w.why === "trap" ? `Wrote in <#${trap}>${where > 1 ? ` and ${where - 1} more channel${where === 2 ? "" : "s"}` : ""}` : `The same message in ${w.chans} channels`, did: `${mute.ok ? `Muted for ${muteText(c.mute)}` : mute.status === 404 ? "They already left the server" : "**The bot couldn't mute them.** Their role is higher than the bot's role, or Timeout Members is off"}, ${mine.length} message${mine.length === 1 ? "" : "s"} deleted.`, ping: true });
+    if (mute.ok) { await dmUser(u, await tpl91("muted", { how_long: muteText(c.mute), reason: w.why === "trap" ? "You wrote in a channel that catches spam accounts." : "The same message was sent in many channels." })).catch(() => {}); used += 2; }
+  }
+  // Discord's own AutoMod posts become one alert with buttons.
+  const told = new Set();
+  for (const m of links.slice(0, 4)) {
+    const u = String(m.author?.id || ""), said = String(m.embeds?.[0]?.description || "").replace(/`/g, "'"), chId = String((m.embeds?.[0]?.fields || []).find((f) => f.name === "channel_id")?.value || "");
+    if (!told.has(u) && !st.hit[u]) {
+      const g = await discordGet(`/guilds/${guild}/members/${u}`).catch(() => null); used += 2;
+      if (!await guardAlert(alerts, { u, name: m.author?.username, joined: Date.parse(g?.data?.joined_at || ""), what: `Invite link${isId2(chId) ? ` in <#${chId}>` : ""}, blocked before anyone saw it${said ? `\n\`${cut(said, 200)}\`` : ""}`, did: `Muted for ${muteText(c.mute)}.`, ping: false })) continue;
+      told.add(u); st.hit[u] = { t: now, h: "link" };
+    }
+    await discordSend("DELETE", `/channels/${alerts}/messages/${m.id}`).catch(() => {}); used++;
+  }
+  // Deleting, a few channels at a time.
+  const gone = new Map(); for (const [ch, m] of st.del) gone.set(ch, (gone.get(ch) || new Set()).add(m));
+  st.del = [];
+  for (const [ch, ids] of gone) {
+    const L = [...ids].slice(0, 100);
+    if (used > 34) { st.del.push(...L.map((m) => [ch, m])); continue; }
+    const r = await (L.length > 1 ? discordSend("POST", `/channels/${ch}/messages/bulk-delete`, { messages: L }) : discordSend("DELETE", `/channels/${ch}/messages/${L[0]}`)).catch(() => null); used++;
+    if (!r || r.status === 429 || r.status >= 500) st.del.push(...L.map((m) => [ch, m]));
+    else st.r = st.r.filter((y) => !ids.has(y.m));
+  }
+  st.del = st.del.slice(-300);
+  if (JSON.stringify([seen, st]) !== before) { await setSetting("guard_seen", JSON.stringify(seen)); await setSetting("guard_state", JSON.stringify(st)); }
+  return used > 15;
+}
+async function guardAlert(ch, { u, name, joined, what, did, ping }) {
+  if (!isId2(ch)) return false;
+  const who = ping ? await staffPing("all") : { text: "", users: [], roles: [] };
+  const r = await discordSend("POST", `/channels/${ch}/messages`, box90({ ping: who.text, users: who.users, roles: who.roles, title: ping ? "Spam stopped" : "Invite link blocked", color: 0xff5a7a, parts: [`**Member:** <@${u}> (@${md(name)})\n**What:** ${what}${joined ? `\n**Joined:** <t:${Math.floor(joined / 1e3)}:R>` : ""}`, `**Done already:** ${did}`], buttons: [btn90("Ban", `gd:ban:${u}`, 4), btn90("It was a mistake, unmute", `gd:ok:${u}`)] }));
+  return r.ok;
+}
+// Ban and unmute, under an alert.
+async function handleGuardButtons(i, context) {
+  const id = i.data?.custom_id || "";
+  if (i.type !== 3 || !id.startsWith("gd:")) return null;
+  const [, act, u, msg] = id.split(":"), user = i.member?.user || i.user, by = String(user?.global_name || user?.username || "Staff"), ch = String(i.channel_id || i.channel?.id || "");
+  if (!isStaffMember(i, (await ticketSettings()).staffRoleId)) return privBox(box90({ priv: true, color: AMBER90, parts: ["Only staff can do this."] }));
+  if (act === "back") return Response.json({ type: 7, data: box90({ priv: true, parts: ["Nothing was changed."] }) });
+  if (act === "ban") return privBox(box90({ priv: true, title: "Ban this member?", color: AMBER90, parts: [`<@${u}> can't come back, and their messages from the last 24 hours are deleted.\n\nIf this is a customer whose account was hacked, unmute them instead when they have it back.`], buttons: [btn90("Yes, ban", `gd:banok:${u}:${i.message?.id || ""}`, 4), btn90("Go back", "gd:back")] }));
+  const guild = String(i.guild_id || await shopGuildId()), done = async (m, line) => {
+    const x = await discordGet(`/channels/${ch}/messages/${m}`).catch(() => null);
+    if (x?.status !== 200) return;
+    const body = withoutRows({ flags: COMPONENTS_V2, ...x.data }), box = body.components.find((c) => c.type === 17);
+    if (box) box.components.splice(Math.max(1, box.components.length - 1), 0, { type: 10, content: line }, { type: 14, divider: true, spacing: 1 });
+    await discordSend("PATCH", `/channels/${ch}/messages/${m}`, body).catch(() => {});
+  };
+  const log = (note) => db.insert(auditLogs).values({ type: "CATALOG", item: "Spam protection", admin: by, note });
+  if (act === "banok") {
+    context.waitUntil((async () => {
+      const r = await discordSend("PUT", `/guilds/${guild}/bans/${u}`, { delete_message_seconds: 86400 });
+      if (r.ok) { await done(msg, `**Banned by** ${md(by)}`); await log(`Banned ${u}`); }
+      await editOriginalData(i, box90({ priv: true, color: r.ok ? GREEN90 : AMBER90, parts: [r.ok ? `<@${u}> is banned.` : r.status === 403 ? "The bot isn't allowed to ban them. Give its role Ban Members, and move it above their role in Server Settings, Roles." : "Discord didn't ban them. Please try again in a minute."] }));
+    })().catch((e) => console.error("ban", e)));
+    return deferEdit();
+  }
+  if (act === "ok") {
+    context.waitUntil((async () => {
+      const r = await discordSend("PATCH", `/guilds/${guild}/members/${u}`, { communication_disabled_until: null });
+      if (r.ok || r.status === 404) {
+        const st = parseJson(await getSetting("guard_state"), null); if (st) { delete (st.hit || {})[u]; st.r = (st.r || []).filter((y) => y.u !== u); st.del = []; await setSetting("guard_state", JSON.stringify(st)); }
+        await done(String(i.message?.id || ""), r.ok ? `**Unmuted by** ${md(by)}` : "They already left the server."); await log(`Unmuted ${u}`);
+      } else await follow90(i, box90({ priv: true, color: AMBER90, parts: [r.status === 403 ? "The bot isn't allowed to unmute them. Give its role Timeout Members, and move it above their role." : "Discord didn't unmute them. Please try again in a minute."] }));
+    })().catch((e) => console.error("unmute", e)));
+    return deferEdit();
+  }
+  return null;
+}
+
+// ============================================================================
+// Posts that remove themselves, staff mentions, and clean-up in open tickets
 // ============================================================================
 // Posts that disappear by themselves: { c: channel, m: message, u: until, w: who it was about }.
 var tempPosts = async () => { const t = parseJson(await getSetting("temp_posts"), []); return Array.isArray(t) ? t : []; };
@@ -9055,112 +9231,77 @@ async function clearTempPosts() {
   for (const t of due) await discordSend("DELETE", `/channels/${t.c}/messages/${t.m}`).catch(() => {});
   await setSetting("temp_posts", JSON.stringify((await tempPosts()).filter((t) => !due.some((d) => d.m === t.m))));
 }
-// One small button under the first message of every ticket. It opens a private one-liner with Call staff and Staff status.
-// Discord can't hide a button from some people in the same ticket, so staff see "Need help?" too, but nothing happens for them.
-var helpBtn = () => btn90("Need help?", "ts:help");
-var custBtns = (th, only) => [only !== "st" && btn90("Call staff", `ts:call:${th}`, 1), only !== "call" && btn90("Staff status", `ts:st:${th}`)].filter(Boolean);
-// Only the customer sees it, and they can dismiss it. It's just one line, so it has no shop line.
-async function helpLine(th) {
-  const t = text91("helpline", await texts91());
-  return { flags: COMPONENTS_V2 | 64, keepText: true, allowed_mentions: { parse: [] }, components: [{ type: 17, accent_color: t.color ?? BRAND_COLOR, components: [{ type: 10, content: cut(t.body, 1000) }] }, { type: 1, components: custBtns(th).map((b, k) => ({ ...b, label: cut(Object.values(t.btn)[k]?.l || b.label, 80) })) }] };
-}
+var WAIT_LINE = "Please wait for our staff, they reply as soon as they can.";
 var ticketRow = (guild, threadId) => [{ type: 1, components: [link90("View ticket", threadUrl(guild, threadId))] }];
-var CALL_WAIT = 15 * 6e4;
-// Call staff: staff are mentioned in the staff orders channel, and only the customer sees the answer here.
-// Pressing it again within 15 minutes shows the status again, without another mention.
-async function callStaff(uid, t, p) {
-  const th = String(t?.threadId || "");
-  if (!t || t.status !== "open") return box90({ priv: true, color: AMBER90, parts: ["This ticket is already closed."] });
-  const at = Number((await ticketNotes())[t.id]?.call) || 0, again = Date.now() - at < CALL_WAIT;
-  if (!again) {
-    // Written down first, so pressing twice quickly mentions staff once.
-    await noteTicket(t.id, { call: Date.now(), c: Date.now(), next: 0 });
-    const { orders } = await staffChannels(), who = await staffPing("all"), guild = await shopGuildId();
-    const post = (ch) => discordSend("POST", `/channels/${ch}/messages`, box90({ ping: who.text, users: who.users, roles: who.roles, title: "A customer is calling", color: BRAND_COLOR, parts: [`**Customer:** <@${t.userId}> (@${md(t.userName)})\n**Ticket:** ${TICKET_KINDS[t.kind] || "Ticket"} #${t.id}, <#${th}>${t.subject ? `\n**About:** ${md(cut(t.subject, 200))}` : ""}`], buttons: ch !== th ? [link90("View ticket", threadUrl(guild, th))] : [] }));
-    let r = await post(orders || th);
-    // The staff channel is gone or closed to the bot: staff are mentioned in the ticket instead.
-    if (!r.ok && orders) r = await post(th);
-    if (!r.ok) { console.error("call staff", r.status, r.data?.message); await noteTicket(t.id, { call: at }); return box90({ priv: true, color: AMBER90, parts: ["We couldn't reach our staff right now. Please try again in a minute."] }); }
-  }
-  const L = p.list.filter((x) => x.id !== uid), here = L.filter((x) => x.s === "a"), off = L.filter((x) => x.s !== "a");
-  const lines = [...off.map((x) => again ? awayLine(x).replace(" right now**", "**").replace(" is ", " is still ") : awayLine(x)), ...here.map((x) => `**${md(x.name)} is available**.`)].join("\n");
-  return tpl91(again ? "called" : "call", { staff_status: lines, called: again ? `<t:${Math.floor(at / 1e3)}:R>` : "" }, { priv: true, color: here.length ? GREEN90 : AMBER90 });
-}
-// Open tickets from older versions get the one small button too, two tickets at a time.
+// v107: Need help?, Call staff and Staff status are gone. Open tickets lose those buttons, two tickets at a time.
 var OLD_HINT = /^-# Waiting for a reply\? Use Call staff in your DMs[^\n]*\n?/gm;
-async function giveCallButtons(open, all, done) {
-  for (const t of open.filter((t) => !all[t.id]?.cz).slice(0, 2)) {
-    const r = await discordGet(`/channels/${t.threadId}/messages?limit=10&after=${t.threadId}`).catch(() => null);
+async function dropHelpButtons(open, all, done) {
+  for (const t of open.filter((t) => !all[t.id]?.nh).slice(0, 2)) {
+    const r = await discordGet(`/channels/${t.threadId}/messages?limit=20&after=${t.threadId}`).catch(() => null);
     if (r?.status !== 200 || !Array.isArray(r.data)) continue;
-    const m = [...r.data].sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1).find((m) => m.author?.bot && (m.flags || 0) & COMPONENTS_V2 && (m.components || []).some((c) => c.type === 17));
     let ok = true;
-    if (m && !JSON.stringify(m.components).includes('"ts:help"')) {
+    for (const m of r.data.filter((m) => m.author?.bot && (m.flags || 0) & COMPONENTS_V2 && JSON.stringify(m.components || []).includes('"ts:')).slice(0, 4)) {
       const noHint = (c) => c.type === 10 ? { ...c, content: c.content.replace(OLD_HINT, "") } : c;
-      const parts = cleanParts(m.components).map((c) => c.type === 17 ? { ...c, keep: true, components: c.components.map(noHint).filter((x) => x.type !== 10 || x.content.trim()) } : c);
-      const row = parts.find((c) => c.type === 1 && c.components.every((b) => b.type === 2)), had = (row?.components || []).filter((b) => !/^ts:/.test(b.custom_id || ""));
-      if (row && had.length <= 4) row.components = [...had, helpBtn()]; else parts.push({ type: 1, components: [helpBtn()] });
+      const parts = cleanParts(m.components).map((c) => c.type === 17 ? { ...c, keep: true, components: c.components.map(noHint).filter((x) => x.type !== 10 || x.content.trim()) } : c.type === 1 ? { ...c, components: (c.components || []).filter((b) => !/^ts:/.test(b.custom_id || "")) } : c).filter((c) => c.type !== 1 || c.components.length);
       const x = await discordSend("PATCH", `/channels/${t.threadId}/messages/${m.id}`, { flags: COMPONENTS_V2, allowed_mentions: { parse: [] }, components: parts }).catch(() => null);
       if (!x || x.status === 429 || x.status >= 500) ok = false;
     }
-    if (ok) done[t.id] = { ...done[t.id] || {}, cz: 1 };
+    if (ok) done[t.id] = { ...done[t.id] || {}, nh: 1 };
   }
 }
-// Staff mentioned in a message who can't answer right now. Nobody is listed when one of them is available.
-function mentionedAway(m, p) {
-  const ids = new Set((m.mentions || []).map((x) => String(x.id)));
-  let L = p.list.filter((x) => ids.has(x.id));
-  if (!L.length && p.role && (m.mention_roles || []).map(String).includes(p.role)) L = p.list.some((x) => x.s === "a") ? [] : p.list;
-  return L.filter((x) => x.s !== "a");
+// v106: members can't mention staff. Discord's AutoMod stops the message before it's sent, shows the member a private
+// line, and they can't write for 30 seconds. Replying to a staff message is not a typed mention, so it always works.
+var MENTION_SECS = [30, 60, 300], MENTION_NAME = "seershop: staff mentions";
+var mentionCfg = async () => ({ on: true, sec: 30, text: WAIT_LINE, rule: "", sig: "", note: "", at: 0, no30: false, ...await getJsonSetting("mention_rule", {}).catch(() => ({})) || {} });
+var mentionOn = (c) => !!(c.on && c.rule && !c.note);
+// Runs every minute, but only talks to Discord when the staff list or a setting changed, once a day, or 30 minutes after a problem.
+async function mentionRule(force = false) {
+  const c = await mentionCfg(), p = await staffPeople(), k = await getMany(["staff_orders_channel_id", "mod_alerts_channel_id", "partner_role_id"]);
+  const want = c.on && p.set && !!p.role, ids = p.list.map((x) => x.id).slice(0, 25), sig = JSON.stringify([want, c.sec, c.text, ids, p.role, ...Object.values(k)]);
+  if (!want && !c.rule) return;
+  if (!force && c.sig === sig && Date.now() - c.at < (c.note ? 18e5 : 864e5)) return;
+  const path = `/guilds/${await shopGuildId()}/auto-moderation/rules`;
+  const body = !want ? { enabled: false } : {
+    name: MENTION_NAME, event_type: 1, trigger_type: 1, enabled: true,
+    trigger_metadata: { keyword_filter: ids.flatMap((x) => [`*<@${x}>*`, `*<@!${x}>*`]), regex_patterns: [`<@&${p.role}>`] },
+    actions: [{ type: 1, metadata: { custom_message: cut(c.text, 150) } }, { type: 3, metadata: { duration_seconds: c.sec } }],
+    exempt_roles: [p.role, k.partner_role_id].filter(isId2), exempt_channels: [k.staff_orders_channel_id, k.mod_alerts_channel_id].filter(isId2)
+  };
+  const send = async () => {
+    const r = c.rule ? await discordSend("PATCH", `${path}/${c.rule}`, body) : null;
+    if (r && r.status !== 404 || !want) return r;
+    // The rule may already be there, for example after an older backup was restored.
+    const all = await discordGet(path).catch(() => null), mine = Array.isArray(all?.data) ? all.data.find((x) => x.name === MENTION_NAME) : null;
+    return mine ? discordSend("PATCH", `${path}/${mine.id}`, body) : discordSend("POST", path, body);
+  };
+  let r = await send();
+  // Discord's own menu starts at 60 seconds. If it doesn't take 30, it's 60.
+  if (r?.status === 400 && want && c.sec < 60) { body.actions[1].metadata.duration_seconds = 60; const x = await send(); if (x.ok) { c.sec = 60; c.no30 = true; r = x; } }
+  if (!r || r.status === 429 || r.status >= 500) return;
+  if (r.ok) c.note = ""; else if (!want) { c.rule = ""; c.note = ""; }
+  else { console.error("mention rule", r.status, JSON.stringify(r.data || {}).slice(0, 300)); c.note = r.status === 403 ? "The bot needs Manage Server and Timeout Members to do this." : `Discord didn't accept it: ${r.data?.message || `error ${r.status}`}`; }
+  if (r.ok && r.data?.id) c.rule = String(r.data.id);
+  if (c.sec !== 60) c.no30 = false;
+  await setSetting("mention_rule", JSON.stringify({ ...c, sig: JSON.stringify([want, c.sec, c.text, ids, p.role, ...Object.values(k)]), at: Date.now() }));
 }
-var awayLine = (x) => { const back = x.back ? md(x.back) : ""; return x.s === "w" ? `**${md(x.name)} is away right now**${back ? `, back at ${back}` : ""}.` : x.s === "x" ? `**${md(x.name)} is in a session right now**${back ? `, until about ${back}` : ""}.` : `**${md(x.name)} is busy right now**, so replies may be slow.`; };
-// Only the member gets this, as a DM, at most once every 3 hours. If their DMs are closed, nothing is posted.
-async function answerMentions(msgs, p, helpFor) {
-  let sent = null;
-  for (const m of msgs) {
-    const from = String(m.author?.id || "");
-    if (!from || m.author?.bot || p.list.some((x) => x.id === from) || Date.now() - snowflakeMs(String(m.id)) > 6e5) continue;
-    const L = mentionedAway(m, p);
-    if (!L.length) continue;
-    if (!sent) { const all = await getJsonSetting("mention_dm", {}).catch(() => ({})) || {}; sent = Object.fromEntries(Object.entries(all).filter(([, at]) => Date.now() - at < 3 * 36e5)); }
-    if (sent[from]) continue;
-    sent[from] = Date.now(); await setSetting("mention_dm", JSON.stringify(sent));
-    const h = await helpFor(from);
-    await dmUser(from, await tpl91("mention", { staff_status: L.map(awayLine).join("\n"), what_to_do: h.text }, { date: false, buttons: h.url ? [link90("View ticket", h.url)] : [] })).catch((e) => console.error("mention dm", e));
-    return;
-  }
+async function mentionView(d, has) {
+  const c = await mentionCfg(), p = await staffPeople(), miss = GUARD_PERMS.slice(0, 2).filter(([b]) => !has(b)).map((x) => x[1]);
+  const role = p.role && d.roles.some((r) => String(r.id) === p.role);
+  const note = !p.set ? "Add your staff first: Discord, then Staff." : !role ? "Choose your staff role first, in Discord settings. Without it, your own staff would be blocked too." : miss.length ? `The bot needs ${miss.join(" and ")}. Press the button, choose your server and approve. It starts by itself within 30 minutes, or press Save here.` : c.note;
+  return { on: c.on, sec: c.sec, text: c.text, no30: c.no30, note, perms: miss.length > 0, ready: mentionOn(c) && !note };
 }
-// One request lists every open thread with its last message, so only tickets with something new are read.
+// Clean-up in open tickets.
 async function ticketWatch() {
   await clearTempPosts().catch((e) => console.error("temp posts", e));
-  const p = await staffPeople();
-  const x = text91("mention", await texts91()).x, guild = await shopGuildId();
-  const chat = await getSetting("chat_channel_id");
-  if (isId2(chat) && p.set) {
-    const seen = await getSetting("chat_seen"), r = await discordGet(`/channels/${chat}/messages?limit=${seen ? `50&after=${seen}` : 1}`).catch(() => null);
-    if (r?.status === 200 && Array.isArray(r.data) && r.data.length) {
-      const L = [...r.data].sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1);
-      await setSetting("chat_seen", String(L[L.length - 1].id));
-      if (seen) await answerMentions(L, p, async (uid) => {
-        const [t] = await db.select({ threadId: tickets.threadId }).from(tickets).where(and4(eq8(tickets.userId, uid), eq8(tickets.status, "open"))).orderBy(desc3(tickets.id)).limit(1);
-        const to = await getSetting("ticket_channel_checkout");
-        return t?.threadId ? { text: x.have.replace("{ticket}", `<#${t.threadId}>`), url: threadUrl(guild, t.threadId) } : { text: x.chat.replace("{tickets}", isId2(to) ? `<#${to}>` : "our tickets channel") };
-      });
-    }
-  }
+  const guild = await shopGuildId();
   const act = await discordGet(`/guilds/${guild}/threads/active`).catch(() => null);
   if (act?.status !== 200 || !Array.isArray(act.data?.threads)) return;
-  const last = new Map(act.data.threads.map((t) => [String(t.id), String(t.last_message_id || "")]));
+  const last = new Set(act.data.threads.map((t) => String(t.id)));
   const open = (await db.select({ id: tickets.id, threadId: tickets.threadId }).from(tickets).where(eq8(tickets.status, "open")).orderBy(desc3(tickets.id)).limit(300)).filter((t) => t.threadId && last.has(t.threadId));
   const all = await ticketNotes(), done = {};
   // v97: the old "Waiting for a reply?" posts are taken down.
   for (const t of open.filter((t) => all[t.id]?.st).slice(0, 5)) { const d = await discordSend("DELETE", `/channels/${t.threadId}/messages/${all[t.id].st}`).catch(() => null); if (d && (d.ok || d.status === 404 || d.status === 403)) done[t.id] = { st: "" }; }
-  await giveCallButtons(open, all, done).catch((e) => console.error("call buttons", e));
-  for (const t of p.set ? open.filter((t) => last.get(t.threadId) !== all[t.id]?.lm).slice(0, 4) : []) {
-    const n = all[t.id] || {}, r = await discordGet(`/channels/${t.threadId}/messages?limit=20`).catch(() => null);
-    if (r?.status !== 200 || !Array.isArray(r.data)) continue;
-    await answerMentions(r.data.filter((m) => !n.lm || BigInt(m.id) > BigInt(n.lm)).reverse(), p, async () => ({ text: x.here, url: threadUrl(guild, t.threadId) }));
-    done[t.id] = { ...done[t.id] || {}, lm: last.get(t.threadId) };
-  }
+  await dropHelpButtons(open, all, done).catch((e) => console.error("old buttons", e));
   if (Object.keys(done).length) { const cur = await ticketNotes(); for (const [k, v] of Object.entries(done)) cur[k] = { ...cur[k] || {}, ...v }; await setSetting("ticket_notes", JSON.stringify(cur)); }
 }
 // Keys sent from the Vault: staff get the same "Done" post with Close ticket as after Deliver order.
@@ -9171,45 +9312,11 @@ async function vaultDelivered(channelId, webId, by, what) {
   if (o && flowOf(o)) { await patchFlow(o.id, { stage: "done", at: Date.now(), doneAt: Date.now(), doneBy: by }); await postStaff(await orderById(o.id), { title: "Done", color: GREEN90, extra: `**Delivered by:** ${md(by)}\n\nClose the ticket when you are done. The transcript is saved automatically.`, buttons: [btn90("Close ticket", `o:cl:${o.id}`, 4)], ping: false }); }
   else { const { orders } = await staffChannels(); if (orders) await discordSend("POST", `/channels/${orders}/messages`, box90({ title: "Done", color: GREEN90, parts: [`**Customer:** <@${t.userId}> (@${t.userName})\n**Item:** ${md(what)}\n**Ticket:** <#${t.threadId}>`, `**Delivered by:** ${md(by)}\n\nClose the ticket when you are done. The transcript is saved automatically.`], buttons: [btn90("Close ticket", `tk:close:${t.id}`, 4)] })); }
 }
-var openedStatus = async () => { const t = statusLines(await staffPeople()); return t ? `\n\n**Staff status**\n${t}` : ""; };
-var statusLines = (p) => [["Digital products", statusOf(p.list, "prod"), "prod"], ["PC Optimization", statusOf(p.list, "opti"), "opti"]].filter((x) => x[1]).map(([n, x, k]) => `**${n}:** ${statusWord(x)}${p.names ? `, handled by ${p.list.filter((y) => y[k]).map((y) => md(y.name)).join(" and ")}` : ""}`).join("\n");
-// The customer's buttons in a ticket: ts:call and ts:st (with the ticket's thread at the end in DMs sent by v102)
-async function customerHelp(uid, t, what) {
-  const p = await staffPeople();
-  if (what === "call") return await callStaff(uid, t, p);
-  if (!t || t.status !== "open") return box90({ priv: true, color: AMBER90, parts: ["This ticket is already closed."] });
-  const up = (x) => !x || x.s === "a";
-  return box90({ priv: true, title: "Staff status", color: up(statusOf(p.list, "prod")) && up(statusOf(p.list, "opti")) ? GREEN90 : AMBER90, parts: [statusLines(p) || "Our staff will reply in your ticket.", "Your ticket stays open. We'll reply as soon as we can."] });
-}
-async function handleTicketSticky(i, context) {
-  const id = i.data?.custom_id || "";
-  if (i.type !== 3 || !id.startsWith("ts:")) return null;
-  const [, what, sub] = id.split(":"), uid = String((i.member?.user || i.user)?.id || ""), th = sub || String(i.channel_id || i.channel?.id || "");
-  // Pressed in the private one-liner: the answer takes its place, so messages don't pile up.
-  const here = !!((i.message?.flags || 0) & 64);
-  context.waitUntil((async () => {
-    let b;
-    try {
-      const [t] = await db.select().from(tickets).where(eq8(tickets.threadId, th)).limit(1);
-      if (t && t.userId !== uid) b = box90({ priv: true, color: GREY90, parts: ["This button is only for the customer. Nothing was sent.\n-# Staff: to close this ticket, type /close. You can also right-click a message, then Apps, Close ticket."] });
-      else if (what === "help") b = t?.status === "open" ? await helpLine(th) : box90({ priv: true, color: AMBER90, parts: ["This ticket is already closed."] });
-      else {
-        b = await customerHelp(uid, t, what);
-        // The other button stays, so they don't have to press Need help? again.
-        if (here && t?.status === "open") b.components.push({ type: 1, components: custBtns(th, what === "call" ? "st" : "call") });
-      }
-    } catch (e) { console.error("customer button", e); b = box90({ priv: true, color: AMBER90, parts: ["Something went wrong. Please try again in a minute."] }); }
-    await editOriginalData(i, b);
-  })());
-  return here ? deferEdit() : Response.json({ type: 5, data: i.guild_id ? { flags: 64 } : {} });
-}
-// /callstaff: the same answer without the button. Outside a ticket it uses their newest open ticket.
-async function cmdCallStaff(i, uid) {
-  const [here] = await db.select().from(tickets).where(eq8(tickets.threadId, String(i.channel_id || ""))).limit(1);
-  if (here && here.userId !== uid && isStaffMember(i, (await ticketSettings()).staffRoleId)) return box90({ priv: true, color: AMBER90, parts: ["This command is for customers. To close this ticket, use `/close`."] });
-  const [mine] = here ? [here] : await db.select().from(tickets).where(and4(eq8(tickets.userId, uid), eq8(tickets.status, "open"))).orderBy(desc3(tickets.id)).limit(1);
-  if (!mine) return box90({ priv: true, color: AMBER90, parts: ["You don't have an open ticket. Use `/ticket` to open one."] });
-  return await customerHelp(uid, mine, "call");
+// Old buttons (Need help?, Call staff, Staff status) that were pressed before the bot could remove them.
+async function handleTicketSticky(i) {
+  if (i.type !== 3 || !/^(ts|av):/.test(i.data?.custom_id || "")) return null;
+  const b = box90({ priv: true, parts: [i.data.custom_id.startsWith("av:") ? "Staff status isn't used anymore." : WAIT_LINE] });
+  return (i.message?.flags || 0) & 64 ? Response.json({ type: 7, data: b }) : privBox(b);
 }
 
 // ============================================================================
@@ -9222,21 +9329,16 @@ var WHATS_ORDERED = "{items}\n\n{coupon}\n---\n**Total to pay: {total}**\n**Pays
 var PANELS91 = {
   stock: { g: "Panels", n: "Stock", w: "Always last in the stock channel", ch: "stock_channel_id", c: BRAND_COLOR, t: "Stock", b: "New restocks and sold products show in this channel.\n---\n**View live stock:** everything left right now, and where you place an order\n**View restocks:** the latest restocks\n**View sold:** the latest sold products\n**Notify:** get or remove the restock role", btn: [["live", "View live stock", 1], ["rest", "View restocks", 2], ["sold", "View sold", 2], ["bell", "Notify", 2]], v: [] },
   boost: { g: "Panels", n: "Boost rewards", w: "Always last in the boosts channel. Follows your boost count and reward", ch: "boost_panel_channel_id", c: PINK90, t: "Boost rewards", b: "Boost seershop and get a discount code for your next order.\n---\n### What you get\n- **1 boost = 1 code**, for {reward}\n- **2 boosts = 2 codes**\n- **A new code every 30 days** for each boost you keep\n- The {role} role\n---\n### How it works\n1. Boost the server\n2. The bot thanks you in your DMs\n3. Press **Claim my reward** to get your code\n4. Use the code when you order, here or on the website\n---\n### Server boosts\n**{boosts}**, {level}. {next_level}.\n---\n-# Each code works once, only with your Discord account and **only while you're boosting**. {rules} Removing a boost and adding it again doesn't give a code early.", btn: [["claim", "Claim my reward", 3], ["status", "My boost status", 2], ["how", "How to boost", 2]], v: [["reward", "The discount, from your boost reward"], ["role", "The Booster role"], ["boosts", "How many boosts the server has"], ["level", "The server's boost level"], ["next_level", "Boosts needed for the next level"], ["rules", "Limits of the code, if there are any"]] },
-  avail: { g: "Panels", n: "Staff status buttons", w: "For staff. Always last in the staff orders channel", ch: "staff_orders_channel_id", c: BRAND_COLOR, t: "Staff status", b: "{staff}\n---\n-# Press what fits you. Customers see it when they press Call staff or Staff status.", btn: [["a", "I'm available", 3], ["b", "I'm busy", 2], ["x", "In a session", 1], ["w", "I'm away", 4]], v: [["staff", "Your staff and their status"]], need: ["staff"] },
+  trap: { g: "Tickets", n: "Spam trap", w: "In the trap channel, when spam protection is on", ch: "trap_channel_id", c: 0xff5a7a, t: "Do not write here", b: "This channel catches spam accounts.\n\n**Anyone who writes here is muted**, and their recent messages are deleted.", btn: [], v: [] },
+  muted: { g: "Tickets", n: "You were muted", w: "DM to a member the bot muted for spam", c: AMBER90, t: "You were muted", b: "{reason}\nYou can't write in seershop for **{how_long}**.\n---\n**Wasn't it you?** Your account may be hacked. Change your password, turn on two-factor login, then message our staff.", btn: [], v: [["reason", "Why they were muted"], ["how_long", "How long"]], need: ["how_long"] },
   order_new: { g: "Orders", n: "New order", w: "First message in an order ticket", c: BRAND_COLOR, t: "New order", b: `Thanks for your order!\n---\n${WHATS_ORDERED}\n**Note:** {note}\n---\n{status}`, btn: [["pay", "Pay now", 3]], v: [ITEMS, CPN, TOTAL, METH, REF, NOTE, STAT], need: ["items", "total"] },
   order_dm: { g: "Orders", n: "Your order details", w: "DM after ordering", c: BRAND_COLOR, t: "Your order details", b: `Thanks for ordering from seershop!\n---\n${WHATS_ORDERED}\n---\n**Pay within {hours} hours, before {pay_before}.** If there's no payment by then, your order is cancelled and your ticket is closed automatically.`, btn: [["view", "View ticket", 5]], v: [ITEMS, CPN, TOTAL, METH, REF, HRS, PB], need: ["items", "total"] },
-  away: { g: "Orders", n: "No staff available", w: "DM to the customer after ordering while everyone is away", c: GREY90, t: "No staff available right now", b: "We'll be back at **{back}**.\n\nYou can still press **Pay now** in your ticket and attach your receipt there.\n\nNothing is cancelled while your receipt is waiting for us.", btn: [], v: [["back", "When staff said they'd be back"]] },
   pay: { g: "Orders", n: "Payment details", w: "After Pay now", c: BRAND_COLOR, t: "Payment details", b: "Pay **{total}** with {method}.\n{card}\n{account}\n---\n**Pay within {hours} hours of ordering, before {pay_before}.** After that, an unpaid order is cancelled and this ticket is closed.\n---\n**Attach your receipt**\nYou must send a photo of your payment receipt in this ticket. It must show the **amount**, the **reference number** and the **date and time**.\n\nWe only process your order after checking it.\n\nOnce your receipt is attached, press **I've paid**.\n---\n{status}", btn: [["paid", "I've paid", 3]], v: [TOTAL, METH, ["card", "Your payment card picture"], ["account", "Your number or email"], HRS, PB, STAT], need: ["total", "card", "account"] },
   receipt: { g: "Orders", n: "Receipt sent", w: "After I've paid", c: AMBER90, t: "Receipt sent", b: "Thank you! We're checking your payment.\n\nThe {hours}-hour limit is paused.\n---\n{status}", btn: [], v: [HRS, REF, STAT] },
   nopay: { g: "Orders", n: "Payment not found", w: "When staff press Payment not received", c: AMBER90, t: "Payment not found", b: "We haven't received this payment yet. Please check it and attach the correct receipt here, then press **I've paid**.\n\nPay before {pay_before} or this order is cancelled.\n---\n{status}", btn: [["paid", "I've paid", 3]], v: [PB, REF, STAT] },
   paid: { g: "Orders", n: "Payment received", w: "After staff press Mark as paid", c: BRAND_COLOR, t: "Payment received", b: "Your payment is confirmed. We're preparing your order.\n---\n{status}", btn: [], v: [REF, STAT] },
   done: { g: "Orders", n: "Your order is delivered", w: "In the ticket and as a DM", c: GREEN90, t: "Your order is delivered", b: "Thank you for buying from seershop!\n---\n**Your receipt**\n{receipt}\n---\n{key}\n\n{warranty}\n---\n{status}\n---\n**Leave a vouch**\nHappy with your order? Tell others how it went.\n{vouch_note}", btn: [["vouch", "Leave a vouch", 1]], v: [["receipt", "Items, coupon, total and Transaction ID"], ["key", "Their key or keys"], ["warranty", "The warranty of what they bought"], STAT, ["vouch_note", "What a vouch gives them"]], need: ["receipt", "key"] },
   quiet: { g: "Tickets", n: "Do you still need help?", w: "DM for questions and concerns, one hour before the ticket closes", c: AMBER90, t: "Do you still need help?", b: "We answered your {kind} {hours} hours ago and haven't heard back.\n---\n**Ticket:** {ticket}\n\nReply in your ticket or press **I still need help** to keep it open. If not, it closes by itself {time_left}.", btn: [["need", "I still need help", 1], ["view", "View ticket", 5]], v: [["kind", "question or concern"], ["hours", "Hours since your last reply"], ["ticket", "The kind of ticket and its number"], ["time_left", "When it closes"]], need: ["time_left"] },
-  helpline: { g: "Tickets", n: "Need help?", w: "Private one-liner after the customer presses Need help? or Pay now", c: BRAND_COLOR, sm: 2, t: "Need help?", b: "**Waiting for a reply?** Call our staff or check if they are available.", btn: [["call", "Call staff", 1], ["st", "Staff status", 2]], v: [] },
-  call: { g: "Tickets", n: "Call staff", w: "After a customer presses Call staff. Only they see it", c: null, t: "We told our staff", b: "{staff_status}\n---\nYour ticket stays open. We'll reply as soon as we can.", btn: [], v: [["staff_status", "Who is available, away, busy or in a session"]] },
-  called: { g: "Tickets", n: "Call staff, pressed again", w: "Within 15 minutes. Staff aren't mentioned again. Only the customer sees it", c: null, t: "Our staff already know", b: "{staff_status}\n---\nYou called them {called}, so there's no need to call again. We'll reply in your ticket.", btn: [], v: [["staff_status", "Who is available, away, busy or in a session"], ["called", "When they called"]] },
-  mention: { g: "Tickets", n: "Staff were mentioned", w: "DM to a member who mentioned staff who can't answer now. Nobody else sees it", c: GREY90, sm: 2, t: "Staff status", b: "{staff_status}\n{what_to_do}", btn: [], v: [["staff_status", "Who is away, busy or in a session"], ["what_to_do", "One of the lines below"]], need: ["staff_status"],
-    x: [["here", "Inside a ticket", "Your ticket stays open. We'll reply there as soon as we can.\nPress **Need help?** in your ticket, then **Call staff**, and all our staff are told right away."], ["chat", "In chat, no open ticket", "Need help? Open a ticket in {tickets} and we'll answer you there."], ["have", "In chat, with an open ticket", "Please continue in your ticket: {ticket}. Press **Need help?** there, then **Call staff**, to reach us."]] },
   warn: { g: "Orders", n: "Order not paid yet", w: "One hour before an order is cancelled", c: AMBER90, t: "Order not paid yet", b: "Order {order} is cancelled {time_left} if it isn't paid.", btn: [["pay", "Pay now", 3], ["paid", "I've paid", 3]], v: [REF, ["time_left", "How long is left"]] },
   cancel: { g: "Orders", n: "Order cancelled", w: "In the ticket and as a DM", c: GREY90, t: "Order cancelled", b: "{reason}\n\nYour coupon {coupon_code} can be used again.\n\nChanged your mind? You can order again anytime.", btn: [], v: [["reason", "Why it was cancelled"], ["coupon_code", "The coupon they get back"]], need: ["reason"] },
   book_new: { g: "PC Optimization", n: "New booking", w: "First message in a booking ticket", c: BRAND_COLOR, t: "New booking", b: `Thanks for booking with us!\n---\n${WHATS_ORDERED}\n---\n**Your answers**\n{answers}\n---\n{status}`, btn: [["pay", "Pay now", 3]], v: [ITEMS, CPN, TOTAL, METH, REF, ANS, STAT], need: ["items", "total"] },
@@ -9294,8 +9396,8 @@ async function samples91(live) {
   const B = { ...O, items: "**PC Optimization \u203A Advanced Optimization**\nQty 1 \xD7 \u20B11,000.00 = \u20B11,000.00", coupon: "", total: "\u20B11,000.00", answers: answersText([["Connection", "LAN cable"], ["PC specs", "Ryzen 5 5600, RTX 3060, 16 GB"], ["When are you free?", "Weekday evenings"]]) };
   const receipt = `${O.items}\n\n${O.coupon}\n\n**Total paid: \u20B1225.00** by GCash\n\n**Order:** \`SEER-1234\`\n**Transaction ID:** \`K7QM-4X2P-9HTA\``;
   return {
-    ...live, order_new: { ...O, status: stat(1) }, order_dm: O, away: { back: "10:00 AM" }, pay: { ...O, card: [{ img: info.img }], account: `**${md(info.label || "GCash")}:** \`${info.text}\``, status: stat(2) }, receipt: { ...O, status: stat(3) }, nopay: { ...O, status: stat(2) }, paid: { ...O, status: stat(4) },
-    done: { receipt, key: "**Your key**\n```\nEXT-SAMPLE-KEY-1234\n```", warranty: "Your **12-hour warranty** starts from delivery.", status: stat(5), vouch_note: await tx("vouch_note") }, warn: { ...O, time_left: "in 1 hour" }, quiet: { kind: "concern", hours: "11", ticket: "Concern #18", time_left: "in 1 hour" }, helpline: {}, avail: { staff: "**Ashley:** Available\n**Seerlight:** Away, back at 9:00 PM" }, call: { staff_status: "**Seerlight is away right now**, back at 9:00 PM.\n**Ashley is available**." }, called: { staff_status: "**Seerlight is still away**, back at 9:00 PM.\n**Ashley is available**.", called: "5 minutes ago" }, mention: { staff_status: "**Ashley is away right now**, back at 9:00 PM.", what_to_do: "Need help? Open a ticket in #tickets and we'll answer you there." }, cancel: { reason: `Order \`SEER-1234\` wasn't paid within ${O.hours} hours, so it was cancelled.`, coupon_code: "`XMAS10`" },
+    ...live, order_new: { ...O, status: stat(1) }, order_dm: O, pay: { ...O, card: [{ img: info.img }], account: `**${md(info.label || "GCash")}:** \`${info.text}\``, status: stat(2) }, receipt: { ...O, status: stat(3) }, nopay: { ...O, status: stat(2) }, paid: { ...O, status: stat(4) },
+    done: { receipt, key: "**Your key**\n```\nEXT-SAMPLE-KEY-1234\n```", warranty: "Your **12-hour warranty** starts from delivery.", status: stat(5), vouch_note: await tx("vouch_note") }, warn: { ...O, time_left: "in 1 hour" }, quiet: { kind: "concern", hours: "11", ticket: "Concern #18", time_left: "in 1 hour" }, trap: {}, muted: { reason: "The same message was sent in many channels.", how_long: "24 hours" }, avail: { staff: "**Ashley:** Available\n**Seerlight:** Away, back at 9:00 PM" }, call: { staff_status: "**Seerlight is away right now**, back at 9:00 PM.\n**Ashley is available**." }, called: { staff_status: "**Seerlight is still away**, back at 9:00 PM.\n**Ashley is available**.", called: "5 minutes ago" }, mention: { staff_status: "**Ashley is away right now**, back at 9:00 PM.", what_to_do: "Need help? Open a ticket in #tickets and we'll answer you there." }, cancel: { reason: `Order \`SEER-1234\` wasn't paid within ${O.hours} hours, so it was cancelled.`, coupon_code: "`XMAS10`" },
     book_new: { ...B, status: stat(1, true) }, book_dm: B, book_paid: { ...B, status: stat(4, true) }, book_set: { session_time: "December 28, 7:00 PM", length: "2 hours", status: stat(4, true) }, book_start: {}, book_done: { role: await optiRole91(), receipt: `${B.items}\n\n**Total paid: \u20B11,000.00** by GCash\n\n**Order:** \`SEER-1235\`\n**Transaction ID:** \`Y5KU-5JPK-UC3V\``, warranty: `**Warranty:** ${optiDays("Advanced Optimization")} days, while the tweaks stay unchanged`, status: stat(5, true), reviews: await reviewsTag() },
     restock: { headline: "{back}: External", message: "{backmsg}", products: "**1 Day** for \u20B1250: **+5 added**, 5 left\n**7 Days** for \u20B1930: **+2 added**, 2 left" }, sold: { product: "External, 1 Day", sold: "1 sold, **7 left**" }, thanks: { member: "<@1>", reward_line: "You have **1** reward code to claim." }
   };
@@ -9330,7 +9432,7 @@ async function handlePanelTexts(req, me) {
     await db.insert(auditLogs).values({ type: "CATALOG", item: `Panel: ${d.n}`, admin: me, note: b.reset ? "Back to default" : "Edited" });
     // Panels that are already posted change right away.
     try {
-      if (key === "avail") await staffPanel(true, true);
+      if (key === "trap") { const c = await guardCfg(); if (c.on && c.trap) await keepPost("trap_msg", await getSetting("trap_channel_id"), trapBox, { force: true }); }
       if (key === "stock") { const c = await stockCfg(); await keepLast("stock_sticky", c.ch, stockSticky, { force: true }); }
       if (key === "boost") { const ch = await getSetting("boost_panel_channel_id"), g = await boostGuild(); await keepLast("boost_msg", isId2(ch) ? ch : null, () => boostPanelBox(g), { force: true }); }
     } catch (e) { warn = `Saved, but the post in Discord couldn't change yet: ${e instanceof HttpError ? e.message : "please try again"}`; if (!(e instanceof HttpError)) console.error("panel text", e); }
