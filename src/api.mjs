@@ -2436,7 +2436,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v108";
+var SITE_VERSION = "v109";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -2862,7 +2862,7 @@ async function routeInteraction(i, context) {
   if (i.type === 2) return await handleCommand(i, context);
   const user = i.member?.user || i.user;
   const id = i.data?.custom_id || "";
-  const cart = await handleCartInteraction(i, context) || await handleOrderButtons(i, context) || await handleStockButtons(i, context) || await handleBooking(i, context) || await handleTicketSticky(i) || await handleGuardButtons(i, context) || await handleBoostButtons(i, context);
+  const cart = await handleCartInteraction(i, context) || await handleOrderButtons(i, context) || await handleTodo(i, context) || await handleStockButtons(i, context) || await handleBooking(i, context) || await handleTicketSticky(i) || await handleGuardButtons(i, context) || await handleBoostButtons(i, context);
   if (cart) return cart;
   const support = await handleSupportInteraction(i, context);
   if (support) return support;
@@ -4341,6 +4341,7 @@ async function syncOrderTicket(orderId, before, code) {
   if (fl && st !== "pending" && fl.stage !== "done") { await patchFlow(o.id, { stage: "done", due: 0 }); if (fl.staff) await dropButtonsAt(fl.staff); if (st === "cancelled") await giveCouponBack(o).catch(() => {}); }
   // Discord allows only 2 renames per 10 minutes, so the name changes only when the status does.
   if (before ? before !== st : st !== "pending") await discordSend("PATCH", `/channels/${t.threadId}`, { name: threadName(t.kind, t.userName, st) }).catch(() => {});
+  if (fl) await todoSync().catch((e) => console.error("to do list", e));
   if (before && before !== st && st === "delivered") {
     const items = Array.isArray(o.items) ? o.items : [];
     // In a mixed order the vouch button must open a product's delivery, not the PC Optimization one.
@@ -4436,9 +4437,10 @@ async function closeTicket(id, by, { quiet = false, kept = false } = {}) {
   // Closed before, but still in Discord (the bot wasn't allowed to remove it then): only the removal is left.
   if (t.status === "closed") { if (t.threadId) await removeThread(t.threadId); return t; }
   const [order] = await db.select().from(shopOrders).where(eq8(shopOrders.ticketId, t.id)).limit(1);
-  let transcript = Array.isArray(t.transcript) ? t.transcript : [];
+  let transcript = Array.isArray(t.transcript) ? t.transcript : [], note = {};
   if (t.threadId) {
-    const st = ((await ticketNotes())[t.id] || {}).st, live = (await fetchMessages(t.threadId, 10, true))?.filter((m) => m.id !== st);
+    note = (await ticketNotes())[t.id] || {};
+    const st = note.st, live = (await fetchMessages(t.threadId, 10, true))?.filter((m) => m.id !== st);
     if (live) {
       transcript = await hideKeys(order?.id, t.threadId, live).catch((e) => { console.error("hide keys", e); return null; });
       if (!transcript) throw new HttpError(502, "The conversation couldn't be saved, so the ticket stays open. Please try again in a minute.");
@@ -4453,7 +4455,11 @@ async function closeTicket(id, by, { quiet = false, kept = false } = {}) {
   await db.insert(auditLogs).values({ type: "CATALOG", item: `Ticket #${t.id} (${TICKET_KINDS[t.kind] || t.kind})`, admin: by, note: `Closed, transcript of ${transcript.length} message(s) saved` });
   // Orders already sent their own messages.
   if (order && flowOf(order)) { if (!quiet) await orderClosed(order, by, t, transcript.length, kept || order.status === "open").catch((e) => console.error("staff closed post", e)); }
-  else await ticketClosedDm(t, by).catch((e) => console.error("ticket closed dm", e));
+  else {
+    await ticketClosedDm(t, by).catch((e) => console.error("ticket closed dm", e));
+    if (note.dv && (await staffChannels()).own) await todoFinished(`**${md(todoName(t.userName))}**, ${md(cut(note.dv.what || "", 200))}`, `Delivered by ${md(note.dv.by || by)}`, GREEN90, t.id).catch((e) => console.error("finished order", e));
+    await todoSync().catch((e) => console.error("to do list", e));
+  }
   return row;
 }
 // Deletes the thread. If the bot isn't allowed to, the ticket stays open and staff are told what to turn on.
@@ -7428,24 +7434,30 @@ async function scheduledTick(minute) {
   await restickAll().catch((e) => console.error("sticky messages", e));
   await uploadLogo().catch((e) => console.error("logo emoji", e));
   if (await getSetting("panel_look") !== `100${logoPlace}${logoTag ? 1 : 0}`) { await refreshProductsPanels(); await setSetting("panel_look", `100${logoPlace}${logoTag ? 1 : 0}`); }
+  // The to do list is redrawn once, after all of this.
+  const quiet = requestStore.getStore(); if (quiet) quiet.todoQuiet = true;
   await upgrade90().catch((e) => console.error("v90 upgrade", e));
-  await orderUpkeep().catch((e) => console.error("order upkeep", e));
+  // When orders run out, the clean-up jobs below wait a minute, so it all stays inside the free plan.
+  const busy = await orderUpkeep(minute % 5 === 0 ? 1 : 2).catch((e) => { console.error("order upkeep", e); return 1; });
   await moveAlerts92().catch((e) => console.error("alerts move", e));
   await boostReward93().catch((e) => console.error("boost reward", e));
-  await waitingOrders().catch((e) => console.error("waiting orders", e));
   await ticketWatch().catch((e) => console.error("ticket watch", e));
+  if (quiet) quiet.todoQuiet = false;
+  await todoSync().catch((e) => console.error("to do list", e));
   await stockUpdates().catch((e) => console.error("stock channel", e));
   await allStaffPinged().catch((e) => console.error("ticket pings", e));
   await dropStatusChannel().catch((e) => console.error("status channel", e));
   await dropStaffStatus().catch((e) => console.error("staff status", e));
   await mentionRule().catch((e) => console.error("mention rule", e));
-  if (minute % 5 !== 0) await upgradeOldPosts().catch((e) => console.error("old posts", e));
-  // Quiet questions and delivered orders. One ticket at a time, on the minutes with less other work, so it stays inside the free plan.
-  if (minute % 5 === 1 || minute % 5 === 3) await ticketRulesRun().catch((e) => console.error("ticket rules", e));
   if (minute % 5 === 0) {
     await handleCron(new Request("https://worker.internal/api/cron", { method: "POST", headers: { "x-cron-key": secretFor("cron") } }));
     await fixShopName().catch((e) => console.error("shop name", e));
   }
+  if (busy) return;
+  if (minute % 5 === 2 || minute % 5 === 4) await todoMove().catch((e) => console.error("old order posts", e));
+  if (minute % 5 !== 0) await upgradeOldPosts().catch((e) => console.error("old posts", e));
+  // Quiet questions and delivered orders. One ticket at a time, on the minutes with less other work, so it stays inside the free plan.
+  if (minute % 5 === 1 || minute % 5 === 3) await ticketRulesRun().catch((e) => console.error("ticket rules", e));
 }
 // The shop is written "seershop": saved texts (also ones restored from an older backup) are kept in line.
 // v93: new boost codes are 20% off. Codes members already have are never changed, so a 25% code stays 25%.
@@ -7474,7 +7486,7 @@ async function getMany(keys) {
   return Object.fromEntries(keys.map((k) => [k, map.has(k) ? map.get(k) : null]));
 }
 var parseJson = (raw, fb) => { try { const v = JSON.parse(raw || ""); return v && typeof v === "object" ? v : fb; } catch { return fb; } };
-var ASSET_V = "108";
+var ASSET_V = "109";
 var asset90 = (p) => `${siteUrl()}/assets/${p}?v=${ASSET_V}`;
 var GREEN90 = 0x5cf0b5, AMBER90 = 0xffb547, GREY90 = 0x949ba4, PINK90 = 0xf47fff;
 var btn90 = (label, custom_id, style = 2, disabled = false) => ({ type: 2, style, label: cut(label, 80), custom_id, ...disabled ? { disabled: true } : {} });
@@ -7587,9 +7599,10 @@ function staffInfo(o) {
 }
 // Posts the next staff step, removes the buttons from the last one, and remembers the new message.
 async function postStaff(o, { title, color, extra = "", img = "", buttons = [], ping = true }) {
-  const { orders } = await staffChannels();
+  // With a staff channel, the order's step shows in the list there.
+  if ((await staffChannels()).own) { await todoSync(); return true; }
   // Without a staff channel the steps still work: they show in the ticket until a channel is chosen in the Vault.
-  const ch = orders || o.channelId;
+  const ch = o.channelId;
   const f = flowOf(o) || {};
   if (f.staff) await dropButtonsAt(f.staff);
   if (!ch) return null;
@@ -7797,22 +7810,29 @@ async function orderCancel(id, by, { auto = false, close = true, reason = "" } =
   if (o.channelId) await toTicket(o, await msg(false)).catch(() => {});
   if ((await opsSettings()).dmTicket) await dmUser(o.discordUserId, await msg(true)).catch(() => {});
   await db.insert(auditLogs).values({ type: "CATALOG", item: `Order ${o.ref}`, admin: by, note: auto ? `Cancelled automatically, not paid in ${f?.hours || PAY_HOURS} hours` : "Cancelled" });
-  if (f) await postStaff(o, { title: "Order cancelled", color: GREY90, extra: `**Cancelled by:** ${auto ? `automatic, not paid in ${f.hours || PAY_HOURS} hours` : md(by)}${optiOrder(o) ? "" : "\n\nThe keys on hold are free again."}`, ping: false }).catch(() => {});
-  if (close && o.ticketId) await closeTicket(o.ticketId, by, { quiet: true }).catch((e) => console.error("close after cancel", e));
+  const own = (await staffChannels()).own;
+  if (f && !own) await postStaff(o, { title: "Order cancelled", color: GREY90, extra: `**Cancelled by:** ${auto ? `automatic, not paid in ${f.hours || PAY_HOURS} hours` : md(by)}${optiOrder(o) ? "" : "\n\nThe keys on hold are free again."}`, ping: false }).catch(() => {});
+  const shut = close && o.ticketId ? await closeTicket(o.ticketId, by, { quiet: true }).catch((e) => { console.error("close after cancel", e); return null; }) : null;
+  if (f && own) { if (shut || !o.ticketId) await orderFinishedLine(o, auto ? `Cancelled, not paid in ${f.hours || PAY_HOURS} hours` : `Cancelled by ${md(by)}`, GREY90, shut?.id); await todoSync().catch((e) => console.error("to do list", e)); }
   return o;
 }
 async function orderClosed(o, by, t, count, kept) {
+  if ((await staffChannels()).own) {
+    const f = flowOf(o) || {};
+    if (!kept) await orderFinishedLine(o, o.status === "cancelled" ? "Cancelled" : o.status === "refunded" ? `Refunded ${peso(Number(o.refund || 0))}` : `${optiOrder(o) ? "Session by" : "Delivered by"} ${md(f.doneBy || by)}`, o.status === "completed" ? GREEN90 : GREY90, t.id);
+    return await todoSync();
+  }
   await postStaff(o, { title: "Ticket closed", color: GREY90, extra: `**Closed by:** ${md(by)}${kept ? "\n**Order:** still pending, its keys stay on hold" : ""}\n\n**Transcript saved**\n${count} message${count === 1 ? " is" : "s are"} in the Vault, under Orders.`, buttons: [link90("View transcript", `${siteUrl()}/vault#tickets/${t.id}`)], ping: false });
 }
 // Every minute: a warning an hour before the limit, then the order is cancelled.
-async function orderUpkeep() {
+async function orderUpkeep(most = 2) {
   const rows = await db.select().from(shopOrders).where(and4(eq8(shopOrders.status, "open"), isNotNull(shopOrders.flow), sql3`json_extract(${shopOrders.flow}, '$.stage') in ('new','pay','sending')`, sql3`(coalesce(json_extract(${shopOrders.flow}, '$.due'), 0) between 1 and ${Date.now() + 36e5} or json_extract(${shopOrders.flow}, '$.stage') = 'sending')`)).orderBy(asc4(shopOrders.id)).limit(12);
   let n = 0;
   for (const o of rows) {
     const f = flowOf(o);
     // A delivery that was cut off half-way goes back to staff.
     if (f.stage === "sending") { if (Date.now() - (f.sendAt || 0) > 3e5) await stepOrder(o.id, ["sending"], { stage: optiOrder(o) ? "progress" : "paid" }); continue; }
-    if (Date.now() >= f.due) { if (n >= 2) continue; n++; await orderCancel(o.id, "Automatic", { auto: true }).catch((e) => console.error("auto cancel", o.ref, e)); }
+    if (Date.now() >= f.due) { if (n >= most) continue; n++; await orderCancel(o.id, "Automatic", { auto: true }).catch((e) => console.error("auto cancel", o.ref, e)); }
     else if (!f.warned && await stepOrder(o.id, [f.stage], { warned: true })) await toTicket(o, await tpl91("warn", orderVars(o), { ...toCustomer(o), buttons: [f.stage === "pay" ? { k: "paid", id: `o:paid:${o.id}` } : { k: "pay", id: `o:pay:${o.id}${f.pay ? "" : ":GCash"}` }] })).catch(() => {});
   }
   return n;
@@ -7889,6 +7909,306 @@ async function closeQuestion(ticketId) {
   const [o] = await db.select().from(shopOrders).where(and4(eq8(shopOrders.ticketId, ticketId), eq8(shopOrders.status, "open"))).limit(1);
   if (!o) return null;
   return box90({ priv: true, title: "Close this ticket?", color: AMBER90, parts: [`Order \`${o.ref}\` isn't finished yet. What should happen to it?\n\nCancelling frees the keys on hold and gives the coupon back.`], buttons: [btn90("Cancel the order too", `o:cxy:${o.id}`, 4), btn90("Keep it pending", `o:keep:${o.id}`, 1), btn90("Go back", `o:back:${o.id}`)] });
+}
+
+// ============================================================================
+// v109: staff orders is one list of what staff still need to do.
+// The list is always one message. Staff open an order from it privately, one after another.
+// An order someone has open is marked for 10 minutes, so two staff don't do the same one.
+// ============================================================================
+var HOLD109 = 6e5, FINISHED109 = "Finished orders";
+var TODO109 = [
+  ["receipt", "Check the receipt", 12], ["deliver", "Deliver", 12], ["time", "Set the session time", 8], ["reply", "Reply to their ticket", 8],
+  ["progress", "Session in progress", 5], ["session", "Session booked", 8], ["close", "Ticket still open", 5], ["pay", "Waiting for payment", 6]
+];
+var TODO_WORK = ["receipt", "deliver", "time", "reply"];
+var todoName = (n) => String(n || "customer").replace(/^@/, "");
+var itemPlain = (o) => (o.items || []).map((l) => `${l.qty > 1 ? `${l.qty} \xD7 ` : ""}${l.product}${l.tier && !l.product.startsWith(l.tier) ? `, ${l.tier}` : ""}`).join("; ");
+var todoQuiet = () => !!requestStore.getStore()?.todoQuiet;
+// Everything that is open right now, in the order of the list. The one waiting longest is first in its group.
+async function todoItems(notes) {
+  const orders = await db.select().from(shopOrders).where(and4(eq8(shopOrders.status, "open"), isNotNull(shopOrders.flow))).orderBy(asc4(shopOrders.id)).limit(200);
+  const open = await db.select({ t: tickets, order: shopOrders }).from(tickets).leftJoin(shopOrders, eq8(shopOrders.ticketId, tickets.id)).where(eq8(tickets.status, "open")).orderBy(asc4(tickets.id)).limit(300);
+  const out = [];
+  for (const o of orders) {
+    const f = flowOf(o); if (!f) continue;
+    const opti = optiOrder(o), g = f.stage === "receipt" ? "receipt" : f.stage === "paid" ? opti ? "time" : "deliver" : f.stage === "sending" ? opti ? "progress" : "deliver" : f.stage === "session" ? "session" : f.stage === "progress" ? "progress" : f.stage === "done" ? "" : "pay";
+    if (g) out.push({ k: `o${o.id}`, g, at: (g === "deliver" || g === "time" ? f.paidAt : 0) || f.at || new Date(o.createdAt).getTime(), name: todoName(o.discordName), what: itemPlain(o), sig: g === "receipt" ? `${g}:${f.lastPic || ""}` : g, busy: f.stage === "sending", opti, o, ch: o.channelId });
+  }
+  for (const { t, order } of open) {
+    if (!t.threadId) continue;
+    const n = notes[t.id] || {}, base = { k: `t${t.id}`, name: todoName(t.userName), t, ch: t.threadId };
+    if (order) { if (order.status !== "open") out.push({ ...base, g: "close", sig: "close", at: flowOf(order)?.doneAt || flowOf(order)?.at || new Date(t.createdAt).getTime(), what: itemPlain(order), o: order, opti: optiOrder(order) }); continue; }
+    if (n.dv) { out.push({ ...base, g: "close", sig: "close", at: n.dv.at || 0, what: String(n.dv.what || "") }); continue; }
+    if (t.kind === "checkout") continue;
+    const w = n.w === void 0 ? new Date(t.createdAt).getTime() : n.w;
+    if (w) out.push({ ...base, g: "reply", sig: "reply", at: w, what: TICKET_ONE[t.kind] || "Ticket" });
+  }
+  const rank = Object.fromEntries(TODO109.map(([g], k) => [g, k]));
+  return out.sort((a, b) => rank[a.g] - rank[b.g] || a.at - b.at);
+}
+var TICKET_ONE = { inquiry: "Inquiry", concern: "Concern", giveaway: "Giveaway prize", warranty: "Warranty claim", reseller: "Reseller deal" };
+var holdOn = (holds, x) => { const h = holds[x.k]; return h && h.s === x.sig && Date.now() - h.a < HOLD109 ? h : null; };
+// One staff member per order: this only succeeds when nobody else has it open. Whatever they had open before is let go.
+async function todoClaim(x, uid, by, holds) {
+  const now = Date.now(), drop = Object.entries(holds).filter(([k, h]) => k !== x.k && (h.u === uid || now - h.a >= HOLD109)).map(([k]) => `$.${k}`), h = { u: uid, n: cut(by, 40), a: now, s: x.sig }, at = (p) => sql3`json_extract(${settings.value}, ${`$.${x.k}.${p}`})`;
+  const base = drop.length ? sql3`json_remove(${settings.value}, ${sql3.join(drop.map((p) => sql3`${p}`), sql3`, `)})` : sql3`${settings.value}`;
+  const r = await db.insert(settings).values({ key: "todo_hold", value: JSON.stringify({ [x.k]: h }) }).onConflictDoUpdate({ target: settings.key, set: { value: sql3`json_set(${base}, ${`$.${x.k}`}, json(${JSON.stringify(h)}))` }, where: sql3`${at("u")} is null or ${at("u")} = ${uid} or ${at("a")} < ${now - HOLD109} or ${at("s")} <> ${x.sig}` }).returning({ key: settings.key });
+  if (!r.length) return false;
+  for (const p of drop) delete holds[p.slice(2)];
+  holds[x.k] = h;
+  return true;
+}
+async function todoFree(uid) {
+  const holds = parseJson(await getSetting("todo_hold"), {}), mine = Object.entries(holds).filter(([, h]) => h.u === uid).map(([k]) => `$.${k}`);
+  if (mine.length) await db.update(settings).set({ value: sql3`json_remove(${settings.value}, ${sql3.join(mine.map((p) => sql3`${p}`), sql3`, `)})` }).where(eq8(settings.key, "todo_hold"));
+}
+// ---- the list itself
+function todoBox(items, holds, th, ping) {
+  const out = [], ago = (ms) => `<t:${Math.floor(ms / 1e3)}:R>`; let room = 3300;
+  for (const [g, title, max] of TODO109) {
+    const L = items.filter((x) => x.g === g); if (!L.length) continue;
+    const lines = [];
+    for (const x of L.slice(0, max)) {
+      const h = holdOn(holds, x), f = flowOf(x.o) || {};
+      const end = h ? `**${md(h.n)} is on it**` : g === "pay" ? f.due ? `cancels ${ago(f.due)}` : "" : g === "session" ? md(cut(f.when || "", 40)) : g === "progress" ? "" : ago(x.at);
+      const line = `${lines.length + 1}. **${md(cut(x.name, 32))}**, ${md(cut(x.what, 70))}${end ? `, ${end}` : ""}`;
+      if (line.length > room) break;
+      room -= line.length + 1; lines.push(line);
+    }
+    if (!lines.length) continue;
+    const more = L.length - lines.length;
+    if (out.length) out.push({ type: 14, divider: false, spacing: 1 });
+    out.push(`**${title} (${L.length})**\n${lines.join("\n")}${more ? `\nand ${more} more` : ""}`); room -= title.length + 30;
+  }
+  const todo = items.filter((x) => TODO_WORK.includes(x.g)), label = Object.fromEntries(TODO109.map(([g, t]) => [g, t]));
+  const menu = items.filter((x) => !x.busy).slice(0, 25);
+  return box90({
+    ...ping || {}, title: "To do", color: todo.length ? BRAND_COLOR : GREEN90, date: false,
+    parts: [out.length ? out : ["Nothing to do right now.\nNew orders and tickets show up here by themselves."]],
+    rows: menu.length ? [{ type: 1, components: [{ type: 3, custom_id: "td:menu", placeholder: "Choose an order", options: menu.map((x) => { const h = holdOn(holds, x); return { label: cut(`${x.name}, ${x.what}`, 100), value: x.k, description: cut(h ? `${h.n} is on it` : label[x.g], 100) }; }) }] }] : [],
+    buttons: [...todo.length ? [btn90("Start with the first", "td:start", 3)] : [], ...th?.id ? [link90(FINISHED109, threadUrl(th.g, th.id))] : []]
+  });
+}
+// Redraws the list. Many changes at the same moment are put together: one runs, the others only say that something changed.
+async function todoSync() {
+  if (todoQuiet()) return;
+  const me = Math.random().toString(36).slice(2), V = settings.value, now = Date.now(), free = sql3`coalesce(json_extract(${V}, '$.at'), 0) < ${now - 15e3}`;
+  const [got] = await db.insert(settings).values({ key: "todo_lock", value: JSON.stringify({ n: 1, at: now, id: me }) }).onConflictDoUpdate({ target: settings.key, set: { value: sql3`json_object('n', coalesce(json_extract(${V}, '$.n'), 0) + 1, 'at', case when ${free} then ${now} else json_extract(${V}, '$.at') end, 'id', case when ${free} then ${me} else json_extract(${V}, '$.id') end)` } }).returning({ value: settings.value });
+  let st = parseJson(got?.value, {});
+  if (st.id !== me) return;
+  const mine = sql3`json_extract(${V}, '$.id') = ${me}`, lock = (set, ...w) => db.update(settings).set({ value: set }).where(and4(eq8(settings.key, "todo_lock"), mine, ...w)).returning({ value: settings.value });
+  try {
+    for (let k = 0; k < 4; k++) {
+      await todoDraw();
+      if ((await lock(sql3`json_set(${V}, '$.at', 0, '$.id', '')`, sql3`json_extract(${V}, '$.n') = ${st.n}`)).length) return;
+      const [again] = await lock(sql3`json_set(${V}, '$.at', ${Date.now()})`);
+      if (!again) return;
+      st = parseJson(again.value, {});
+    }
+  } finally { await lock(sql3`json_set(${V}, '$.at', 0, '$.id', '')`).catch(() => {}); }
+}
+async function todoDraw() {
+  const { orders: ch } = await staffChannels(), s = await getMany(["todo", "todo_hold", "todo_thread", "ticket_notes"]), st = parseJson(s.todo, {}), holds = parseJson(s.todo_hold, {});
+  if (!ch) { if (st.id) { await discordSend("DELETE", `/channels/${st.c}/messages/${st.id}`); await setSetting("todo", ""); } return; }
+  const th = await todoThread(ch, parseJson(s.todo_thread, null)), items = await todoItems(parseJson(s.ticket_notes, {})), now = Date.now(), first = !st.c;
+  // Who still has to be told: new receipts, bookings that need a time, orders the bot marked as paid, and anything that waited an hour.
+  const need = [];
+  for (const x of items) {
+    if (!["receipt", "time", "deliver"].includes(x.g) || x.busy) continue;
+    const id = `${x.k}:${x.sig}`, held = holdOn(holds, x);
+    if (x.g !== "deliver" || /^the bot/.test(flowOf(x.o)?.paidBy || "")) need.push({ id, x, held, age: now - x.at });
+    if (now - x.at >= 36e5) need.push({ id: `${id}:1h`, x, held, age: now - x.at });
+  }
+  const told = new Set((st.told || []).filter((id) => need.some((n) => n.id === id))), owed = first ? [] : need.filter((n) => !told.has(n.id) && !n.held);
+  // At most one ping a minute. What came in during that minute is pinged later only if nobody opened it after 5 minutes.
+  const go = owed.length && now - (st.pingAt || 0) >= 6e4 && owed.some((n) => n.age < 45e3 || n.age >= 3e5);
+  if (first) need.forEach((n) => told.add(n.id));
+  let ping = null, keys = (st.keys || []).filter((id) => need.some((n) => n.id === id && !n.held));
+  if (go) {
+    const kinds = new Set(owed.map((n) => n.x.opti ? "opti" : "prod"));
+    ping = await staffPing(kinds.size > 1 ? "all" : [...kinds][0]);
+    owed.forEach((n) => told.add(n.id)); keys = owed.map((n) => n.id);
+  }
+  const text = go ? ping.text : keys.length ? st.ping || "" : "";
+  const body = todoBox(items, holds, th, text ? { ping: text, users: go ? ping.users : [], roles: go ? ping.roles : [] } : null);
+  const hash = createHash3("sha256").update(logoTag + JSON.stringify(body.components)).digest("hex").slice(0, 16);
+  const next = { ...st, c: ch, hash, told: [...told].slice(-300), keys, ping: text, pingAt: go ? now : st.pingAt || 0 }, same = st.c === ch && st.id && !go;
+  if (same && st.hash === hash) { if (JSON.stringify([...told]) !== JSON.stringify(st.told || [])) await setSetting("todo", JSON.stringify(next)); return; }
+  if (same) {
+    const e = await discordSend("PATCH", `/channels/${ch}/messages/${st.id}`, body);
+    if (e.ok) return await setSetting("todo", JSON.stringify(next));
+    if (e.status !== 404) return;
+  }
+  const n = await discordSend("POST", `/channels/${ch}/messages`, body);
+  if (!n.ok || !n.data?.id) { console.error("to do list", n.status, JSON.stringify(n.data || {}).slice(0, 300)); return; }
+  await setSetting("todo", JSON.stringify({ ...next, id: String(n.data.id) }));
+  if (st.id) await discordSend("DELETE", `/channels/${st.c}/messages/${st.id}`).catch(() => {});
+}
+// The thread for finished orders. Public inside the staff channel; if the bot can't make that, a private one with the staff added.
+async function todoThread(ch, th) {
+  if (th?.c === ch && (th.id || Date.now() - (th.no || 0) < 36e5)) return th;
+  let r = await discordSend("POST", `/channels/${ch}/threads`, { name: FINISHED109, type: 11, auto_archive_duration: 10080 });
+  if (!r.ok && r.status === 403) {
+    r = await discordSend("POST", `/channels/${ch}/threads`, { name: FINISHED109, type: 12, auto_archive_duration: 10080, invitable: false });
+    if (r.ok) for (const id of (await allStaff("")).slice(0, 8)) await discordSend("PUT", `/channels/${r.data.id}/thread-members/${id}`);
+  }
+  if (!r.ok) console.error("finished orders thread", r.status, JSON.stringify(r.data || {}).slice(0, 200));
+  const out = r.ok && r.data?.id ? { c: ch, id: String(r.data.id), g: await shopGuildId() } : { c: ch, no: Date.now() };
+  await setSetting("todo_thread", JSON.stringify(out));
+  return out;
+}
+async function todoFinished(line, how, color, ticketId, again = true) {
+  const th = await getJsonSetting("todo_thread", null).catch(() => null);
+  if (!th?.id) { if (!again || th?.no) return false; }
+  else {
+    const r = await discordSend("POST", `/channels/${th.id}/messages`, { flags: COMPONENTS_V2, keepText: true, allowed_mentions: { parse: [] }, components: [{ type: 17, accent_color: color, components: [{ type: 10, content: `${line}\n-# ${how}` }] }, ...ticketId ? [{ type: 1, components: [link90("View transcript", `${siteUrl()}/vault#tickets/${ticketId}`)] }] : []] });
+    if (r.ok) return true;
+    if (r.status !== 404 || !again) { console.error("finished order", r.status, JSON.stringify(r.data || {}).slice(0, 200)); return false; }
+    await setSetting("todo_thread", "");
+  }
+  await todoThread((await staffChannels()).orders, null);
+  return await todoFinished(line, how, color, ticketId, false);
+}
+// An order that is over: one line in the thread.
+async function orderFinishedLine(o, how, color, ticketId) {
+  if (!(await staffChannels()).own) return;
+  await todoFinished(`**${md(todoName(o.discordName))}**, ${md(cut(itemPlain(o), 200))}, ${peso(Number(o.total))}, \`${o.ref}\``, how, color, ticketId).catch((e) => console.error("finished order", e));
+}
+// Who is waiting for an answer in the question tickets. Only tickets with a new message are read.
+async function ticketWaits(open, threads, all, done) {
+  const lastId = new Map(threads.map((t) => [String(t.id), String(t.last_message_id || "")])); let n = 0;
+  for (const t of open) {
+    const a = all[t.id] || {}, lm = lastId.get(t.threadId);
+    if (t.kind === "checkout" || a.dv || !lm || a.lm === lm) continue;
+    if (n++ >= 4) break;
+    const r = await discordGet(`/channels/${t.threadId}/messages?limit=50`).catch(() => null);
+    if (r?.status !== 200 || !Array.isArray(r.data)) continue;
+    const said = r.data.filter((m) => !m.author?.bot && (m.type === 0 || m.type === 19)).map((m) => ({ me: String(m.author?.id) === t.userId, at: snowflakeMs(String(m.id)) }));
+    const staff = Math.max(a.v || 0, ...said.filter((m) => !m.me).map((m) => m.at)), asks = said.filter((m) => m.me && m.at > staff).map((m) => m.at);
+    done[t.id] = { ...done[t.id] || {}, lm, w: asks.length ? Math.min(...asks) : (a.c || 0) > staff ? a.c : staff ? 0 : new Date(t.createdAt).getTime() };
+  }
+}
+// Once: the old step posts are taken out of the staff channel. Every order stays in the Vault.
+var OLD_STEP = /^#+ (New order|New booking|Check this receipt|Deliver this order|Set the session time|Waiting for a new receipt|Done|Session booked|Session in progress|Order cancelled|Ticket closed|Order refunded|This order is still waiting)\b/m;
+async function todoMove() {
+  const mv = await getSetting("mig_todo109");
+  if (mv === "1") return;
+  const { orders: ch } = await staffChannels(), st = await getJsonSetting("todo", null).catch(() => null), token = botToken();
+  if (!ch || st?.c !== ch || !st.id || !token) return;
+  const me = Buffer.from(token.split(".")[0], "base64").toString(), r = await discordGet(`/channels/${ch}/messages?limit=100${mv ? `&before=${mv}` : ""}`).catch(() => null);
+  if (r?.status !== 200 || !Array.isArray(r.data)) return;
+  const textOf = (c) => (c || []).map((x) => `${x.content || ""}\n${textOf(x.components)}`).join("");
+  const old = r.data.filter((m) => { if (String(m.author?.id) !== me || String(m.id) === st.id) return false; const t = textOf(m.components); return OLD_STEP.test(t) && t.includes("**Customer:**"); }).map((m) => String(m.id));
+  const young = old.filter((id) => Date.now() - snowflakeMs(id) < 13 * 864e5); let left = new Set(old);
+  if (young.length > 1) { const d = await discordSend("POST", `/channels/${ch}/messages/bulk-delete`, { messages: young }); if (d.ok) young.forEach((id) => left.delete(id)); }
+  for (const id of [...left].slice(0, 6)) { const d = await discordSend("DELETE", `/channels/${ch}/messages/${id}`); if (d.ok || d.status === 404) left.delete(id); else if (d.status === 429) break; else left.delete(id); }
+  if (left.size) return;
+  await setSetting("mig_todo109", r.data.length < 100 ? "1" : String(r.data.at(-1).id));
+}
+// ---- the private side: one order at a time
+async function todoState() { const s = await getMany(["todo_hold", "ticket_notes"]); return { items: await todoItems(parseJson(s.ticket_notes, {})), holds: parseJson(s.todo_hold, {}) }; }
+async function todoOpti(uid) { const p = await staffPeople(); return !(p.set && p.list.some((x) => x.opti) && !p.list.some((x) => x.opti && x.id === uid)); }
+// What this staff member should do next: what they already have open, else the first one nobody has.
+function todoNext({ items, holds }, uid, opti, after = "") {
+  const L = items.filter((x) => TODO_WORK.includes(x.g) && !x.busy && (x.g !== "time" || opti)), free = (x) => { const h = holdOn(holds, x); return !h || h.u === uid; };
+  const at = items.findIndex((x) => x.k === after), list = after ? [...L.filter((x) => items.indexOf(x) > at), ...L.filter((x) => items.indexOf(x) < at)] : [...L.filter((x) => holdOn(holds, x)?.u === uid), ...L.filter((x) => holdOn(holds, x)?.u !== uid)];
+  return { all: L.filter((x) => x.k !== after), list: list.filter((x) => x.k !== after && free(x)) };
+}
+async function todoOpen(S, uid, by, after = "") {
+  const opti = await todoOpti(uid), { all, list } = todoNext(S, uid, opti, after);
+  for (const x of list.slice(0, 6)) if (await todoClaim(x, uid, by, S.holds)) return await todoCard(x, S, uid, opti);
+  await todoFree(uid);
+  const back = after && S.items.some((x) => x.k === after && TODO_WORK.includes(x.g));
+  return box90({ priv: true, title: "All done", color: GREEN90, parts: [all.length ? `${all.length === 1 ? "The last one is" : `The other ${all.length} are`} already open with other staff.` : back ? "There is no other order waiting." : "Nothing is waiting right now."], buttons: back ? [btn90("Back to this one", `td:pick:${after}`)] : [] });
+}
+async function todoPics(o) {
+  const f = flowOf(o) || {};
+  if (!o.channelId) return { text: "This order's ticket is closed. The receipt is in its transcript in the Vault." };
+  const m = f.lastPic ? await discordGet(`/channels/${o.channelId}/messages/${f.lastPic}`).catch(() => null) : null, A = m?.data?.attachments || [];
+  const pics = A.filter((a) => /^image\//.test(a.content_type || "") || /\.(png|jpe?g|webp|gif)$/i.test(a.filename || "")).slice(0, 4).map((a) => a.url);
+  return pics.length ? { pics } : { text: A.length ? "The receipt is a file. Open the ticket to check it." : m?.status === 200 ? "The bot can't see pictures, because **Message Content Intent** is off in the Discord Developer Portal. Open the ticket to check the receipt." : "The receipt couldn't be loaded. Open the ticket to check it." };
+}
+async function todoCard(x, S, uid, opti) {
+  const { o, t, g, k } = x, f = flowOf(o) || {}, h = holdOn(S.holds, x), b = (label, act, style = 2) => btn90(label, `td:${act}:${k}`, style);
+  const other = h && h.u !== uid ? `**${md(h.n)}** opened this <t:${Math.floor(h.a / 1e3)}:R>.` : "", skip = TODO_WORK.includes(g) && todoNext(S, uid, opti, k).list.length ? [b("Skip", "next")] : [];
+  const go = x.ch ? [link90("Open ticket", threadUrl(await shopGuildId(), x.ch))] : [];
+  const card = (title, color, parts, buttons) => box90({ priv: true, title, color, parts: [...parts, other], buttons });
+  if (g === "receipt") { const p = await todoPics(o); return card("Check this receipt", AMBER90, [[staffInfo(o), ...p.pics ? [{ type: 12, items: p.pics.map((url) => ({ media: { url } })) }] : []], p.text || ""], [b("Mark as paid", "ok", 3), b("Payment not received", "no", 4), ...skip]); }
+  if (g === "deliver") return card("Deliver this order", BRAND_COLOR, [staffInfo(o), [f.paidBy ? `**Payment confirmed by:** ${md(f.paidBy)}` : "", await stockNote(o)].filter(Boolean).join("\n")], x.busy ? [] : [b("Deliver order", "dl", 3), ...skip]);
+  if (g === "time") return card("Set the session time", BRAND_COLOR, [staffInfo(o), f.paidBy ? `**Payment confirmed by:** ${md(f.paidBy)}` : ""], [b("Set session time", "st", 3), ...skip]);
+  if (g === "session") return card("Session booked", BRAND_COLOR, [staffInfo(o), `**Session:** ${md(f.when || "")}${f.len ? `, about ${md(f.len)}` : ""}`], [b("Start session", "ses", 3), b("Change time", "st")]);
+  if (g === "progress") return card("Session in progress", AMBER90, [staffInfo(o), "Press **Finish session** when you are done."], x.busy ? [] : [b("Finish session", "fin", 3)]);
+  if (g === "pay") return card("Waiting for payment", GREY90, [staffInfo(o), f.due ? `Cancelled automatically <t:${Math.floor(f.due / 1e3)}:R> if it isn't paid.` : ""], [b("Cancel order", "cx", 4), ...go]);
+  if (g === "close") return card(o?.status === "cancelled" ? "Order cancelled" : o?.status === "refunded" ? "Order refunded" : "Delivered", GREEN90, [o ? staffInfo(o) : `**Customer:** <@${t.userId}> (@${md(x.name)})\n**Item:** ${md(x.what)}\n**Ticket:** <#${x.ch}>`, "Close the ticket when you are done. The transcript is saved automatically."], [b("Close ticket", "cl", 4), ...go]);
+  // A question: their last message, so staff know what it is about before opening it.
+  const r = await discordGet(`/channels/${x.ch}/messages?limit=20`).catch(() => null), m = (Array.isArray(r?.data) ? r.data : []).find((y) => !y.author?.bot && (y.type === 0 || y.type === 19));
+  const said = m && String(m.author?.id) === t.userId ? m.content ? `**Their last message**\n${md(cut(m.content, 600))}` : m.attachments?.length ? "They sent a file in the ticket." : "" : m ? `${md(m.author?.global_name || m.author?.username || "Staff")} already replied here.` : "";
+  return card("Reply to this ticket", BRAND_COLOR, [`**Customer:** <@${t.userId}> (@${md(x.name)})\n**Type:** ${x.what}${t.subject ? `\n**About:** ${md(cut(t.subject, 300))}` : ""}\n**Ticket:** <#${x.ch}>`, said], [...go, b("No reply needed", "nr"), b("Close ticket", "clq", 4), ...skip]);
+}
+// After a step that finishes something: what happened, how many are left, and the next one.
+async function todoDone(uid, k, title, text, { close = "", color = GREEN90 } = {}) {
+  const S = await todoState(), { all, list } = todoNext(S, uid, await todoOpti(uid), k);
+  return box90({ priv: true, title, color, parts: [`${text}\n${all.length ? `${all.length} left to do.` : "Nothing left to do."}`], buttons: [...list.length ? [btn90(`Next: ${list[0].name}`, `td:next:${k}`, 3)] : [], ...close ? [btn90("Close ticket", `td:cl:${close}`, 4)] : []] });
+}
+async function editPriv(i, data) {
+  const send = (d) => fetch(`${DISCORD_API}/webhooks/${i.application_id}/${i.token}/messages/@original`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(styleMsg({ allowed_mentions: { parse: [] }, components: [], ...d })), signal: AbortSignal.timeout(8e3) }).catch(() => null);
+  const r = await send(data);
+  // Discord refuses a card when it can't load a picture in it: then the card comes without it.
+  if (r?.status === 400 && JSON.stringify(data).includes('"type":12')) await send({ ...data, components: data.components.map((c) => c.type === 17 ? { ...c, components: c.components.map((p) => p.type === 12 ? { type: 10, content: "The receipt picture couldn't be shown. Open the ticket to check it." } : p) } : c) });
+}
+async function handleTodo(i, context) {
+  const id = i.data?.custom_id || "";
+  if (!id.startsWith("td:")) return null;
+  const [, act, k0] = id.split(":"), user = i.member?.user || i.user, uid = String(user?.id), by = String(user?.global_name || user?.username || "Staff"), k = act === "menu" ? String(i.data.values?.[0] || "") : k0 || "", num = Number(k.slice(1)) || 0;
+  const cfg = await ticketSettings();
+  if (!isStaffMember(i, cfg.staffRoleId)) return privBox(box90({ priv: true, color: AMBER90, parts: ["Only staff can do this."] }));
+  const fresh = !((i.message?.flags || 0) & 64), next = (after = k) => [btn90("Next", `td:next:${after}`, 3)];
+  const later = (fn) => {
+    const st = requestStore.getStore(); if (st) st.todoQuiet = true;
+    context.waitUntil((async () => {
+      let msg;
+      try { msg = await fn(); }
+      catch (e) {
+        if (!(e instanceof HttpError)) console.error("to do", act, e);
+        msg = e.noStock ? box90({ priv: true, title: "Not enough stock", color: AMBER90, parts: [`${e.message}\n\nAdd stock in the Vault, then press **Try again**. If you already sent it yourself in the ticket, press **I sent it by hand**.`], buttons: [btn90("Try again", `td:dl:${k}`, 3), btn90("I sent it by hand", `td:hand:${k}`, 1), btn90("Skip", `td:next:${k}`)] })
+          : box90({ priv: true, color: AMBER90, parts: [e instanceof HttpError ? e.message : "Something went wrong. Please try again."], buttons: next() });
+      }
+      await editPriv(i, msg);
+      if (st) st.todoQuiet = false;
+      await todoSync().catch((e) => console.error("to do list", e));
+    })());
+    return Response.json(fresh ? { type: 5, data: { flags: 64 } } : { type: 6 });
+  };
+  // Opens one order. When it moved on in the meantime, its next step is shown.
+  const open = async () => {
+    const S = await todoState(), x = S.items.find((y) => y.k === k) || (k[0] === "o" ? S.items.find((y) => y.o?.id === num) : null);
+    if (!x) return await todoDone(uid, k, "Already done", "This one is finished.", { color: GREY90 });
+    if (TODO_WORK.includes(x.g) && !x.busy) await todoClaim(x, uid, by, S.holds);
+    return await todoCard(x, S, uid, await todoOpti(uid));
+  };
+  const askFirst = (title, text, yes, go) => Response.json({ type: 7, data: styleMsg(box90({ priv: true, title, color: AMBER90, parts: [text], buttons: [btn90(yes, `td:${go}:${k}`, 4), btn90("Go back", `td:pick:${k}`)] })) });
+  if (act === "start") return later(async () => todoOpen(await todoState(), uid, by));
+  if (act === "next") return later(async () => todoOpen(await todoState(), uid, by, k));
+  if (act === "menu" || act === "pick") return later(open);
+  if (act === "no") return askFirst("Payment not received?", "The customer is asked to check the payment and attach the correct receipt.", "Yes, ask again", "noy");
+  if (act === "cx") return askFirst("Cancel this order?", "The order is cancelled and its ticket is closed. The keys on hold are freed, and the customer gets their coupon back.", "Yes, cancel it", "cxy");
+  if (act === "clq") return askFirst("Close this ticket?", "The transcript is saved, then this ticket is removed.", "Close ticket", "cl");
+  const who = async () => todoName((k[0] === "o" ? (await orderById(num))?.discordName : (await db.select({ n: tickets.userName }).from(tickets).where(eq8(tickets.id, num)).limit(1))[0]?.n) || "");
+  if (act === "ok") return later(async () => { await orderMarkPaid(num, by); return await open(); });
+  if (act === "noy") return later(async () => { await orderNotPaid(num, by); return await todoDone(uid, k, "Asked for a new receipt", `${md(await who())} was asked for the correct receipt.`); });
+  if (act === "cxy") return later(async () => { await orderCancel(num, by); return await todoDone(uid, k, "Order cancelled", "The ticket was closed and the transcript is saved."); });
+  if (act === "dl" || act === "hand") return later(async () => { await orderDeliver(num, by, act === "hand"); const o = await orderById(num); return await todoDone(uid, k, `Delivered to ${md(todoName(o.discordName))}`, act === "hand" ? "The customer got their receipt." : "The key was sent.", { close: o.ticketId && o.channelId ? `t${o.ticketId}` : "" }); });
+  if (act === "cl") return later(async () => { await closeTicket(num, by); return await todoDone(uid, k, "Ticket closed", "The transcript is saved in the Vault."); });
+  if (act === "nr") return later(async () => { await noteTicket(num, { v: Date.now(), w: 0, next: 0 }); return await todoDone(uid, k, "Taken off the list", "It comes back when the customer writes again."); });
+  if (["st", "stok", "ses", "fin"].includes(act)) {
+    if (!await todoOpti(uid)) return privBox(box90({ priv: true, color: AMBER90, parts: ["Only the staff who do PC Optimization can do this step."] }));
+    if (act === "st") return modal90(`td:stok:${k}`, "Session time", [textIn("Date and time (PH time)", "when", { ph: "December 28, 7:00 PM", max: 80 }), textIn("How long, about", "len", { ph: "2 hours", max: 40, required: false })]);
+    if (act === "stok") { const v = modalValues(i.data?.components), when90 = String(v.when || "").trim(); return later(async () => { await orderSession(num, by, when90, String(v.len || "").trim()); return await todoDone(uid, k, "Session booked", `${md(await who())}: ${md(when90)}. The customer was told in their ticket.`); }); }
+    if (act === "ses") return later(async () => { await orderStart(num); return await open(); });
+    if (act === "fin") return later(async () => { await orderFinish(num, by); const o = await orderById(num); return await todoDone(uid, k, "Session finished", "The customer got their receipt.", { close: o.ticketId && o.channelId ? `t${o.ticketId}` : "" }); });
+  }
+  return privBox(box90({ priv: true, color: AMBER90, parts: ["This button isn't active anymore."] }));
 }
 
 // ============================================================================
@@ -8673,7 +8993,8 @@ async function refundOrder(b, me) {
   const msg = (dm) => box90({ ...dm ? {} : { ping: `<@${o.discordUserId}>`, users: [o.discordUserId] }, title: "Order refunded", color: GREY90, parts: [`**${peso(amount)}** of ${peso(total)} was refunded for order \`${o.ref}\`.`, itemLines(o)] });
   if (o.channelId) await toTicket(o, msg(false)).catch(() => {});
   if ((await opsSettings()).dmTicket && o.discordUserId) await dmUser(o.discordUserId, msg(true)).catch(() => {});
-  if (f) await postStaff(row, { title: "Order refunded", color: GREY90, extra: `**Refunded:** ${peso(amount)} of ${peso(total)}\n**By:** ${md(me)}`, buttons: o.channelId ? [btn90("Close ticket", `o:cl:${o.id}`, 4)] : [], ping: false }).catch(() => {});
+  if (f && (await staffChannels()).own) { if (!o.channelId) await orderFinishedLine(row, `Refunded ${peso(amount)} by ${md(me)}`, GREY90, o.ticketId); await todoSync().catch((e) => console.error("to do list", e)); }
+  else if (f) await postStaff(row, { title: "Order refunded", color: GREY90, extra: `**Refunded:** ${peso(amount)} of ${peso(total)}\n**By:** ${md(me)}`, buttons: o.channelId ? [btn90("Close ticket", `o:cl:${o.id}`, 4)] : [], ping: false }).catch(() => {});
   return json({ ok: true, refund: Number(row.refund) });
 }
 async function handlePayInfo(req, me) {
@@ -8705,7 +9026,7 @@ var NEED_CH = [
   ["ticket_channel_checkout", "Order tickets", "tickets", "Support", "member", "Orders, questions, concerns and warranty"],
   ["boost_panel_channel_id", "Boost rewards", "server-boosts", "Community", "member", "Boost the server, get a reward code"],
   ["chat_channel_id", "Community chat", "chat", "Community", "member", "Where giveaways can also be announced"],
-  ["staff_orders_channel_id", "Staff orders", "staff-orders", "Staff", "staff", "Every order, one step at a time"]
+  ["staff_orders_channel_id", "Staff orders", "staff-orders", "Staff", "staff", "One list of what staff still need to do"]
 ];
 // [setting, when members get it, role to make, colour, mentionable]
 var NEED_ROLE = [
@@ -8983,7 +9304,7 @@ async function ticketRulesRun() {
     await closeTicket(t.id, `automatic, no reply for ${R.quiet} hours`).then(() => { closed++; delete all[t.id]; }).catch((e) => { console.error("auto close", t.id, e); all[t.id] = { ...n, next: now + 6 * H }; });
   }
   // Notes written while this ran (a Vault reply) are kept.
-  if (JSON.stringify(all) !== before) { const cur = await ticketNotes(); for (const [k, v] of Object.entries(cur)) if (all[k]) { if ((v.v || 0) > (all[k].v || 0)) all[k].v = v.v; if ((v.c || 0) > (all[k].c || 0)) all[k].c = v.c; } await setSetting("ticket_notes", JSON.stringify(all)); }
+  if (JSON.stringify(all) !== before) { const cur = await ticketNotes(); for (const [k, v] of Object.entries(cur)) if (all[k]) { if ((v.v || 0) > (all[k].v || 0)) { all[k].v = v.v; all[k].w = v.w; } if ((v.c || 0) > (all[k].c || 0)) all[k].c = v.c; } await setSetting("ticket_notes", JSON.stringify(all)); }
   return closed;
 }
 // Shops that only had a ticket alerts channel keep getting their order steps there.
@@ -8992,17 +9313,6 @@ async function moveAlerts92() {
   const s = await getMany(["staff_orders_channel_id", "ticket_alert_channel_id"]);
   if (!isId2(s.staff_orders_channel_id) && isId2(s.ticket_alert_channel_id)) await setSetting("staff_orders_channel_id", s.ticket_alert_channel_id);
   await setSetting("mig_alerts_v92", "1");
-}
-// A receipt or a paid order that waited an hour comes back to the bottom of the staff channel, once per step.
-async function waitingOrders() {
-  const rows = await db.select().from(shopOrders).where(and4(eq8(shopOrders.status, "open"), isNotNull(shopOrders.flow), sql3`json_extract(${shopOrders.flow}, '$.stage') in ('receipt','paid')`, sql3`coalesce(json_extract(${shopOrders.flow}, '$.at'), 0) between 1 and ${Date.now() - 36e5}`, sql3`coalesce(json_extract(${shopOrders.flow}, '$.nag'), '') <> json_extract(${shopOrders.flow}, '$.stage')`)).orderBy(asc4(shopOrders.id)).limit(3);
-  if (!rows.length || !(await staffChannels()).own) return;
-  for (const o of rows) {
-    const f = flowOf(o); if (!f || !await patchFlow(o.id, { nag: f.stage })) continue;
-    const [what, buttons] = f.stage === "receipt" ? ["Their receipt hasn't been checked yet.", [btn90("Mark as paid", `o:ok:${o.id}`, 3), btn90("Payment not received", `o:no:${o.id}`)]]
-      : optiOrder(o) ? ["It's paid, and the session time isn't set yet.", [btn90("Set session time", `o:st:${o.id}`, 3)]] : ["It's paid, and it isn't delivered yet.", [btn90("Deliver order", `o:dl:${o.id}`, 3)]];
-    await postStaff(o, { title: "This order is still waiting", color: AMBER90, extra: `${what}\n**Waiting since:** <t:${Math.floor(f.at / 1e3)}:R>`, buttons }).catch((e) => console.error("waiting order", o.ref, e));
-  }
 }
 // What the bot still needs in a channel, in Discord's own words.
 var PERM_NAMES = [["view", "View Channel"], ["send", "Send Messages"], ["embed", "Embed Links"], ["history", "Read Message History"]], PERM_THREADS = [["privThread", "Create Private Threads"], ["threadSend", "Send Messages in Threads"], ["manageThreads", "Manage Threads"]];
@@ -9326,10 +9636,11 @@ async function ticketWatch() {
   const act = await discordGet(`/guilds/${guild}/threads/active`).catch(() => null);
   if (act?.status !== 200 || !Array.isArray(act.data?.threads)) return;
   const last = new Set(act.data.threads.map((t) => String(t.id)));
-  const open = (await db.select({ id: tickets.id, threadId: tickets.threadId }).from(tickets).where(eq8(tickets.status, "open")).orderBy(desc3(tickets.id)).limit(300)).filter((t) => t.threadId && last.has(t.threadId));
+  const open = (await db.select({ id: tickets.id, threadId: tickets.threadId, kind: tickets.kind, userId: tickets.userId, createdAt: tickets.createdAt }).from(tickets).where(eq8(tickets.status, "open")).orderBy(desc3(tickets.id)).limit(300)).filter((t) => t.threadId && last.has(t.threadId));
   const all = await ticketNotes(), done = {};
+  await ticketWaits(open, act.data.threads, all, done).catch((e) => console.error("who waits", e));
   // v97: the old "Waiting for a reply?" posts are taken down.
-  for (const t of open.filter((t) => all[t.id]?.st).slice(0, 5)) { const d = await discordSend("DELETE", `/channels/${t.threadId}/messages/${all[t.id].st}`).catch(() => null); if (d && (d.ok || d.status === 404 || d.status === 403)) done[t.id] = { st: "" }; }
+  for (const t of open.filter((t) => all[t.id]?.st).slice(0, 5)) { const d = await discordSend("DELETE", `/channels/${t.threadId}/messages/${all[t.id].st}`).catch(() => null); if (d && (d.ok || d.status === 404 || d.status === 403)) done[t.id] = { ...done[t.id] || {}, st: "" }; }
   await dropHelpButtons(open, all, done).catch((e) => console.error("old buttons", e));
   if (Object.keys(done).length) { const cur = await ticketNotes(); for (const [k, v] of Object.entries(done)) cur[k] = { ...cur[k] || {}, ...v }; await setSetting("ticket_notes", JSON.stringify(cur)); }
 }
@@ -9339,7 +9650,7 @@ async function vaultDelivered(channelId, webId, by, what) {
   const [t] = await db.select().from(tickets).where(and4(eq8(tickets.threadId, String(channelId)), eq8(tickets.status, "open"))).limit(1);
   if (!t || o && o.status === "open") return;
   if (o && flowOf(o)) { await patchFlow(o.id, { stage: "done", at: Date.now(), doneAt: Date.now(), doneBy: by }); await postStaff(await orderById(o.id), { title: "Done", color: GREEN90, extra: `**Delivered by:** ${md(by)}\n\nClose the ticket when you are done. The transcript is saved automatically.`, buttons: [btn90("Close ticket", `o:cl:${o.id}`, 4)], ping: false }); }
-  else { const { orders } = await staffChannels(); if (orders) await discordSend("POST", `/channels/${orders}/messages`, box90({ title: "Done", color: GREEN90, parts: [`**Customer:** <@${t.userId}> (@${t.userName})\n**Item:** ${md(what)}\n**Ticket:** <#${t.threadId}>`, `**Delivered by:** ${md(by)}\n\nClose the ticket when you are done. The transcript is saved automatically.`], buttons: [btn90("Close ticket", `tk:close:${t.id}`, 4)] })); }
+  else { if ((await staffChannels()).own) { await noteTicket(t.id, { dv: { by, what: cut(what, 200), at: Date.now() } }); await todoSync(); } }
 }
 // Old buttons (Need help?, Call staff, Staff status) that were pressed before the bot could remove them.
 async function handleTicketSticky(i) {

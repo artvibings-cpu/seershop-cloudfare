@@ -1707,7 +1707,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     if (window.seerSeason) return window.seerSeason(t, calm);
     if (!t || seasonAsked || (t.scene === false && !t.banner)) return;
     seasonAsked = true;
-    var s = document.createElement('script'); s.src = '/assets/season.js?v=108'; s.onload = function () { window.seerSeason(seasonT, calm); }; s.onerror = function () { seasonAsked = false; }; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/assets/season.js?v=109'; s.onload = function () { window.seerSeason(seasonT, calm); }; s.onerror = function () { seasonAsked = false; }; document.head.appendChild(s);
   }
   // Snow for Christmas, confetti for New Year, embers for Halloween, hearts for Valentine's, sparkles for summer.
   var fx = null;
