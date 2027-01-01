@@ -44,7 +44,7 @@ window.setHTML = function (el, html) {
   function applyInvite(url) {
     if (!/^https:\/\/(discord\.gg|discord\.com\/invite)\/[\w-]+$/.test(url || '')) return;
     DISCORD = url;
-    document.querySelectorAll('a[href*="discord.gg/"],a[href*="discord.com/invite/"]').forEach(function (a) { a.href = url; });
+    document.querySelectorAll('a[href*="discord.gg/"],a[href*="discord.com/invite/"]').forEach(function (a) { if (!a.hasAttribute('data-own')) a.href = url; });
   }
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -389,6 +389,44 @@ window.setHTML = function (el, html) {
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 3200);
   }
 
+  /* ---------- PC optimization packages, explained in plain words ---------- */
+  var OT = {
+ clean:["A clean Windows","We erase your drive and install a lighter Windows, either Playbook OS or a custom OS."],
+ apps:["Your apps installed","We install the apps you need, so your PC is ready to use."],
+ manual:["Windows tuned by hand","We turn off what you don’t need, so more of your PC goes to your games."],
+ win50:["50+ Windows tweaks","We turn off what you don’t need, so more of your PC goes to your games."],
+ win:["Windows optimization","We turn off what you don’t need, so more of your PC goes to your games."],
+ gpu:["Graphics card setup","The right driver and settings for your NVIDIA or AMD card."],
+ bios20:["20+ BIOS tweaks","The BIOS is the settings page that runs before Windows. We set it for your PC’s parts."],
+ bios:["BIOS optimization","The BIOS is the settings page that runs before Windows. We set it for your PC’s parts."],
+ full:["Full system optimization","Windows and BIOS together. We turn off what you don’t need and set your PC’s parts up for games."],
+ st3:["seertweaks for 3 days","Our own app for checking and tuning your PC yourself."],
+ st7:["seertweaks for 7 days","Our own app for checking and tuning your PC yourself."]};
+  var OP = {
+ Basic:{days:1,line:"For a PC that works but feels slow. You keep your Windows and your files.",get:["manual","gpu","apps","st3"],not:"a clean Windows and BIOS tweaks"},
+ Regular:{days:2,line:"For an old or messy Windows. We start fresh, then tune it.",get:["clean","win50","bios20","gpu"],not:"app installation and seertweaks"},
+ Advanced:{days:3,line:"A fresh start with Windows and BIOS optimization, and a longer warranty.",get:["clean","win","bios","gpu"],not:"app installation and seertweaks"},
+ Premium:{days:3,line:"Our full optimization, plus 7 days of our app.",get:["clean","full","gpu","st7"],not:"app installation"}};
+  var OX = [["Lighter Discord and Steam","They use less memory while you play."],["Remove the Xbox app","For people who don’t use it."],["Internet tuning","Only helps if your internet is slow.",1],["Graphics card boost","Runs your card faster with MSI Afterburner. It can get hotter or crash.",1],["Remove Windows Defender","Frees up a little of your PC, but you lose its built-in virus protection.",1]];
+  var OL = [["Remove bloatware","Deletes apps that came with Windows and only slow it down"],["Remove unnecessary apps","Deletes apps you don’t use"],["RAM tweaks","Leaves more memory for your games"],["Registry tweaks","Changes Windows settings you can’t see in the menus"],["Services tweaks","Stops Windows programs you don’t need"],["Task Scheduler","Stops things that start by themselves"],["Device Manager","Turns off devices you don’t use"],["Input responsiveness","Your mouse and keyboard respond faster"],["Disable telemetry","Windows sends less of your data"],["Unpark CPU cores","Keeps the whole processor awake"],["CPU affinity","Picks which part of the processor runs your game"],["Power plan (Intel and AMD)","Lets your PC use its full speed"],["NVIDIA Inspector profile","Better settings for NVIDIA cards"],["NVIDIA driver","Updated and set up for games"],["AMD Radeon tweaks","Better settings for RX cards"]];
+  function optiName(p) { return p && p.cat === OPTI ? p.name.replace(/ Optimization$/i, '') : ''; }
+  function optiBody(n) {
+    var o = OP[n], list = function (a) { return '<ul class="od-list">' + a.map(function (x) { return '<li><b>' + x[0] + (x[2] ? ' <i>Has a risk</i>' : '') + '</b><span>' + x[1] + '</span></li>'; }).join('') + '</ul>'; };
+    return '<div class="od-tabs" role="group" aria-label="Package">' + Object.keys(OP).map(function (k) { return '<button type="button" data-od="' + k + '" aria-pressed="' + (k === n) + '">' + k + '</button>'; }).join('') + '</div>' +
+      '<p class="od-line">' + o.line + '</p><h4>What you get</h4><ul class="od-get">' + o.get.map(function (k) { return '<li>' + check + '<div><b>' + OT[k][0] + '</b><span>' + OT[k][1] + '</span></div></li>'; }).join('') + '</ul>' +
+      (o.not ? '<p class="od-not">Not in ' + n + ': ' + o.not + '.</p>' : '') +
+      '<h4>Before you order</h4><ul class="od-know">' + (n !== 'Basic' ? '<li><b>Save your files first.</b> This package erases your drive.</li>' : '') + '<li><b>Windows Update will be off.</b></li><li><b>Cloud sync won’t work</b>, and printers only work on some custom OS.</li></ul>' +
+      '<h4>' + o.days + '-day warranty</h4><p class="od-war">If something goes wrong, we fix it for free. You can also get your money back or go back to your old Windows. This only counts if you didn’t change what we set.</p>' +
+      '<details><summary>Extras you can ask for</summary>' + list(OX) + '</details><details><summary>The full technical list</summary>' + list(OL) + '</details>';
+  }
+  function optiFoot(p) {
+    var t = (p.tiers || [])[0], a = '<b class="od-price">' + esc(p.price) + '</b>';
+    if (!CHECKOUT || !t) return a + '<a href="' + DISCORD + '" target="_blank" rel="noopener" class="btn btn-p">Order in Discord</a>';
+    if (!t.inStock || t.price == null) return a + '<span class="od-off">' + esc(t.inStock ? 'Ask in Discord' : t.status || 'Not available') + '</span>';
+    var has = getCart().some(function (l) { return l.category === p.cat && l.product === p.name; });
+    return a + (has ? '<a href="/checkout" class="btn btn-g">View cart</a>' : '<button type="button" class="btn btn-g" data-add data-tier="' + esc(t.tier) + '">Add to cart</button>') + '<button type="button" class="btn btn-p" data-add data-buy="1" data-tier="' + esc(t.tier) + '">Buy now</button>';
+  }
+
   /* ---------- product modal ---------- */
   var movl = $('movl'), mBody = $('mBody'), mTitle = $('mTitle'), mClose = $('mClose'), lastFocus = null, openKey = null;
   function openProduct(key, noHash) {
@@ -397,6 +435,7 @@ window.setHTML = function (el, html) {
     if (!refreshing) lastFocus = document.activeElement;
     openKey = key;
     mTitle.textContent = p.name;
+    var od = OP[optiName(p)] ? optiName(p) : '';
     var h = '<div class="dprice">' + esc(p.price) + ' &middot; ' + esc(p.cat) + '</div>';
     if (p.summary) h += '<div class="dsum md">' + md(p.summary) + '</div>';
     if (p.tiers && p.tiers.length) {
@@ -420,15 +459,18 @@ window.setHTML = function (el, html) {
       (tw.length ? '<ul class="wtiers">' + tw.map(function (t) { var w = p.tierWarranty[t]; return '<li><b>' + esc(t) + '</b><span>' + (w.none ? 'No warranty' : esc(w.line || '')) + '</span></li>'; }).join('') + '</ul>' : '') + '</div>';
     (p.groups || []).forEach(function (g) { if (p.warranty && g[0] === 'Warranty') return; info += '<div class="dgrp"><h4>' + esc(g[0]) + '</h4><ul>' + g[1].map(function (it) { return '<li>' + check + '<span>' + esc(it) + '</span></li>'; }).join('') + '</ul></div>'; });
     if (info) h += '<div class="dcols">' + info + '</div>';
+    if (od) h = optiBody(od);
     var foot = movl.querySelector('.mfoot');
     if (foot) {
       foot.innerHTML = CHECKOUT ? (cartCount() ? '<a href="/checkout" class="btn btn-g">View cart (' + cartCount() + ')</a>' : '')
         : '<a href="' + DISCORD + '" target="_blank" rel="noopener" class="btn btn-p">Order in Discord</a>';
+      if (od) foot.innerHTML = optiFoot(p);
       foot.hidden = !foot.innerHTML;
     }
+    if (od && refreshing && mBody.querySelector('.od-tabs')) return true; // only the price and buttons can change
     var keepScroll = refreshing ? mBody.scrollTop : 0;
     mBody.innerHTML = h; mBody.scrollTop = keepScroll;
-    movl.classList.add('pm'); movl.classList.toggle('pm-many', p.tiers && p.tiers.length > 1);
+    movl.classList.toggle('pm', !od); movl.classList.toggle('od', !!od); movl.classList.toggle('pm-many', p.tiers && p.tiers.length > 1);
     packCols(true);
     movl.classList.add('on'); movl.setAttribute('aria-hidden', 'false'); document.body.classList.add('mlock');
     if (!noHash) history.replaceState(null, '', location.pathname + location.search + '#p=' + key);
@@ -476,14 +518,17 @@ window.setHTML = function (el, html) {
   }
   function fromHash() { var m = location.hash.match(/^#p=([\w-]+)/); return m ? openProduct(m[1], true) : false; }
   if (movl) {
-    mBody.addEventListener('click', function (e) {
-      var b = e.target.closest('button.tadd'); if (!b || !openKey) return;
+    movl.querySelector('.mbox').addEventListener('click', function (e) {
+      var o = e.target.closest('[data-od]');
+      if (o) { var k = Object.keys(CAT.P).filter(function (x) { return optiName(CAT.P[x]) === o.dataset.od; })[0], back = lastFocus; if (k && k !== openKey) { openProduct(k); lastFocus = back; var nb = mBody.querySelector('[data-od="' + o.dataset.od + '"]'); if (nb) nb.focus(); } return; }
+      var b = e.target.closest('button.tadd,button[data-add]'); if (!b || !openKey) return;
       var p = CAT.P[openKey];
       if (cartClash(p.cat)) {
         // Buying just this item leaves the saved cart as it is.
         if (b.dataset.buy) { seerNav(buyUrl(p.cat, p.name, b.dataset.tier)); return; }
         siteToast((p.cat === OPTI ? 'PC Optimization is a separate order.' : 'Your cart has PC Optimization, which is a separate order.') + ' <a href="' + esc(buyUrl(p.cat, p.name, b.dataset.tier)) + '">Order this on its own</a>'); return;
       }
+      if (b.dataset.buy && p.cat === OPTI) { seerNav(buyUrl(p.cat, p.name, b.dataset.tier)); return; } // one package at a time
       var ok = addToCart(p.cat, p.name, b.dataset.tier);
       var inCartNow = getCart().some(function (l) { return l.category === p.cat && l.product === p.name && l.tier === b.dataset.tier; });
       if (b.dataset.buy && (ok || inCartNow)) { seerNav('/checkout'); return; }
@@ -498,7 +543,7 @@ window.setHTML = function (el, html) {
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { closeM(); closeNav(); }
     if (e.key === 'Tab' && movl && movl.classList.contains('on')) {
-      var f = [].slice.call(movl.querySelectorAll('button,a[href]')).filter(function (x) { return x.offsetParent !== null; });
+      var f = [].slice.call(movl.querySelectorAll('button,a[href],summary')).filter(function (x) { return x.offsetParent !== null; });
       if (!f.length) return;
       if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
@@ -515,9 +560,18 @@ window.setHTML = function (el, html) {
   }
   if (page === 'optimization') {
     document.querySelectorAll('[data-optiprod]').forEach(function (b) { b.addEventListener('click', function () { openProduct(b.dataset.optiprod); }); });
-    // "Choose" opens the package (with Add to cart) when the website takes orders; otherwise it goes to Discord.
+    // "Buy now" on a package goes straight to checkout. When the website doesn't take orders, it opens Discord.
     document.querySelectorAll('[data-choose]').forEach(function (a) {
-      a.addEventListener('click', function (e) { if (CHECKOUT && CAT.P[a.dataset.choose]) { e.preventDefault(); openProduct(a.dataset.choose); } });
+      a.addEventListener('click', function (e) {
+        if (SHOPDATA && !CHECKOUT) return;
+        e.preventDefault();
+        loadShop().then(function (api) {
+          var p = CAT.P[a.dataset.choose], t = p && (p.tiers || [])[0];
+          if (!api || !CHECKOUT) { location.href = DISCORD; return; }
+          if (!t || !t.inStock || t.price == null) { openProduct(a.dataset.choose); return; }
+          seerNav(buyUrl(p.cat, p.name, t.tier)); // only this package; the saved cart stays as it is
+        });
+      });
     });
     fromHash();
     loadShop().then(function (api) { if (api) { CAT = buildCatalog(api); renderOptiPrices(); if (openKey && movl.classList.contains('on')) openProduct(openKey, true); } });
@@ -539,7 +593,7 @@ window.setHTML = function (el, html) {
     if (!col) return;
     col.innerHTML = '<h4>Shop</h4><a href="/shop">All products</a>' + Object.keys(cat.C).filter(function (c) { return c !== 'opti'; }).map(function (c) {
       return '<a href="/shop?cat=' + encodeURIComponent(c) + '">' + esc(cat.C[c].label) + '</a>';
-    }).join('');
+    }).join('') + '<a href="/seertweaks">seertweaks</a>';
   }
 
   /* ---------- shop page ---------- */
@@ -1680,15 +1734,8 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     mBtn.innerHTML = calm ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play animation' : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>Stop animation';
   }
 
-  // The seertweaks side of the Optimization page has the app's own colours, so the season theme pauses there.
-  var appOn = false, real = null;
-  window.seerAppTheme = function (on) {
-    if (on === appOn) return;
-    appOn = on; document.body.classList.toggle('app', on);
-    if (!real) try { real = JSON.parse(localStorage.getItem('seershop_theme') || 'null'); } catch (e) {}
-    applyTheme(real);
-    var tc = document.querySelector('meta[name="theme-color"]'); if (on && tc) tc.content = '#0B1016';
-  };
+  // The seertweaks page has the app's own colours, so season themes skip it.
+  var appOn = document.body.classList.contains('app'), real = null;
   var current = '';
   function applyTheme(t) {
     t = t || { name: 'default' }; real = t;
@@ -1717,7 +1764,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     if (window.seerSeason) return window.seerSeason(t, calm);
     if (!t || seasonAsked || (t.scene === false && !t.banner)) return;
     seasonAsked = true;
-    var s = document.createElement('script'); s.src = '/assets/season.js?v=112'; s.onload = function () { window.seerSeason(seasonT, calm); }; s.onerror = function () { seasonAsked = false; }; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/assets/season.js?v=114'; s.onload = function () { window.seerSeason(seasonT, calm); }; s.onerror = function () { seasonAsked = false; }; document.head.appendChild(s);
   }
   // Snow for Christmas, confetti for New Year, embers for Halloween, hearts for Valentine's, sparkles for summer.
   var fx = null;
@@ -1992,29 +2039,39 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
 /* v57: background music was removed; clear what older versions saved. */
 try { localStorage.removeItem('seershop_music_cfg'); } catch (e) {}
 
-/* Optimization page: hands-on optimization or the seertweaks app. The address keeps the choice: /optimization#seertweaks */
+/* seertweaks page: press a name to see that page of the app */
 (function () {
-  var tabs = [document.getElementById('tab-hands'), document.getElementById('tab-app')];
-  if (!tabs[1]) return;
-  var hero = [document.querySelector('.phead .hh'), document.querySelector('.phead .hs')];
+  var tabs = [].slice.call(document.querySelectorAll('.flist [role=tab]'));
+  if (location.pathname.indexOf('optimization') > 0 && location.hash === '#seertweaks') return location.replace('/seertweaks'); // the old address
   function show(n, focus) {
-    tabs.forEach(function (t, k) {
-      var on = k === n; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
-      document.getElementById(t.getAttribute('aria-controls')).hidden = !on; hero[k].hidden = !on;
-    });
-    if (window.seerAppTheme) window.seerAppTheme(n === 1);
+    tabs.forEach(function (t, k) { var on = k === n; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; document.getElementById(t.getAttribute('aria-controls')).hidden = !on; });
     if (focus) tabs[n].focus();
   }
-  function keep(n) { if ((location.hash === '#seertweaks') !== (n === 1)) history.replaceState(null, '', location.pathname + location.search + (n ? '#seertweaks' : '')); }
   tabs.forEach(function (t, n) {
-    t.addEventListener('click', function () { show(n); keep(n); });
-    t.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(1 - n, true); keep(1 - n); } });
+    t.addEventListener('click', function () { show(n); });
+    t.addEventListener('keydown', function (e) { var d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); show((n + d + tabs.length) % tabs.length, true); } });
   });
-  // Links to Pricing, Warranty and so on belong to the hands-on side.
-  function fromHash() {
-    var h = location.hash.slice(1); if (h === 'seertweaks') return show(1);
-    if (h && document.getElementById(h)) { show(0); document.getElementById(h).scrollIntoView(); }
+})();
+
+/* During an update a browser can get the new page with the old style file. Then the right one is loaded by itself. */
+(function () {
+  var l = document.querySelector('link[href*="/assets/site.css?v="]'); if (!l || !window.fetch) return;
+  var want = l.getAttribute('href').split('?')[1], url = l.href, tries = [0, 4000, 15000];
+  function right() { return getComputedStyle(document.documentElement).getPropertyValue('--css').replace(/["'\s]/g, '') === want; }
+  function fix(n) {
+    if (right() || n >= tries.length) return;
+    setTimeout(function () {
+      if (right()) return;
+      var all = [].slice.call(document.querySelectorAll('link[rel=stylesheet][href*="/assets/"]'));
+      Promise.all(all.map(function (x) { return fetch(x.href, { cache: 'reload' }).then(function () { return x; }); })).then(function (xs) {
+        var left = xs.length;
+        xs.forEach(function (x) {
+          var y = x.cloneNode(); y.href = x.href.split('&r=')[0] + '&r=' + Date.now();
+          y.onload = y.onerror = function () { x.remove(); if (!--left) fix(n + 1); };
+          x.after(y);
+        });
+      }).catch(function () { fix(n + 1); });
+    }, tries[n]);
   }
-  addEventListener('hashchange', fromHash);
-  if (location.hash === '#seertweaks') show(1);
+  if (document.readyState === 'complete') fix(0); else addEventListener('load', function () { fix(0); });
 })();

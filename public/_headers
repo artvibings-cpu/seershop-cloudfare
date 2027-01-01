@@ -11,6 +11,19 @@
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
 
-# Site files are linked with ?v=N, so browsers can keep them; a new deploy bumps N.
-/assets/*
+# Pictures and fonts are linked with ?v=N, so browsers can keep them for a while.
+/assets/fonts/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+
+/assets/*.png
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+
+/assets/*.webp
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+
+# Styles and scripts: always checked with the server, so a page never runs with files from an older version.
+/assets/*.css
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/*.js
+  Cache-Control: public, max-age=0, must-revalidate

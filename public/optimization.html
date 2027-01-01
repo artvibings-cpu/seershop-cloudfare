@@ -12,13 +12,32 @@
 <meta property="og:title" content="PC Optimization — seershop">
 <meta property="og:description" content="Basic, Regular, Advanced and Premium PC optimization from ₱800: Windows, BIOS and GPU tuning for more FPS and lower latency, with warranties up to 3 days.">
 <meta property="og:image" content="/assets/og.png">
-<link rel="icon" type="image/png" href="/assets/favicon.png?v=112">
-<link rel="apple-touch-icon" sizes="192x192" href="/assets/apple-touch-icon.png?v=112">
-<link rel="stylesheet" href="/assets/fonts.css?v=112">
-<link rel="stylesheet" href="/assets/site.css?v=112">
-<link rel="stylesheet" href="/assets/themes.css?v=112">
-<script src="/assets/catalog.js?v=112" defer></script>
-<script src="/assets/site.js?v=112" defer></script>
+<link rel="icon" type="image/png" href="/assets/favicon.png?v=114">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/apple-touch-icon.png?v=114">
+<link rel="stylesheet" href="/assets/fonts.css?v=114">
+<link rel="stylesheet" href="/assets/site.css?v=114">
+<link rel="stylesheet" href="/assets/themes.css?v=114">
+<style>
+/* Package details in plain words */
+.tbuy{margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.tbuy .btn{width:100%;margin:0;padding:12px 6px;justify-content:center;text-align:center;white-space:nowrap;font-size:14px}
+.movl.od .mbox{width:min(600px,100%)}
+.movl.od .mtop .mh{margin-bottom:12px}
+.od-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:20px}.od-tabs button{font:inherit;font-size:14px;min-height:42px;padding:6px 4px;border:1px solid var(--line);border-radius:9px;background:none;color:var(--sub);cursor:pointer}.od-tabs button:hover{color:var(--txt)}.od-tabs [aria-pressed=true]{color:var(--txt);border-color:var(--accent);font-weight:600}
+.od-line{font-size:17px;line-height:1.5;margin-bottom:24px}
+.movl.od .mbody h4{font-family:var(--fd);font-size:17px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--txt);margin:26px 0 12px}
+.movl.od .mbody ul{list-style:none;margin:0;padding:0}
+.od-get{display:flex;flex-direction:column;gap:15px}.od-get li{display:flex;gap:12px}.od-get svg{width:19px;height:19px;flex:none;color:var(--accent);margin-top:2px}
+.od-get b,.od-list b{display:block;font-weight:600;font-size:15.5px}.od-get span,.od-list span{color:var(--sub);font-size:14.5px;line-height:1.5}
+.od-not{color:var(--sub);font-size:14.5px;margin-top:15px}
+.movl.od .mbody .od-know{border:1px solid var(--line);border-radius:12px;padding:3px 16px}.od-know li{padding:11px 0;font-size:14.5px;line-height:1.5;color:var(--sub)}.od-know li+li{border-top:1px solid var(--line)}.od-know b{color:var(--txt);font-weight:600}
+.od-war{color:var(--sub);font-size:14.5px;line-height:1.55;margin-bottom:24px}
+.od-list i{font-style:normal;font-weight:500;font-size:12.5px;color:var(--txt);border:1px solid var(--line2);border-radius:6px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+.movl.od details{border-top:1px solid var(--line)}.movl.od summary{cursor:pointer;padding:15px 0;font-size:15.5px;font-weight:600}.movl.od summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.movl.od .mbody .od-list{display:flex;flex-direction:column;gap:13px;padding:2px 0 20px}
+.movl.od .mfoot{align-items:center}.movl.od .mfoot .btn{flex:none}.od-price{flex:1;font-family:var(--fd);font-size:23px;font-weight:700}.od-off{color:var(--sub);font-size:14.5px}
+@media(max-width:520px){.od-tabs button{font-size:13px}.movl.od .mfoot{flex-wrap:wrap}.od-price{flex:1 1 100%;font-size:20px}.movl.od .mfoot .btn{flex:1}}
+</style>
+<script src="/assets/catalog.js?v=114" defer></script>
+<script src="/assets/site.js?v=114" defer></script>
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/vault*"}},{"not":{"href_matches":"/api/*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body data-page="optimization">
@@ -33,6 +52,7 @@
     <nav class="nav-links" id="navLinks" aria-label="Main">
       <a href="/">Home</a>
       <a href="/optimization" class="active" aria-current="page">Optimization</a>
+      <a href="/seertweaks">seertweaks</a>
       <a href="/shop">Shop</a>
       <a href="/faq">FAQ</a>
     </nav>
@@ -48,26 +68,15 @@
 <div class="phead">
   <div class="wrap">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Optimization</span></nav>
-    <div class="hh">
     <div class="eyebrow" data-edit="opti.pc-optimization">PC Optimization</div>
     <h1 data-edit="opti.a-faster-pc-done-right">A faster PC, done right</h1>
     <p data-edit="opti.real-windows-bios-and-gpu">Real Windows, BIOS and GPU tuning, done hands-on. Pick a tier, see exactly what we tune, and how the warranty covers you.</p>
-    </div>
-    <div class="hs" hidden>
-      <h1><img src="/assets/seertweaks/logo.png?v=112" width="52" height="52" alt=""><span><b>seer</b>tweaks</span></h1>
-      <p data-edit="tw.intro">Our own app for a smoother Windows PC. You see every change before it happens.</p>
-    </div>
     <nav class="subnav" id="subnav" aria-label="On this page"><a href="#tiers" data-spy="tiers">Pricing</a><a href="#tune" data-spy="tune">What we tune</a><a href="#warranty" data-spy="warranty">Warranty</a><a href="#how" data-spy="how">How it works</a><a href="#results" data-spy="results">Results</a></nav>
   </div>
 </div>
 
 <section id="tiers">
   <div class="wrap">
-    <div class="ctab" role="tablist" aria-label="Optimization category">
-      <button type="button" role="tab" id="tab-hands" aria-controls="p-hands" aria-selected="true"><b>Hands-on optimization</b><span>We do it for you</span></button>
-      <button type="button" role="tab" id="tab-app" aria-controls="p-app" aria-selected="false" tabindex="-1"><b>seertweaks</b><span>The app, do it yourself</span></button>
-    </div>
-    <div id="p-hands" role="tabpanel" aria-labelledby="tab-hands">
     <div class="sec-head">
       <div class="eyebrow" data-edit="opti.pricing">Pricing</div>
       <h2 data-edit="opti27.title">Four packages, one goal</h2>
@@ -85,8 +94,7 @@
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.basic-3">seertweaks, 3-day access</span></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.basic-4">1-day warranty</span></li>
         </ul>
-        <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-g" data-choose="opti_basic">Choose Basic</a>
-        <button class="vdet" data-optiprod="opti_basic">View full details</button>
+        <div class="tbuy"><button type="button" class="btn btn-g" data-optiprod="opti_basic" aria-label="Basic details">Details</button><a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p" data-choose="opti_basic" aria-label="Buy Basic now">Buy now</a></div>
       </div>
       <div class="tier">
         <h3 data-edit="opti27.regular">Regular</h3>
@@ -99,8 +107,7 @@
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.regular-3">20+ BIOS tweaks</span></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.regular-4">2-day warranty</span></li>
         </ul>
-        <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-g" data-choose="opti_reg">Choose Regular</a>
-        <button class="vdet" data-optiprod="opti_reg">View full details</button>
+        <div class="tbuy"><button type="button" class="btn btn-g" data-optiprod="opti_reg" aria-label="Regular details">Details</button><a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p" data-choose="opti_reg" aria-label="Buy Regular now">Buy now</a></div>
       </div>
       <div class="tier">
         <h3 data-edit="opti27.advanced">Advanced</h3>
@@ -113,8 +120,7 @@
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.advanced-3">BIOS optimization</span></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.advanced-4">3-day warranty</span></li>
         </ul>
-        <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-g" data-choose="opti_adv">Choose Advanced</a>
-        <button class="vdet" data-optiprod="opti_adv">View full details</button>
+        <div class="tbuy"><button type="button" class="btn btn-g" data-optiprod="opti_adv" aria-label="Advanced details">Details</button><a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p" data-choose="opti_adv" aria-label="Buy Advanced now">Buy now</a></div>
       </div>
       <div class="tier best">
         <span class="flag">Complete</span>
@@ -128,41 +134,10 @@
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.premium-3">seertweaks, 7-day access</span></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.premium-4">3-day warranty</span></li>
         </ul>
-        <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p" data-choose="opti_prem">Choose Premium</a>
-        <button class="vdet" data-optiprod="opti_prem">View full details</button>
+        <div class="tbuy"><button type="button" class="btn btn-g" data-optiprod="opti_prem" aria-label="Premium details">Details</button><a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p" data-choose="opti_prem" aria-label="Buy Premium now">Buy now</a></div>
       </div>
     </div>
     <p class="tiers-note" data-edit="opti27.note">A reformat erases your drive, so back up your important files first. Basic doesn't reformat. All packages work on laptops and desktops.</p>
-    </div>
-    <div id="p-app" role="tabpanel" aria-labelledby="tab-app" hidden>
-      <figure class="appv"><picture><source media="(max-width:640px)" srcset="/assets/seertweaks/home-m.webp?v=112"><img src="/assets/seertweaks/home.webp?v=112" width="1920" height="1200" loading="lazy" alt="The seertweaks app, showing the parts inside a PC"></picture></figure>
-      <div class="beta9"><span data-edit="tw.beta"><b>In beta testing.</b> Plus and Pro aren't for sale yet.</span><a class="btn btn-p" href="https://discord.gg/qxHyVFEpPE" target="_blank" rel="noopener">Join the seertweaks Discord</a></div>
-      <div class="two9">
-        <div class="tier">
-          <h3 data-edit="tw.plus">Plus</h3>
-          <div class="pkg" data-edit="tw.plus-for">For everyday use</div>
-          <div class="price">₱300 <small>for 30 days</small></div>
-          <ul>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.plus-1">Everyday tweaks and presets</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.plus-2">Clean up and backup</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.plus-3">Undo what you changed</span></li>
-          </ul>
-          <button type="button" class="btn btn-g" disabled>Coming soon</button>
-        </div>
-        <div class="tier best">
-          <h3 data-edit="tw.pro">Pro</h3>
-          <div class="pkg" data-edit="tw.pro-for">For gamers</div>
-          <div class="price">₱500 <small>for 30 days</small></div>
-          <ul>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.pro-1">Everything in Plus</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.pro-2">Game setups and profiles</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.pro-3">Check your FPS before and after</span></li>
-          </ul>
-          <button type="button" class="btn btn-g" disabled>Coming soon</button>
-        </div>
-      </div>
-      <p class="tiers-note" data-edit="tw.note">Results are different on every PC. Use it at your own risk.</p>
-    </div>
   </div>
 </section>
 
@@ -266,7 +241,7 @@
         <p class="muted" data-edit="footer.about">PC optimization and gaming products, delivered in Discord with a warranty on every order.</p>
         <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p navcta"><svg class="dicon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 4.4A18 18 0 0 0 15.8 3l-.3.6a16 16 0 0 1 4 1.4 17 17 0 0 0-14.9 0 16 16 0 0 1 4-1.4L8.2 3a18 18 0 0 0-4.5 1.4A18.4 18.4 0 0 0 .6 17a18 18 0 0 0 5.5 2.8l.6-1a12 12 0 0 1-1.9-.9l.5-.3a13 13 0 0 0 11.4 0l.5.3a12 12 0 0 1-1.9.9l.6 1A18 18 0 0 0 23.4 17a18.4 18.4 0 0 0-3.1-12.6ZM8.3 14.3c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Zm7.4 0c-.9 0-1.6-.8-1.6-1.8s.7-1.8 1.6-1.8 1.6.8 1.6 1.8-.7 1.8-1.6 1.8Z"/></svg>Join Discord</a>
       </div>
-      <div class="fcol"><h4>Shop</h4><a href="/shop">All products</a><a href="/shop?cat=robrun">Rob Run</a><a href="/shop?cat=fivem">FiveM</a><a href="/shop?cat=discord">Discord</a><a href="/shop?cat=steam">Steam</a></div>
+      <div class="fcol"><h4>Shop</h4><a href="/shop">All products</a><a href="/shop?cat=robrun">Rob Run</a><a href="/shop?cat=fivem">FiveM</a><a href="/shop?cat=discord">Discord</a><a href="/shop?cat=steam">Steam</a><a href="/seertweaks">seertweaks</a></div>
       <div class="fcol"><h4>PC Optimization</h4><a href="/optimization#tiers">Pricing</a><a href="/optimization#tune">What we tune</a><a href="/optimization#warranty">Warranty</a><a href="/optimization#how">How it works</a></div>
       <div class="fcol"><h4>Help</h4><a href="/account">My account</a><a href="/faq">FAQ</a><a href="/track">Order status</a><a href="/faq#ask">Ask a question</a><a href="/resellers">Reseller packages</a><a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener">Open a ticket</a><a href="https://www.tiktok.com/@seerluv" target="_blank" rel="noopener">TikTok</a></div>
     </div>
