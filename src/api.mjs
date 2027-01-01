@@ -1110,8 +1110,8 @@ function groupByCategory(list, cat) {
 import { eq as eq2 } from "./d1orm.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 var requestStore = new AsyncLocalStorage();
-var CFG_KEYS = new Set(["checkout_enabled", "checkout_category_id", "checkout_staff_role_id", "checkout_welcome", "order_channel_id", "verify_channel_id", "verify_role_id", "vouch_channel_id", "vouch_role_customer", "vouch_role_optimized", "ticket_forms", ...["checkout", "inquiry", "concern", "giveaway", "warranty", "reseller"].flatMap((k) => [`ticket_channel_${k}`, `ticket_welcome_${k}`]),
-  "panel_texts", "chat_channel_id", "staff_orders_channel_id", "mig_status96", "mig_ping97", "mig_status107", "mig_opti110", "mention_rule", "guard", "mod_alerts_channel_id", "trap_channel_id", "partner_role_id", "staff_people", "stock_channel_id", "stock_role_id", "stock_sold", "restock_channel_id", "restock_role_id", "boost_panel_channel_id", "boost_channel_id", "reward_vouch", "reward_boost", "pay_info", "pay_hours", "dm_delivery", "dm_ticket", "report_channel_id", "report_hour", "remind_hours", "resellers", "blocklist", "warranty_cfg", "bot_texts", "logo_place", "lowstock_channel_id", "lowstock_threshold", "ticket_quiet_hours", "ticket_done_hours", "ticket_notes", "staff_thread", "mig_v90", "mig_boost_v72", "boost_check", "discord_invite", "staff_ids_cache", "tos_text", "role_buttons"]);
+var CFG_KEYS = new Set(["checkout_enabled", "checkout_category_id", "checkout_staff_role_id", "checkout_welcome", "order_channel_id", "verify_channel_id", "verify_role_id", "vouch_channel_id", "vouch_role_customer", "vouch_role_optimized", "ticket_forms", ...["checkout", "inquiry", "concern", "giveaway", "warranty", "reseller", "partner"].flatMap((k) => [`ticket_channel_${k}`, `ticket_welcome_${k}`]),
+  "panel_texts", "chat_channel_id", "staff_orders_channel_id", "mig_status96", "mig_ping97", "mig_status107", "mig_opti110", "mention_rule", "guard", "mod_alerts_channel_id", "trap_channel_id", "partner_role_id", "partner_badge_id", "staff_people", "stock_channel_id", "stock_role_id", "stock_sold", "restock_channel_id", "restock_role_id", "boost_panel_channel_id", "boost_channel_id", "reward_vouch", "reward_boost", "pay_info", "pay_hours", "dm_delivery", "dm_ticket", "report_channel_id", "report_hour", "remind_hours", "resellers", "blocklist", "warranty_cfg", "bot_texts", "logo_place", "lowstock_channel_id", "lowstock_threshold", "ticket_quiet_hours", "ticket_done_hours", "ticket_notes", "staff_thread", "mig_v90", "mig_boost_v72", "boost_check", "discord_invite", "staff_ids_cache", "tos_text", "role_buttons"]);
 async function cfgAll() {
   const st = requestStore.getStore();
   if (!st) return null;
@@ -2512,7 +2512,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v115";
+var SITE_VERSION = "v116";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -4267,14 +4267,15 @@ function showLabel(mode, inStock, available, stockMode) {
 }
 
 // ---------- Tickets: private threads in a text channel per kind ----------
-var TICKET_KINDS = { checkout: "Checkout", inquiry: "Inquiries", concern: "Concerns", giveaway: "Giveaways", warranty: "Warranty", reseller: "Reseller deals" };
+var TICKET_KINDS = { checkout: "Checkout", inquiry: "Inquiries", concern: "Concerns", giveaway: "Giveaways", warranty: "Warranty", reseller: "Reseller deals", partner: "Partnerships" };
 var TICKET_WELCOME = {
   checkout: DEFAULT_WELCOME,
   inquiry: "Thanks for reaching out! Tell us what you need and a staff member will reply here.",
   concern: "Sorry you're having trouble. Describe the problem (and your Transaction ID if it's about an order), and staff will help you here.",
   giveaway: "Congratulations! The bot checked the winner list, so there's nothing to prove. Staff will hand out your prize here.",
   warranty: "Sorry it stopped working. Send a screenshot of the problem here and staff will check your warranty and replace it if it's covered.",
-  reseller: "Thanks for your offer! A staff member will go through your package with you here. Counter-offers, payment and delivery are all arranged in this thread."
+  reseller: "Thanks for your offer! A staff member will go through your package with you here. Counter-offers, payment and delivery are all arranged in this thread.",
+  partner: "Thanks for applying! We'll check your server and talk about the terms with you here. Nothing is posted until both sides agree."
 };
 async function ticketSettings() {
   const kinds = Object.keys(TICKET_KINDS);
@@ -4288,9 +4289,10 @@ async function ticketSettings() {
     channels[k] = isId2(vals[i]) ? vals[i] : null;
     welcome[k] = vals[kinds.length + i] || TICKET_WELCOME[k];
   });
+  channels.partner = channels.partner || channels.reseller || channels.inquiry || channels.checkout; // until it gets its own channel
   return { staffRoleId: isId2(role) ? role : null, channels, welcome };
 }
-var KIND_SLUG = { checkout: "order", reseller: "reseller", inquiry: "question", concern: "concern", warranty: "warranty", giveaway: "giveaway" };
+var KIND_SLUG = { checkout: "order", reseller: "reseller", inquiry: "question", concern: "concern", warranty: "warranty", giveaway: "giveaway", partner: "partner" };
 var threadName = (kind, username, status = "pending") =>
   cut(`${STATUS_DOT[status] || STATUS_DOT.pending} ${KIND_SLUG[kind] || kind}-${String(username).toLowerCase().replace(/[^a-z0-9_.-]+/g, "-")}`, 95);
 // Creates a private thread only the customer and staff can see. Returns null when no channel is set for this kind.
@@ -4438,7 +4440,7 @@ function ticketEmbed(t, details, title, form) {
   if (form) fields.push(...form);
   else if (t.subject) fields.push({ name: t.kind === "giveaway" ? "Giveaway" : t.kind === "warranty" ? "Problem" : "Subject", value: cut(t.subject, 1024), inline: false });
   if (details) fields.push({ name: "Details", value: cut(details, 1024), inline: false });
-  fields.push({ name: "Customer", value: `<@${t.userId}>`, inline: false });
+  fields.push({ name: t.kind === "partner" ? "Member" : "Customer", value: `<@${t.userId}>`, inline: false });
   return {
     title: title || `${TICKET_KINDS[t.kind] || "Support"} ticket`,
     color: BRAND_COLOR,
@@ -4451,10 +4453,10 @@ function ticketOpenMessage(t, cfg, details, form) {
   const role = cfg.staffRoleId, staff = (cfg.staffIds || []).slice(0, 40);
   // One line of mentions: the customer, then every staff member (or the staff role when the list isn't available).
   const pings = [`<@${t.userId}>`, ...staff.length ? staff.map((id) => `<@${id}>`) : role ? [`<@&${role}>`] : []].join(" ");
-  const e = ticketEmbed(t, details, form ? { concern: "New concern", reseller: "New reseller offer", warranty: "New warranty claim" }[t.kind] || "New question" : void 0, form);
+  const e = ticketEmbed(t, details, form ? { concern: "New concern", reseller: "New reseller offer", partner: "New partnership application", warranty: "New warranty claim" }[t.kind] || "New question" : void 0, form);
   let welcome = cfg.welcome[t.kind] || "";
   // They already explained it in the form, so the standard first line doesn't ask again.
-  if (form && welcome === TICKET_WELCOME[t.kind]) welcome = t.kind === "concern" ? "Sorry you're having trouble. Staff will help you here. You can add screenshots below." : t.kind === "reseller" ? "Thanks for your offer! We'll check it and reply here." : "Thanks for asking! A staff member will reply here.";
+  if (form && t.kind !== "partner" && welcome === TICKET_WELCOME[t.kind]) welcome = t.kind === "concern" ? "Sorry you're having trouble. Staff will help you here. You can add screenshots below." : t.kind === "reseller" ? "Thanks for your offer! We'll check it and reply here." : "Thanks for asking! A staff member will reply here.";
   return {
     content: pings,
     allowed_mentions: { users: [t.userId, ...staff], roles: !staff.length && role ? [role] : [] },
@@ -4507,7 +4509,7 @@ async function hideKeys(orderId, threadId, list) {
   const m = (t) => { let x = String(t || ""); for (const k of keys) if (x.includes(k)) x = x.split(k).join(`(hidden) ${k.length > 8 ? k.slice(-4) : ""}`.trim()); return x; };
   return list.map((x) => ({ ...x, content: m(x.content), embeds: (x.embeds || []).map((e) => ({ ...e, title: m(e.title), description: m(e.description), ...e.fields ? { fields: e.fields.map((f) => ({ ...f, value: m(f.value) })) } : {} })), attachments: (x.attachments || []).filter((a) => !(x.author?.bot && /^order-.+\.txt$/.test(a.name || ""))) }));
 }
-async function closeTicket(id, by, { quiet = false, kept = false } = {}) {
+async function closeTicket(id, by, { quiet = false, kept = false, say = "" } = {}) {
   const [t] = await db.select().from(tickets).where(eq8(tickets.id, id)).limit(1);
   if (!t) throw new HttpError(404, "That ticket no longer exists.");
   // Closed before, but still in Discord (the bot wasn't allowed to remove it then): only the removal is left.
@@ -4532,7 +4534,7 @@ async function closeTicket(id, by, { quiet = false, kept = false } = {}) {
   // Orders already sent their own messages.
   if (order && flowOf(order)) { if (!quiet) await orderClosed(order, by, t, transcript.length, kept || order.status === "open").catch((e) => console.error("staff closed post", e)); }
   else {
-    await ticketClosedDm(t, by).catch((e) => console.error("ticket closed dm", e));
+    await ticketClosedDm(t, by, say).catch((e) => console.error("ticket closed dm", e));
     if (note.dv && (await staffChannels()).own) await todoFinished(`**${md(todoName(t.userName))}**, ${md(cut(note.dv.what || "", 200))}`, `Delivered by ${md(note.dv.by || by)}`, GREEN90, t.id).catch((e) => console.error("finished order", e));
     await todoSync().catch((e) => console.error("to do list", e));
   }
@@ -4545,9 +4547,9 @@ async function removeThread(threadId) {
   if (del.status !== 403) throw new HttpError(502, "The conversation is saved, but Discord didn't remove the ticket. Please try again in a minute.");
   throw new HttpError(403, "The conversation is saved, but the bot isn't allowed to remove this ticket. In Discord, open the ticket channel, Edit Channel, Permissions, choose the bot's role and turn on Manage Threads. Then close the ticket again.");
 }
-async function ticketClosedDm(t, by) {
-  if (!(await opsSettings()).dmTicket) return;
-  const lines = [await tx("dm_closed_text"), "---", `**Ticket:** ${TICKET_KINDS[t.kind] || "Support"} #${t.id}`];
+async function ticketClosedDm(t, by, say = "") {
+  if (!say && !(await opsSettings()).dmTicket) return;
+  const lines = [say || await tx("dm_closed_text"), "---", `**Ticket:** ${TICKET_KINDS[t.kind] || "Support"} #${t.id}`];
   if (t.orderRef) lines.push(`**Order:** \`${t.orderRef}\``);
   lines.push(`**Opened:** <t:${Math.floor(new Date(t.createdAt).getTime() / 1e3)}:f>`, `**Closed by:** ${by}`);
   await dmUser(t.userId, {
@@ -4689,6 +4691,8 @@ var BOT_TEXTS = [
   ["Orders", "dm_account", "Delivery and ticket-closed DMs: where to find everything", "Your purchase history, keys, account details and codes are always in **your account** on our website.", ""],
   ["Tickets", "dm_closed_title", "DM when a ticket is closed: title", "Your ticket is closed", ""],
   ["Tickets", "dm_closed_text", "DM when a ticket is closed: text", "Thanks for reaching out to seershop. Need anything else? Open a new ticket in our server anytime.", ""],
+  ["Tickets", "pt_yes", "Partnership accepted: message in their ticket", "Welcome, {member}! You now have the {role} role.\nStaff will post what we agreed on.", "{member} {role}"],
+  ["Tickets", "pt_no", "Partnership declined: DM", "Thanks for applying to be a seershop partner. We can't accept it right now, but you're welcome to apply again later.", ""],
   ["Orders", "dm_thanks", "Delivery DM: last line", "Press **Leave a vouch** in your ticket. Thanks for buying from seershop!", ""],
   ["Orders", "opti_review", "PC Optimization orders: asks for a review instead of a vouch", "Happy with your PC? Post your review in {reviews}. Thank you for trusting seershop!", "{reviews}"],
   ["Orders", "st_refunded", "Ticket message when an order is refunded", "Your payment for this order has been refunded.", ""],
@@ -5464,7 +5468,7 @@ async function handleDealAction(req, me) {
 
 // ---------- Customer history: one person's orders, deliveries, tickets and codes ----------
 // Used by the website's My account page (the customer's own) and the Vault's Customers page (staff).
-var KIND_NAME = { checkout: "Order", inquiry: "Question", concern: "Concern", giveaway: "Giveaway", warranty: "Warranty", reseller: "Reseller deal" };
+var KIND_NAME = { checkout: "Order", inquiry: "Question", concern: "Concern", giveaway: "Giveaway", warranty: "Warranty", reseller: "Reseller deal", partner: "Partnership" };
 async function customerHistory(userId, staff = false) {
   userId = String(userId || "");
   if (!/^\d{17,20}$/.test(userId)) throw new HttpError(400, "That isn't a Discord user ID.");
@@ -6092,7 +6096,7 @@ async function handleCommand(i, context) {
     const cfg = await ticketSettings();
     const kinds = Object.keys(TICKET_KINDS).filter((k) => cfg.channels[k]);
     if (!kinds.length) return eph({ content: "Tickets aren't set up yet. Please message staff." });
-    return eph({ content: "**What do you need help with?**", components: [{ type: 1, components: kinds.map((k) => ({ type: 2, style: k === "checkout" ? 1 : 2, label: TICKET_KINDS[k], custom_id: `tk:open:${k}` })) }] });
+    return eph({ content: "**What do you need help with?**", components: [0, 5].map((n) => kinds.slice(n, n + 5)).filter((L) => L.length).map((L) => ({ type: 1, components: L.map((k) => ({ type: 2, style: k === "checkout" ? 1 : 2, label: TICKET_KINDS[k], custom_id: `tk:open:${k}` })) })) });
   }
   if (name === "help") return eph({ content: [
     "**Commands**",
@@ -6241,7 +6245,7 @@ async function handleSupportInteraction(i, context) {
       }
       try {
         const goTo = (threadId) => ticketRow(i.guild_id, threadId);
-        if (["inquiry", "concern", "reseller"].includes(kind)) { const r = await openFormTicket(i, kind, vals); return done(r.text, r.threadId ? goTo(r.threadId) : []); }
+        if (["inquiry", "concern", "reseller", "partner"].includes(kind)) { const r = await openFormTicket(i, kind, vals); return done(r.text, r.threadId ? goTo(r.threadId) : []); }
         const th = await openThreadTicket(kind, { id: String(user.id), username: String(user.username) }, subject, null, i.channel_id ? String(i.channel_id) : null);
         if (!th) return done(await tx("tk_off"));
         const msg = ticketOpenMessage(th.ticket, th.cfg);
@@ -7563,7 +7567,7 @@ async function getMany(keys) {
   return Object.fromEntries(keys.map((k) => [k, map.has(k) ? map.get(k) : null]));
 }
 var parseJson = (raw, fb) => { try { const v = JSON.parse(raw || ""); return v && typeof v === "object" ? v : fb; } catch { return fb; } };
-var ASSET_V = "115";
+var ASSET_V = "116";
 var asset90 = (p) => `${siteUrl()}/assets/${p}?v=${ASSET_V}`;
 var GREEN90 = 0x5cf0b5, AMBER90 = 0xffb547, GREY90 = 0x949ba4, PINK90 = 0xf47fff;
 var btn90 = (label, custom_id, style = 2, disabled = false) => ({ type: 2, style, label: cut(label, 80), custom_id, ...disabled ? { disabled: true } : {} });
@@ -7995,10 +7999,10 @@ async function closeQuestion(ticketId) {
 // ============================================================================
 var HOLD109 = 6e5, FINISHED109 = "Finished orders";
 var TODO109 = [
-  ["receipt", "Check the receipt", 12], ["deliver", "Deliver", 12], ["time", "Set the session time", 8], ["reply", "Reply to their ticket", 8],
-  ["progress", "Session in progress", 5], ["session", "Session booked", 8], ["close", "Ticket still open", 5], ["pay", "Waiting for payment", 6]
+  ["receipt", "Check the receipt", 12], ["deliver", "Deliver", 12], ["time", "Set the session time", 8], ["reply", "Reply to their ticket", 8], ["partner", "Partnership applications", 6],
+  ["progress", "Session in progress", 5], ["session", "Session booked", 8], ["talk", "Partnerships, still talking", 5], ["close", "Ticket still open", 5], ["pay", "Waiting for payment", 6]
 ];
-var TODO_WORK = ["receipt", "deliver", "time", "reply"];
+var TODO_WORK = ["receipt", "deliver", "time", "reply", "partner"];
 var todoName = (n) => String(n || "customer").replace(/^@/, "");
 var itemPlain = (o) => (o.items || []).map((l) => `${l.qty > 1 ? `${l.qty} \xD7 ` : ""}${l.product}${l.tier && !l.product.startsWith(l.tier) ? `, ${l.tier}` : ""}`).join("; ");
 var todoQuiet = () => !!requestStore.getStore()?.todoQuiet;
@@ -8019,12 +8023,14 @@ async function todoItems(notes) {
     if (n.dv) { out.push({ ...base, g: "close", sig: "close", at: n.dv.at || 0, what: String(n.dv.what || "") }); continue; }
     if (t.kind === "checkout") continue;
     const w = n.w === void 0 ? new Date(t.createdAt).getTime() : n.w;
+    // A partnership stays on the list until staff accept or decline it.
+    if (t.kind === "partner" && !n.pt) { const g = w ? "partner" : "talk"; out.push({ ...base, g, sig: g, at: w || new Date(t.createdAt).getTime(), what: "Partnership" }); continue; }
     if (w) out.push({ ...base, g: "reply", sig: "reply", at: w, what: TICKET_ONE[t.kind] || "Ticket" });
   }
   const rank = Object.fromEntries(TODO109.map(([g], k) => [g, k]));
   return out.sort((a, b) => rank[a.g] - rank[b.g] || a.at - b.at);
 }
-var TICKET_ONE = { inquiry: "Inquiry", concern: "Concern", giveaway: "Giveaway prize", warranty: "Warranty claim", reseller: "Reseller deal" };
+var TICKET_ONE = { inquiry: "Inquiry", concern: "Concern", giveaway: "Giveaway prize", warranty: "Warranty claim", reseller: "Reseller deal", partner: "Partnership" };
 var holdOn = (holds, x) => { const h = holds[x.k]; return h && h.s === x.sig && Date.now() - h.a < HOLD109 ? h : null; };
 // One staff member per order: this only succeeds when nobody else has it open. Whatever they had open before is let go.
 async function todoClaim(x, uid, by, holds) {
@@ -8183,6 +8189,53 @@ async function todoMove() {
   if (left.size) return;
   await setSetting("mig_todo109", r.data.length < 100 ? "1" : String(r.data.at(-1).id));
 }
+// ---- partnerships
+// Looks the invite up, so staff see the real server and member count.
+async function inviteCheck(a) {
+  const t = String(a || "").trim(), c = (t.match(/discord(?:app)?\.(?:gg|com\/invite)\/([\w-]{2,40})/i) || t.match(/^([\w-]{2,40})$/) || [])[1];
+  if (!c) return "That isn't a Discord invite link.";
+  const r = await discordGet(`/invites/${encodeURIComponent(c)}?with_counts=true`).catch(() => null);
+  if (r?.status === 404) return "The invite link doesn't work.";
+  if (r?.status !== 200 || !r.data?.guild) return "";
+  return `${md(cut(r.data.guild.name, 100))}${r.data.approximate_member_count ? `, ${Number(r.data.approximate_member_count).toLocaleString("en-US")} members` : ""}${r.data.expires_at ? ". The link expires" : ""}`;
+}
+// The role accepted partners get. It is never the role that may post invite links.
+async function partnerBadge() {
+  const guild = await shopGuildId(), k = await getMany(["partner_badge_id", "partner_role_id"]), r = await discordGet(`/guilds/${guild}/roles`), roles = Array.isArray(r.data) ? r.data : [];
+  const plain = (x) => !x.managed && String(x.id) !== k.partner_role_id && (BigInt(x.permissions || 0) & (8n | 2n | 4n | 1n << 4n | 1n << 5n | 1n << 28n)) === 0n, named = (n) => roles.find((x) => x.name.toLowerCase() === n && plain(x));
+  const own = roles.find((x) => String(x.id) === k.partner_badge_id && plain(x)) || named("partner") || named("shop partner");
+  const id = own ? String(own.id) : (await makeRole({ guild, roles }, { name: roles.some((x) => x.name.toLowerCase() === "partner") ? "Shop Partner" : "Partner", color: 0xa78bfa, hoist: true })).id;
+  if (id !== k.partner_badge_id) await setSetting("partner_badge_id", id);
+  return { guild, id };
+}
+async function partnerTicket(id) {
+  const [t] = await db.select().from(tickets).where(eq8(tickets.id, id)).limit(1);
+  if (!t || t.status !== "open") throw new HttpError(409, "This ticket is already closed.");
+  if ((await ticketNotes())[t.id]?.pt) throw new HttpError(409, "This partnership was already accepted.");
+  return t;
+}
+async function partnerYes(id, by) {
+  const t = await partnerTicket(id); let role = "", warn = "";
+  // Two staff pressing at the same time: only the first one counts.
+  if (!(await db.insert(settings).values({ key: `partner_done:${t.id}`, value: by }).onConflictDoNothing().returning()).length) throw new HttpError(409, "This partnership was already accepted.");
+  try {
+    const p = await partnerBadge(); role = `<@&${p.id}>`;
+    const r = await discordSend("PUT", `/guilds/${p.guild}/members/${t.userId}/roles/${p.id}`);
+    if (!r.ok) { warn = r.status === 404 ? "They left the server, so they didn't get the role." : "Accepted, but the bot couldn't give the Partner role. In Server Settings, Roles, drag the bot's role above Partner, then give it by hand."; }
+  } catch (e) { console.error("partner role", e); warn = "Accepted, but the Partner role couldn't be made. Turn on Manage Roles for the bot, then give the role by hand."; }
+  await noteTicket(t.id, { pt: 1, w: 0, v: Date.now() });
+  await setSetting(`partner_form:${t.id}`, "");
+  await discordSend("POST", `/channels/${t.threadId}/messages`, box90({ title: "You're now a seershop partner", color: GREEN90, parts: [await tx("pt_yes", { member: `<@${t.userId}>`, role: warn ? "**Partner**" : role })] }));
+  await discordSend("PATCH", `/channels/${t.threadId}`, { name: threadName("partner", t.userName, "done") }).catch(() => {});
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Partnership #${t.id}`, admin: by, recipient: `@${t.userName} (${t.userId})`, note: "Accepted" });
+  return warn;
+}
+async function partnerNo(id, by) {
+  const t = await partnerTicket(id);
+  await closeTicket(t.id, by, { say: await tx("pt_no") });
+  await setSetting(`partner_form:${t.id}`, "");
+  await db.insert(auditLogs).values({ type: "CATALOG", item: `Partnership #${t.id}`, admin: by, recipient: `@${t.userName} (${t.userId})`, note: "Declined" });
+}
 // ---- the private side: one order at a time
 async function todoState() { const s = await getMany(["todo_hold", "ticket_notes"]); return { items: await todoItems(parseJson(s.ticket_notes, {})), holds: parseJson(s.todo_hold, {}) }; }
 async function todoOpti(uid) { const p = await staffPeople(); return !(p.set && p.list.some((x) => x.opti) && !p.list.some((x) => x.opti && x.id === uid)); }
@@ -8218,6 +8271,10 @@ async function todoCard(x, S, uid, opti) {
   if (g === "progress") return card("Session in progress", AMBER90, [staffInfo(o), "Press **Finish session** when you are done."], x.busy ? [] : [b("Finish session", "fin", 3)]);
   if (g === "pay") return card("Waiting for payment", GREY90, [staffInfo(o), f.due ? `Cancelled automatically <t:${Math.floor(f.due / 1e3)}:R> if it isn't paid.` : ""], [b("Cancel order", "cx", 4), ...go]);
   if (g === "close") return card(o?.status === "cancelled" ? "Order cancelled" : o?.status === "refunded" ? "Order refunded" : "Delivered", GREEN90, [o ? staffInfo(o) : `**Customer:** <@${t.userId}> (@${md(x.name)})\n**Item:** ${md(x.what)}\n**Ticket:** <#${x.ch}>`, "Close the ticket when you are done. The transcript is saved automatically."], [b("Close ticket", "cl", 4), ...go]);
+  if (g === "partner" || g === "talk") {
+    const F = (await getJsonSetting(`partner_form:${t.id}`, null).catch(() => null))?.f || [["About", md(t.subject || "")]];
+    return card("Partnership application", BRAND_COLOR, [[`**Member:** <@${t.userId}> (@${md(x.name)})`, ...F.filter(([, a]) => a).map(([q, a]) => `**${q}:** ${cut(a, 500)}`), `**Ticket:** <#${x.ch}>`].join("\n"), "Agree on the terms in the ticket first, then press **Accept**."], [b("Accept", "ptq", 3), b("Decline", "pnq", 4), ...go, ...g === "partner" ? [b("Still talking", "nr")] : [], ...skip]);
+  }
   // A question: their last message, so staff know what it is about before opening it.
   const r = await discordGet(`/channels/${x.ch}/messages?limit=20`).catch(() => null), m = (Array.isArray(r?.data) ? r.data : []).find((y) => !y.author?.bot && (y.type === 0 || y.type === 19));
   const said = m && String(m.author?.id) === t.userId ? m.content ? `**Their last message**\n${md(cut(m.content, 600))}` : m.attachments?.length ? "They sent a file in the ticket." : "" : m ? `${md(m.author?.global_name || m.author?.username || "Staff")} already replied here.` : "";
@@ -8264,19 +8321,23 @@ async function handleTodo(i, context) {
     if (TODO_WORK.includes(x.g) && !x.busy) await todoClaim(x, uid, by, S.holds);
     return await todoCard(x, S, uid, await todoOpti(uid));
   };
-  const askFirst = (title, text, yes, go) => Response.json({ type: 7, data: styleMsg(box90({ priv: true, title, color: AMBER90, parts: [text], buttons: [btn90(yes, `td:${go}:${k}`, 4), btn90("Go back", `td:pick:${k}`)] })) });
+  const askFirst = (title, text, yes, go, style = 4) => Response.json({ type: 7, data: styleMsg(box90({ priv: true, title, color: AMBER90, parts: [text], buttons: [btn90(yes, `td:${go}:${k}`, style), btn90("Go back", `td:pick:${k}`)] })) });
   if (act === "start") return later(async () => todoOpen(await todoState(), uid, by));
   if (act === "next") return later(async () => todoOpen(await todoState(), uid, by, k));
   if (act === "menu" || act === "pick") return later(open);
   if (act === "no") return askFirst("Payment not received?", "The customer is asked to check the payment and attach the correct receipt.", "Yes, ask again", "noy");
   if (act === "cx") return askFirst("Cancel this order?", "The order is cancelled and its ticket is closed. The keys on hold are freed, and the customer gets their coupon back.", "Yes, cancel it", "cxy");
   if (act === "clq") return askFirst("Close this ticket?", "The transcript is saved, then this ticket is removed.", "Close ticket", "cl");
+  if (act === "ptq") return askFirst("Accept this partnership?", "They get the **Partner** role and a message in their ticket.\nPartners can't post invite links, so staff post the plug.", "Yes, accept", "pty", 3);
+  if (act === "pnq") return askFirst("Decline this partnership?", "They get a polite message, and the ticket is closed. The transcript is saved.", "Yes, decline", "pny");
   const who = async () => todoName((k[0] === "o" ? (await orderById(num))?.discordName : (await db.select({ n: tickets.userName }).from(tickets).where(eq8(tickets.id, num)).limit(1))[0]?.n) || "");
   if (act === "ok") return later(async () => { await orderMarkPaid(num, by); return await open(); });
   if (act === "noy") return later(async () => { await orderNotPaid(num, by); return await todoDone(uid, k, "Asked for a new receipt", `${md(await who())} was asked for the correct receipt.`); });
   if (act === "cxy") return later(async () => { await orderCancel(num, by); return await todoDone(uid, k, "Order cancelled", "The ticket was closed and the transcript is saved."); });
   if (act === "dl" || act === "hand") return later(async () => { await orderDeliver(num, by, act === "hand"); const o = await orderById(num); return await todoDone(uid, k, `Delivered to ${md(todoName(o.discordName))}`, act === "hand" ? "The customer got their receipt." : "The key was sent.", { close: o.ticketId && o.channelId ? `t${o.ticketId}` : "" }); });
   if (act === "cl") return later(async () => { await closeTicket(num, by); return await todoDone(uid, k, "Ticket closed", "The transcript is saved in the Vault."); });
+  if (act === "pty") return later(async () => { const name = md(await who()), warn = await partnerYes(num, by); return await todoDone(uid, k, `${name} is now a partner`, warn || "They got the Partner role and a message in their ticket."); });
+  if (act === "pny") return later(async () => { const name = md(await who()); await partnerNo(num, by); return await todoDone(uid, k, "Partnership declined", `${name} got a polite message, and the ticket is closed.`, { color: GREY90 }); });
   if (act === "nr") return later(async () => { await noteTicket(num, { v: Date.now(), w: 0, next: 0 }); return await todoDone(uid, k, "Taken off the list", "It comes back when the customer writes again."); });
   if (["st", "stok", "ses", "fin"].includes(act)) {
     if (!await todoOpti(uid)) return privBox(box90({ priv: true, color: AMBER90, parts: ["Only the staff who do PC Optimization can do this step."] }));
@@ -8976,7 +9037,13 @@ var FORM_DEFAULT = {
     { id: "what", q: "Which product and tier?", t: "short", r: true },
     { id: "many", q: "How many?", h: "At least 5", t: "short", r: true },
     { id: "price", q: "Your price for each", t: "short", r: true },
-    { id: "more", q: "Anything else?", t: "long", r: false }] }
+    { id: "more", q: "Anything else?", t: "long", r: false }] },
+  partner: { name: "Partnership", title: "Apply for partnership", ping: "all", qs: [
+    { id: "server", q: "Your server name", h: "And what it's about", t: "short", r: true },
+    { id: "invite", q: "Invite link", h: "We only partner with Discord servers", t: "short", r: true, lock: true },
+    { id: "members", q: "Member count", t: "short", r: true },
+    { id: "offer", q: "What can you offer seershop?", t: "long", r: true },
+    { id: "want", q: "What would you like from us?", t: "long", r: false }] }
 };
 var formsSaved = async () => await getJsonSetting("ticket_forms", {}).catch(() => ({})) || {};
 // A form saved with other packages than the ones we sell now gets today's packages.
@@ -9008,7 +9075,8 @@ var goToTicket = (guildId, threadId) => [{ type: 1, components: [link90("View ti
 async function openFormTicket(i, kind, vals) {
   const user = i.member?.user || i.user, uid = String(user.id), member = { id: uid, username: String(user.username) };
   await assertNotBlocked(member);
-  const f = await ticketForm(kind), list = formAnswers(f, vals), form = await answerFields(list, uid), title = { concern: "New concern", inquiry: "New question", reseller: "New reseller offer" }[kind];
+  const f = await ticketForm(kind), list = formAnswers(f, vals), form = await answerFields(list, uid), title = { concern: "New concern", inquiry: "New question", reseller: "New reseller offer", partner: "New partnership application" }[kind];
+  if (kind === "partner") { const c = await inviteCheck(list.find((x) => x.id === "invite")?.a); if (c) form.push({ name: "Checked by the bot", value: c, inline: false }); }
   const [open] = await db.select({ id: tickets.id, threadId: tickets.threadId }).from(tickets).where(and4(eq8(tickets.userId, uid), eq8(tickets.kind, kind), eq8(tickets.status, "open"))).limit(1);
   if (open?.threadId) {
     const add = await discordSend("POST", `/channels/${open.threadId}/messages`, { allowed_mentions: { parse: [] }, embeds: [ticketEmbed({ id: open.id, kind, userId: uid }, null, title, form)] });
@@ -9017,6 +9085,7 @@ async function openFormTicket(i, kind, vals) {
   const topic = list.find((x) => x.id === "topic"), main = list.find((x) => x.id === "subject") || list.find((x) => x.id !== "topic");
   const th = await openThreadTicket(kind, member, [topic?.a, main?.a].filter(Boolean).join(": ") || TICKET_KINDS[kind], null, i.channel_id ? String(i.channel_id) : null, { answers: list.map((x) => [x.q, x.a]), ping: f.ping });
   if (!th) return { text: await tx("tk_off") };
+  if (kind === "partner") await setSetting(`partner_form:${th.ticket.id}`, JSON.stringify({ f: form.map((x) => [x.name, x.name === "Checked by the bot" ? x.value : md(x.value)]) }));
   await discordSend("POST", `/channels/${th.threadId}/messages`, ticketOpenMessage(th.ticket, th.cfg, null, form));
   return { text: await tx("tk_opened", { ticket: `<#${th.threadId}>` }), threadId: th.threadId };
 }
@@ -9138,7 +9207,7 @@ async function serverData() {
   return { guild, channels: ch.data, roles, botId: String(app.data?.id || ""), top, can: { channels: admin || (bits & 1n << 4n) !== 0n, roles: admin || (bits & 1n << 28n) !== 0n, everyone: admin || (bits & 1n << 17n) !== 0n } };
 }
 // Channels and roles of the spam protection, so the Vault says what they are for.
-var GUARD_CH = [["mod_alerts_channel_id", "Spam alerts"], ["trap_channel_id", "Spam trap"]], GUARD_ROLE = [["partner_role_id", "Partners, can post invite links"]];
+var GUARD_CH = [["mod_alerts_channel_id", "Spam alerts"], ["trap_channel_id", "Spam trap"]], GUARD_ROLE = [["partner_role_id", "Can post invite links"], ["partner_badge_id", "Accepted partners"]];
 async function serverKeys() { return await getMany([...GUARD_CH.map((n) => n[0]), ...GUARD_ROLE.map((n) => n[0]), ...NEED_CH.map((n) => n[0]), ...NEED_ROLE.map((n) => n[0]), "role_buttons", "role_notes"]); }
 // Reads who can see and write from Discord's own permissions.
 function seeOf(c, guild, memberRole, staffRole) {
@@ -9488,7 +9557,11 @@ async function handleGuard(req, me) {
   if (b.mute !== undefined) c.mute = [1, 6, 24, 72, 168].includes(Number(b.mute)) ? Number(b.mute) : 24;
   if (typeof b.allow === "string") c.allow = b.allow.slice(0, 2e3);
   const d = await serverData(), keys = await serverKeys();
-  if (b.makePartner) await setSetting("partner_role_id", String((d.roles.find((r) => r.name.toLowerCase() === "partner") || await makeRole(d, { name: "Partner", color: 0xa78bfa })).id));
+  if (b.makePartner) await setSetting("partner_role_id", await (async () => {
+    // Accepted partners have their own role. This one is only for people who may post invite links.
+    const badge = await getSetting("partner_badge_id"), free = (n) => d.roles.find((r) => r.name.toLowerCase() === n && String(r.id) !== badge), has = free("partner") || free("can post invites");
+    return String((has || await makeRole(d, { name: d.roles.some((r) => r.name.toLowerCase() === "partner") ? "Can post invites" : "Partner", color: 0xa78bfa })).id);
+  })());
   else if (typeof b.partner === "string") await setSetting("partner_role_id", isId2(b.partner) ? b.partner : "");
   let note = "";
   if (c.on) {
