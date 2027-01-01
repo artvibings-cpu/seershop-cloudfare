@@ -40,58 +40,54 @@
     return cv;
   }
 
-  /* ---------- Fireworks ---------- */
-  var GOLD = '#FFE08A', FW_COL = ['#FFD36E', '#FF5446', '#2FE0C2', '#FFD36E', '#9C7BFF', '#FF6FAE', '#5AB8FF', '#FFF1C4'];
+  /* ---------- Fireworks ----------
+     Every shell is a real sphere of sparks seen from the ground: it opens fast, hangs, then droops and glitters out.
+     Sparks are painted on their own layer that slowly fades, which leaves smooth light trails, and that layer is laid
+     over itself once more, blurred, for the glow. */
+  var SILVER = '#EAF7FF', FW_COL = [['#D8F2FF', '#4FBDFF'], ['#E3FAFF', '#7FE3FA'], ['#CFE4FF', '#4C8DF5'], ['#F4FBFF', '#CFE6FF'], ['#D6FBFF', '#3FD6E6']];
   function Fireworks(W, H, o) {
-    var rockets = [], sparks = [], glows = [], next = .2, volley = o.volley || 0, dense = W < 700 ? .55 : 1;
+    var q = Math.min(1.5, devicePixelRatio || 1), lay = document.createElement('canvas'), soft = document.createElement('canvas'), g = lay.getContext('2d'), b = soft.getContext('2d');
+    lay.width = Math.ceil(W * q); lay.height = Math.ceil(H * q); soft.width = Math.ceil(W / 5); soft.height = Math.ceil(H / 5); g.setTransform(q, 0, 0, q, 0, 0); g.lineCap = 'round';
+    var shells = [], S = [], glow = [], wait = .3, open = o.volley || 0, few = W < 700 ? .6 : 1, side = 0, idle = 0, fade = 0;
+    function mix(c, d, k) { var x = parseInt(c.slice(1), 16), y = parseInt(d.slice(1), 16), f = function (n) { return Math.round((x >> n & 255) + ((y >> n & 255) - (x >> n & 255)) * k); }; return f(16) + ',' + f(8) + ',' + f(0); }
     function burst(x, y, kind, col, s) {
-      kind = kind || pick(['peony', 'peony', 'ring', 'willow', 'palm', 'double']); col = col || pick(FW_COL); s = s || 1;
-      var n = Math.round({ peony: 120, ring: 56, willow: 96, palm: 17, double: 128 }[kind] * dense), i, a, v;
-      glows.push({ x: x, y: y, r: 210 * s, c: col, l: 1 });
-      for (i = 0; i < n; i++) {
-        a = i / n * TAU + R(-.04, .04); v = Math.sqrt(R(.04, 1)) * 330;
-        var p = { x: x, y: y, c: col, w: 2.5, drag: 1.55, g: 58, life: R(1.3, 2.1), h: [], len: 9, tw: false };
-        if (kind === 'ring') { v = 300; p.life = 1.6; }
-        if (kind === 'willow') { v = R(.2, 1) * 320; p.c = GOLD; p.life = R(2.4, 3.4); p.len = 20; p.g = 74; p.drag = 1.45; p.w = 1.9; p.tw = true; }
-        if (kind === 'palm') { v = R(300, 380); p.life = R(1.8, 2.3); p.len = 24; p.w = 4; p.g = 105; p.c = col; }
-        if (kind === 'double') { v = i % 2 ? R(300, 335) : R(110, 150); p.c = i % 2 ? col : '#FFF1C4'; }
-        p.vx = Math.cos(a) * v * s; p.vy = Math.sin(a) * v * s; p.max = p.life; sparks.push(p);
+      kind = kind || pick(['peony', 'peony', 'chrys', 'willow', 'saturn']); col = col || pick(FW_COL); s = s || 1;
+      var n = Math.round({ peony: 150, chrys: 120, willow: 110, saturn: 120 }[kind] * few), v = { peony: 500, chrys: 560, willow: 400, saturn: 430 }[kind] * s;
+      glow.push({ x: x, y: y, r: 260 * s, l: 1, c: col[1] });
+      for (var i = 0; i < n; i++) {
+        var z = R(-1, 1), a = R(0, TAU), k = Math.sqrt(1 - z * z), sp = v * R(.9, 1.04), ring = kind === 'saturn' && i > n * .55;
+        if (ring) { z = 0; sp = v * 1.5; } var dx = Math.cos(a) * (ring ? 1 : k), dy = ring ? Math.sin(a) * .3 + dx * .16 : Math.sin(a) * k;
+        S.push({ x: x, y: y, px: x, py: y, vx: dx * sp, vy: dy * sp, d: kind === 'willow' ? 2.1 : kind === 'chrys' ? 2.7 : 3, gr: kind === 'willow' ? 74 : 46, t: 0, life: kind === 'willow' ? R(2.4, 3.6) : R(1.5, 2.4), w: kind === 'willow' ? 1.1 : R(1.1, 1.9), c: ring ? [col[1], '#FFFFFF'] : kind === 'willow' ? [SILVER, '#BFE3FF'] : col, tw: kind === 'willow' ? .35 : R(.45, .75), s: s });
       }
     }
-    function launch(x, y, kind, col, s) { rockets.push({ x: x + R(-24, 24), y: H - (o.floor || 0), tx: x, ty: y, kind: kind, col: col, s: s, h: [], k: 0, d: R(.75, 1.05) }); }
-    function spot() { // mostly beside the text, sometimes high above it
-      var side = Math.random(), x = o.wide ? R(W < 760 ? .08 : .46, .94) * W : side < .43 ? R(.05, .24) * W : side < .86 ? R(.76, .95) * W : R(.35, .65) * W;
-      return [x, R(o.top || .1, o.low || .46) * H];
-    }
+    function launch(x, y, kind, col, s) { var y0 = H - (o.floor || 0); shells.push({ x: x + R(-30, 30), y: y0, px: x, py: y0, x0: 0, y0: y0, tx: x, ty: y, k: 0, d: R(1, 1.35), kind: kind, col: col, s: s, w: R(0, TAU) }); var p = shells[shells.length - 1]; p.x0 = p.px = p.x; }
+    function spot() { side = 1 - side; var x = o.wide ? R(W < 760 ? .1 : .5, .94) * W : Math.random() < .84 ? (side ? R(.07, .23) : R(.77, .93)) * W : R(.3, .7) * W; return [x, R(o.top || .1, x > W * .28 && x < W * .72 && !o.wide ? .16 : o.low || .46) * H]; }
     return {
-      launch: launch, burst: burst, busy: function () { return rockets.length + sparks.length; },
+      launch: launch, burst: burst,
       step: function (dt) {
-        if (o.auto !== false && (next -= dt) <= 0) {
-          var p = spot(); launch(p[0], p[1], null, null, (o.scale || 1) * R(.75, 1.15));
-          if (volley > 0) { volley--; next = R(.12, .3); } else { next = R(.4, 1.15) * (o.pace || 1); if (Math.random() < .2) volley = 3; }
-        }
-        rockets = rockets.filter(function (r) {
-          r.k += dt / r.d; var e = 1 - Math.pow(1 - Math.min(1, r.k), 2.2), sy = H - (o.floor || 0);
-          r.h.unshift([r.x, r.y]); if (r.h.length > 12) r.h.pop();
-          r.x += (r.tx - r.x) * Math.min(1, dt * 2.6); r.y = sy + (r.ty - sy) * e;
+        if ((wait -= dt) <= 0) { var p = spot(); launch(p[0], p[1], null, null, (o.scale || 1) * R(.72, 1.12)); if (open > 0) { open--; wait = R(.25, .5); } else { wait = R(1.1, 2.2) * (o.pace || 1); if (Math.random() < .16) open = 2; } }
+        // Faded in fewer, stronger steps: tiny ones round to nothing and would leave grey ghosts on the sky.
+        fade += dt; if (fade > .06) { g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,' + (1 - Math.exp(-5.4 * fade)) + ')'; g.fillRect(0, 0, W, H); fade = 0; } g.globalCompositeOperation = 'lighter';
+        shells = shells.filter(function (r) {
+          r.k += dt / r.d; var k = Math.min(1, r.k), e = 1 - Math.pow(1 - k, 2); r.px = r.x; r.py = r.y; r.x = r.x0 + (r.tx - r.x0) * e + Math.sin(r.w + k * 9) * 1.6; r.y = r.y0 + (r.ty - r.y0) * e;
+          g.strokeStyle = 'rgba(214,240,255,' + .75 * (1 - k * .75) + ')'; g.lineWidth = 1.7 - k; g.beginPath(); g.moveTo(r.px, r.py); g.lineTo(r.x, r.y); g.stroke();
           if (r.k >= 1) { burst(r.x, r.y, r.kind, r.col, r.s); return false; } return true;
         });
-        sparks = sparks.filter(function (p) {
-          p.h.unshift([p.x, p.y]); if (p.h.length > p.len) p.h.pop();
-          var d = Math.exp(-p.drag * dt); p.vx *= d; p.vy = p.vy * d + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; return p.life > 0;
+        S = S.filter(function (p) {
+          p.t += dt; var u = p.t / p.life; if (u >= 1) return false; var f = Math.exp(-p.d * dt); p.vx *= f; p.vy = p.vy * f + p.gr * dt * (1 - f * .2); p.px = p.x; p.py = p.y; p.x += p.vx * dt; p.y += p.vy * dt + p.gr * u * dt * .5;
+          var al = u < .5 ? 1 : 1 - (u - .5) * 2, tw = u > p.tw; if (tw && Math.random() < .5) al *= .12; // glitters before it goes out
+          g.strokeStyle = 'rgba(' + mix(p.c[0], p.c[1], Math.min(1, u * 5)) + ',' + al * .95 + ')'; g.lineWidth = Math.max(.5, p.w * (1 - u * .55)); g.beginPath(); g.moveTo(p.px, p.py); g.lineTo(p.x + .01, p.y); g.stroke();
+          if (tw && Math.random() < .035) { g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(p.x, p.y, p.w * 1.15, 0, TAU); g.fill(); }
+          return true;
         });
-        glows = glows.filter(function (b) { b.l -= dt * 1.5; return b.l > 0; });
+        glow = glow.filter(function (x) { return (x.l -= dt * 1.25) > 0; });
+        idle = S.length || shells.length ? 0 : idle + dt; if (idle > 1.4) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, lay.width, lay.height); g.restore(); idle = 0; }
       },
-      draw: function (g) {
-        g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-        glows.forEach(function (b) { var q = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r); q.addColorStop(0, rgba(b.c, .3 * b.l)); q.addColorStop(1, rgba(b.c, 0)); g.fillStyle = q; g.fillRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2); });
-        rockets.forEach(function (r) { for (var i = 1; i < r.h.length; i++) { g.strokeStyle = rgba(GOLD, .75 * (1 - i / r.h.length)); g.lineWidth = 2.4 * (1 - i / r.h.length) + .4; g.beginPath(); g.moveTo(r.h[i - 1][0], r.h[i - 1][1]); g.lineTo(r.h[i][0], r.h[i][1]); g.stroke(); } });
-        sparks.forEach(function (p) {
-          var a = Math.min(1, p.life / p.max * 1.7), n = p.h.length, st = n > 8 ? 3 : 2; if (p.tw && p.life < p.max * .5 && Math.random() < .4) a *= .25;
-          for (var i = 0; i + st < n; i += st) { var f = 1 - i / n; g.strokeStyle = rgba(p.c, a * f * .85); g.lineWidth = p.w * f + .3; g.beginPath(); g.moveTo(p.h[i][0], p.h[i][1]); g.lineTo(p.h[i + st][0], p.h[i + st][1]); g.stroke(); }
-          g.fillStyle = rgba('#FFFFFF', a * .85); g.fillRect(p.x - p.w * .4, p.y - p.w * .4, p.w * .8, p.w * .8);
-        });
-        g.restore();
+      draw: function (c) {
+        c.save(); c.globalCompositeOperation = 'lighter';
+        glow.forEach(function (x) { var r = c.createRadialGradient(x.x, x.y, 0, x.x, x.y, x.r); r.addColorStop(0, rgba(x.c, .34 * x.l * x.l)); r.addColorStop(.45, rgba(x.c, .1 * x.l)); r.addColorStop(1, rgba(x.c, 0)); c.fillStyle = r; c.fillRect(x.x - x.r, x.y - x.r, x.r * 2, x.r * 2); });
+        b.clearRect(0, 0, soft.width, soft.height); b.drawImage(lay, 0, 0, soft.width, soft.height); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+        c.globalAlpha = .85; c.drawImage(soft, 0, 0, W, H); c.globalAlpha = 1; c.drawImage(lay, 0, 0, W, H); c.restore();
       }
     };
   }
@@ -128,74 +124,60 @@
     g.fillStyle = '#0E1A5E'; g.beginPath(); g.ellipse(len, 0, bell * .3, bell, 0, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke();
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-len * .1, -5); g.lineTo(4, -7); g.lineTo(4, 7); g.lineTo(-len * .1, 5); g.closePath(); g.fill(); g.restore();
   }
+  // New Year in ice blue, taken from the logo: star flares, soft clouds, chrome on a deep blue sky.
+  function flare(g, x, y, r, a, glow) { // the star sparkle from the logo
+    var q = g.createRadialGradient(x, y, 0, x, y, r * .72); q.addColorStop(0, rgba(glow, .7 * a)); q.addColorStop(1, rgba(glow, 0)); g.fillStyle = q; g.beginPath(); g.arc(x, y, r * .72, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,' + a + ')'; g.beginPath(); for (var i = 0; i < 4; i++) { var t = i * TAU / 4, n = t + TAU / 8, m = t + TAU / 4; if (!i) g.moveTo(x + Math.cos(t) * r, y + Math.sin(t) * r); g.quadraticCurveTo(x + Math.cos(n) * r * .07, y + Math.sin(n) * r * .07, x + Math.cos(m) * r, y + Math.sin(m) * r); } g.fill();
+  }
+  function flares(W, H, n, low) {
+    var S = []; for (var i = 0; i < n; i++) S.push({ x: R(.03, .97) * W, y: R(.04, low) * H, r: R(8, 30), a: R(0, TAU), s: R(.7, 1.7) });
+    return function (g, t) { S.forEach(function (f) { var k = Math.max(0, Math.sin(t * f.s + f.a)); if (k > .05) flare(g, f.x, f.y, f.r * (.5 + .5 * k), k, '#8CCBFF'); }); };
+  }
+  function clouds(W, H, last) { // three banks of cloud, each drifting at its own pace
+    var L = ['#6FAEDD', '#B4DAF3', last].map(function (c, l) { var P = [], x = -80, rnd = seeded(11 + l * 17), k = W < 700 ? .62 : 1; while (x < W + 240) { var r = (34 + rnd() * 44) * k; P.push([x, H - (108 - l * 42) * k + rnd() * 20, r]); x += r * 1.05; } return { c: c, P: P, w: x + 80, v: 5 + l * 4, y: H - (92 - l * 42) * k }; });
+    return function (g, t) { L.forEach(function (l) { var o = Math.sin(t * l.v * .012) * 70 - 70; g.fillStyle = l.c; g.beginPath(); l.P.forEach(function (p) { g.moveTo(p[0] + o + p[2], p[1]); g.arc(p[0] + o, p[1], p[2], 0, TAU); }); g.fill(); g.fillRect(0, l.y, W, H - l.y + 2); }); };
+  }
   function newYear(small) {
     return function (W, H) {
-      var phone = W < 700, tall = phone ? 105 : 150, city = small ? null : skyline(W, H, H - 10, tall), con = Confetti();
-      var fw = Fireworks(W, H, small ? { floor: 0, top: .2, low: .55, scale: .5, pace: 1.7, volley: 2 } : { floor: tall * .5, top: phone ? .04 : .1, low: phone ? .6 : .5, volley: 7, scale: phone ? .62 : 1 });
-      var len = phone ? 118 : Math.min(250, W * .17), hy = H - (phone ? 26 : 34), HN = small ? [] : [
-        { x: phone ? 14 : W * .035, a: -.98, k: 1.2, c: ['#FF5A4D', '#FFFFFF'] }, { x: W - (phone ? 14 : W * .035), a: Math.PI + .98, k: 2.9, c: ['#FFD23F', '#E0599B'] }];
-      function toot(h) { h.p = 1; con.blow(h.x + Math.cos(h.a) * len, hy + Math.sin(h.a) * len, h.a, phone ? 22 : 46, phone ? 420 : 720); }
+      var phone = W < 700, sky = small ? null : clouds(W, H, '#F1F8FE'), st = flares(W, H, small ? 6 : phone ? 7 : 13, small ? .8 : .72);
+      var fw = Fireworks(W, H, small ? { top: .18, low: .5, scale: .42, pace: 1.5, volley: 1 } : { floor: 60, top: phone ? .05 : .1, low: phone ? .3 : .44, volley: 4, scale: phone ? .62 : 1 });
       return {
-        step: function (dt) { fw.step(dt); con.step(dt); HN.forEach(function (h) { h.p = Math.max(0, (h.p || 0) - dt * 2.2); if ((h.k -= dt) <= 0) { toot(h); h.k = R(3.4, 6); } }); },
-        draw: function (g, t) { fw.draw(g); if (city) city(g, t); HN.forEach(function (h) { horn(g, h.x, hy, h.a + Math.sin(t * 1.6 + h.x) * .03 + Math.sin(t * 40) * .02 * h.p, len, h.c, h.p); }); con.draw(g); },
-        tap: function (x, y) { fw.launch(x, Math.min(y, H * .7), null, null, small ? .6 : phone ? .75 : 1.15); HN.forEach(function (h) { if (Math.abs(h.x - x) < len * .8 && y > H - len * 1.2) toot(h); }); },
-        still: function () { [[.12, .28, 'peony', '#FFD36E'], [.87, .24, 'double', '#FF5446'], [.2, .5, 'ring', '#38D6A5'], [.8, .5, 'ring', '#FF8FC7']].forEach(function (b) { fw.burst(W * b[0], H * b[1], b[2], b[3], small ? .5 : .9); }); HN.forEach(toot); for (var i = 0; i < 24; i++) { fw.step(.025); con.step(.025); } }
+        step: fw.step, draw: function (g, t) { fw.draw(g); st(g, t); if (sky) sky(g, t); },
+        tap: function (x, y) { fw.launch(x, Math.min(y, H * .7), null, null, small ? .6 : phone ? .75 : 1.15); },
+        still: function () { [[.13, .3, 'peony'], [.86, .24, 'chrys'], [.8, .5, 'willow']].forEach(function (q, i) { fw.burst(W * q[0], H * q[1], q[2], FW_COL[i], small ? .42 : phone ? .55 : .9); }); for (var i = 0; i < 26; i++) fw.step(.03); }
       };
     };
   }
-  // Twelve round fruits for a lucky year. They hop, as children do at midnight to grow taller.
-  function fruit(g, i, r) {
-    function ball(c, d) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.save(); g.clip(); g.fillStyle = d; g.beginPath(); g.arc(-r * .32, -r * .3, r * 1.12, 0, TAU); g.rect(r * 2, -r * 2, -r * 4, r * 4); g.fill('evenodd'); g.restore(); }
-    function leaf(c) { g.strokeStyle = '#5A3A1C'; g.lineWidth = r * .1; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -r * .86); g.quadraticCurveTo(r * .04, -r * 1.12, r * .16, -r * 1.24); g.stroke(); g.fillStyle = c || '#38B26A'; g.beginPath(); g.moveTo(r * .08, -r * 1.04); g.quadraticCurveTo(r * .42, -r * 1.44, r * .74, -r * 1.1); g.quadraticCurveTo(r * .42, -r * .84, r * .08, -r * 1.04); g.fill(); }
-    var k = i % 12, j;
-    if (k === 0) { ball('#FF9A2E', '#E87C12'); leaf(); }
-    if (k === 1) { ball('#2E9E55', '#1E7F41'); g.save(); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.clip(); g.strokeStyle = '#14602F'; g.lineWidth = r * .15; [-.72, -.25, .25, .72].forEach(function (q) { g.beginPath(); g.moveTo(q * r * .3, -r); g.quadraticCurveTo(q * r * 1.7, 0, q * r * .3, r); g.stroke(); }); g.restore(); }
-    if (k === 2) { ball('#E5342B', '#C01F1A'); leaf(); }
-    if (k === 3) { [[0, .56], [-.42, .2], [.42, .2], [-.72, -.28], [0, -.22], [.72, -.28], [-.36, -.66], [.36, -.66]].forEach(function (q) { g.fillStyle = '#8B4FD1'; g.beginPath(); g.arc(q[0] * r, q[1] * r, r * .4, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.arc(q[0] * r - r * .12, q[1] * r - r * .13, r * .09, 0, TAU); g.fill(); }); leaf(); }
-    if (k === 4) { ball('#F9D64A', '#E6B91F'); leaf(); }
-    if (k === 5) { ball('#F4C98B', '#DDA95F'); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = r * .06; g.save(); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.clip(); for (j = -3; j < 4; j++) { g.beginPath(); g.moveTo(j * r * .4 - r, -r); g.lineTo(j * r * .4 + r, r); g.moveTo(j * r * .4 + r, -r); g.lineTo(j * r * .4 - r, r); g.stroke(); } g.restore(); leaf('#7DBB57'); }
-    if (k === 6) { ball('#9ED640', '#7FB929'); leaf(); }
-    if (k === 7) { ball('#FF7FA9', '#EC5C8D'); leaf(); }
-    if (k === 8) { ball('#E8478F', '#C92E75'); g.fillStyle = '#8FD14F'; for (j = 0; j < 7; j++) { g.save(); g.rotate(j * TAU / 7); g.beginPath(); g.moveTo(-r * .16, -r * .82); g.lineTo(0, -r * 1.24); g.lineTo(r * .16, -r * .82); g.fill(); g.restore(); } }
-    if (k === 9) { ball('#FFB84D', '#F09A24'); leaf(); }
-    if (k === 10) { ball('#6B2D8F', '#54207A'); g.fillStyle = '#7DBB57'; g.beginPath(); g.ellipse(0, -r * .9, r * .5, r * .2, 0, 0, TAU); g.fill(); }
-    if (k === 11) { ball('#FF5A4D', '#DE3B31'); leaf(); }
-    g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(-r * .4, -r * .42, r * .16, r * .24, .7, 0, TAU); g.fill();
-  }
-  // The banner: sparks spell the year above the media noche table.
+  // The banner: the year as chrome foil balloons floating over the clouds.
   function yearShow(year) {
     return function (W, H) {
-      var phone = W < 760, table = phone ? 34 : 42, r = phone ? W / 15.4 : Math.min(46, W / 30), fw = Fireworks(W, H, { floor: table, wide: true, top: .08, low: .36, scale: phone ? .42 : .62, pace: 1.15 });
-      var cx = phone ? W / 2 : W * .73, cy = phone ? H - 236 : H * .38, fs = phone ? Math.min(118, W * .3) : Math.min(196, W * .155), pts = [], P = [], clock = 0, mode = 0, DC = ['#FFD23F', '#FF8FC7', '#5BE9BD', '#FF7468'], hop = [];
-      for (var f = 0; f < 12; f++) hop.push({ k: R(0, 3), y: 0 });
-      function sample() {
-        var c = document.createElement('canvas'); c.width = fs * 4; c.height = fs * 1.5; var g = c.getContext('2d', { willReadFrequently: true }); g.font = '400 ' + fs + "px 'Shrikhand', Georgia, serif"; g.textBaseline = 'middle';
-        var tot = g.measureText(year).width, x0 = (c.width - tot) / 2, st = phone ? 4.6 : 6; pts = [];
-        String(year).split('').forEach(function (ch, n) { g.clearRect(0, 0, c.width, c.height); g.fillText(ch, x0, c.height / 2); x0 += g.measureText(ch).width; var d = g.getImageData(0, 0, c.width, c.height).data; for (var y = 0; y < c.height; y += st) for (var x = 0; x < c.width; x += st) if (d[((y | 0) * c.width + (x | 0)) * 4 + 3] > 128) pts.push([x - c.width / 2, y - c.height / 2, DC[n % 4]]); });
+      var phone = W < 760, sky = clouds(W, H, '#D3ECFB'), st = flares(W, H, phone ? 5 : 9, .8), fw = Fireworks(W, H, { floor: 70, wide: true, top: .08, low: .34, scale: phone ? .42 : .66, pace: 1.1, volley: 1 });
+      var fs = phone ? Math.min(150, W * .36) : Math.min(290, W * .2), cx = phone ? W / 2 : W * .735, cy = phone ? H - 236 : H * .42, G = [], hopT = 9;
+      var TONE = [['#E9FBFF', '#7FC9F5', '#2F6FD0', '#BDF1FF', '#4C8BE6'], ['#FFFFFF', '#BFE8FB', '#5E9BE0', '#F2FCFF', '#8CC4F2'], ['#E3ECFF', '#8FB0F7', '#2B4C9E', '#CFE0FF', '#5B80DE'], ['#F4FDFF', '#A9ECFC', '#3C8FD0', '#E0FAFF', '#6CC0EC']];
+      function build() { // each digit is drawn once, then only moved
+        G = String(year).split('').map(function (ch, n) {
+          var c = document.createElement('canvas'), q = 2, w = fs * .95, h = fs * 1.25; c.width = w * q; c.height = h * q; var g = c.getContext('2d'); g.scale(q, q); g.font = '400 ' + fs + "px 'Bagel Fat One', 'Arial Black', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; var T = TONE[n % 4], x = w / 2, y = h / 2;
+          var f = g.createLinearGradient(w * .2, h * .1, w * .8, h * .92); f.addColorStop(0, T[0]); f.addColorStop(.22, T[1]); f.addColorStop(.42, T[2]); f.addColorStop(.52, T[3]); f.addColorStop(.7, T[1]); f.addColorStop(.86, T[4]); f.addColorStop(1, T[0]);
+          g.strokeStyle = T[2]; g.lineWidth = fs * .075; g.strokeText(ch, x, y + fs * .012); g.strokeStyle = T[3]; g.lineWidth = fs * .045; g.strokeText(ch, x, y); g.fillStyle = f; g.fillText(ch, x, y);
+          g.globalCompositeOperation = 'source-atop'; g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = fs * .022; g.save(); g.translate(-fs * .022, -fs * .028); g.strokeText(ch, x, y); g.restore(); g.fillStyle = 'rgba(255,255,255,.32)'; g.beginPath(); g.ellipse(x - fs * .12, y - fs * .22, fs * .3, fs * .1, -.5, 0, TAU); g.fill();
+          return { c: c, w: w, h: h, t: T };
+        });
       }
-      sample(); if (document.fonts && document.fonts.load) document.fonts.load("40px 'Shrikhand'").then(sample).catch(function () {});
-      function fire() { P = pts.map(function (p) { var a = R(0, TAU), v = R(60, 460); return { x: cx, y: cy, tx: cx + p[0], ty: cy + p[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v, o: 1, s: R(0, TAU), c: p[2] }; }); mode = 1; clock = 0; hop.forEach(function (h, i) { h.k = -i * .07; }); }
+      build(); if (document.fonts && document.fonts.load) document.fonts.load("40px 'Bagel Fat One'").then(build).catch(function () {});
+      var pull = [0, 0, 0, 0], intro = 0;
       return {
-        step: function (dt, t) {
-          fw.step(dt); clock += dt; hop.forEach(function (h) { h.k += dt; if (h.k > 3.4) h.k = -R(0, 1.4); var q = h.k / .62; h.y = q > 0 && q < 1 ? Math.sin(q * Math.PI) : 0; h.q = q > 1 && q < 1.25 ? Math.sin((q - 1) * 4 * Math.PI) : 0; });
-          if (mode === 0 && clock > .9) fire();
-          if (mode === 1 && clock > 9) { mode = 2; clock = 0; P.forEach(function (p) { p.vx = R(-26, 26); p.vy = R(-30, 10); }); }
-          if (mode === 2 && clock > 2.4) { mode = 0; clock = 0; P = []; }
-          P.forEach(function (p) {
-            if (mode === 1) { var k = clock < .35 ? 2 : 26, d = Math.exp(-(clock < .35 ? 2.2 : 7.5) * dt); p.vx = (p.vx + (p.tx - p.x) * k * dt) * d; p.vy = (p.vy + (p.ty - p.y) * k * dt) * d; }
-            else { p.vy += 95 * dt; p.o = Math.max(0, p.o - dt * R(.3, .75)); }
-            p.x += p.vx * dt; p.y += p.vy * dt;
-          });
-        },
+        step: function (dt) { fw.step(dt); intro = Math.min(1, intro + dt * .7); hopT += dt; pull = pull.map(function (p) { return p * Math.exp(-1.6 * dt); }); },
         draw: function (g, t) {
-          fw.draw(g); g.save(); var pr = phone ? 1.95 : 2.55; P.forEach(function (p) { g.globalAlpha = p.o * (.8 + .2 * Math.sin(t * 5 + p.s)); g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, pr, 0, TAU); g.fill(); }); g.restore();
-          var top = H - table, n = phone ? 6 : 12, gap = W / n;
-          function row(from, y0) { for (var i = 0; i < n; i++) { var h = hop[(from + i) % 12]; g.save(); g.translate(gap * (i + .5), y0 - r * .94 - h.y * r * (phone ? 1.1 : 1.7)); g.translate(0, r); g.scale(1 + h.q * .1, 1 - h.q * .13); g.translate(0, -r); fruit(g, from + i, r * (.88 + ((from + i) * 37 % 10) / 42)); g.restore(); } }
-          if (phone) row(6, top - r * 1.55); row(0, top);
-          g.fillStyle = '#fff'; g.fillRect(0, top, W, table); var DD = ['#DB2B21', '#3F62E0', '#1D9E78', '#E0599B', '#F08A1D']; for (var x = 0, m = 0; x < W + 26; x += 26, m++) { g.fillStyle = DD[m % 5]; g.beginPath(); g.arc(x, top + (m % 2 ? table * .68 : table * .32), 5.5, 0, TAU); g.fill(); }
+          fw.draw(g); st(g, t); var gap = fs * .62;
+          G.forEach(function (d, n) {
+            var e = 1 - Math.pow(1 - Math.max(0, Math.min(1, intro * 1.6 - n * .15)), 3), x = cx + (n - 1.5) * gap, y = cy + (1 - e) * H * .8 + Math.sin(t * 1.1 + n * 1.3) * fs * .045 + (n % 2 ? fs * .06 : -fs * .02) - pull[n] * fs * .3, a = Math.sin(t * .8 + n) * .05 + pull[n] * .2 * (n % 2 ? 1 : -1);
+            g.strokeStyle = d.t[4]; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y + fs * .36); g.bezierCurveTo(x + Math.sin(t + n) * 14, y + fs * .62, x - Math.sin(t + n) * 16, y + fs * .9, cx + (n - 1.5) * gap * .7, H); g.stroke();
+            g.save(); g.translate(x, y); g.rotate(a); g.drawImage(d.c, -d.w / 2, -d.h / 2, d.w, d.h); g.restore(); var k = Math.max(0, Math.sin(t * 1.4 + n * 2)); if (k > .1) flare(g, x + fs * (n % 2 ? .2 : -.2), y - fs * .27, fs * .16 * k, k, '#8FC3FF');
+          });
+          sky(g, t);
         },
-        tap: function (x, y) { fw.launch(x, y, null, null, .7); hop.forEach(function (h, i) { h.k = -i * .03; }); },
-        still: function () { fire(); P.forEach(function (p) { p.x = p.tx; p.y = p.ty; }); fw.burst(W * .5, H * .25, 'peony', '#FF5446', .5); for (var i = 0; i < 20; i++) fw.step(.025); }
+        tap: function (x, y) { G.forEach(function (d, n) { if (Math.abs(x - (cx + (n - 1.5) * fs * .62)) < fs * .34 && Math.abs(y - cy) < fs * .6) pull[n] = 1; }); fw.launch(x, y, null, null, .7); },
+        still: function () { intro = 1; fw.burst(W * .62, H * .24, 'peony', FW_COL[0], phone ? .4 : .62); for (var i = 0; i < 24; i++) fw.step(.03); }
       };
     };
   }
@@ -374,7 +356,7 @@
   function yearInfo() { var now = new Date(Date.now() + 288e5), y = now.getUTCFullYear(), late = now.getUTCMonth() >= 6; return { year: late ? y + 1 : y, at: Date.UTC(late ? y + 1 : y, 0, 1) - 288e5, before: late }; }
   function banner(name, opt, calm) {
     if (page !== 'home') return; var after = document.getElementById('categories'); if (!after) return;
-    var ny = name === 'newyear' ? yearInfo() : null, c = ny ? (ny.before ? ['Counting down to New Year', 'Twelve round fruits, one loud torotot, and a faster PC.'] : ['Manigong Bagong Taon', 'Start ' + ny.year + ' with a faster PC.']).concat(['Browse the shop', '/shop']) : COPY[name]; if (!c) return;
+    var ny = name === 'newyear' ? yearInfo() : null, c = ny ? (ny.before ? ['Counting down to New Year', 'A new year and a faster PC, coming right up.'] : ['Manigong Bagong Taon', 'Start ' + ny.year + ' with a faster PC.']).concat(['Browse the shop', '/shop']) : COPY[name]; if (!c) return;
     var s = document.createElement('section'); s.className = 'sbn sbn-' + name; s.setAttribute('aria-label', 'Season greeting');
     s.innerHTML = '<div class="sbn-art">' + (ART[name] ? '<svg viewBox="' + (matchMedia('(max-width:760px)').matches ? { christmas: 598, halloween: 640, valentines: 597 }[name] + ' 0 491 340' : '0 0 1200 340') + '" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">' + ART[name]() + '</svg>' : '') + '</div><div class="wrap"><div class="sbn-t"><h2>' + esc(opt.title || c[0]) + '</h2><p>' + esc(opt.text || c[1]) + '</p>' + (ny && ny.before ? '<div class="sbn-c" role="timer" aria-label="Countdown to New Year"></div>' : '') + '<a class="btn btn-p" href="' + c[3] + '">' + c[2] + '</a></div></div>';
     after.parentNode.insertBefore(s, after.nextSibling); added.push(s);
