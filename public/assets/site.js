@@ -1680,9 +1680,19 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     mBtn.innerHTML = calm ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play animation' : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>Stop animation';
   }
 
+  // The seertweaks side of the Optimization page has the app's own colours, so the season theme pauses there.
+  var appOn = false, real = null;
+  window.seerAppTheme = function (on) {
+    if (on === appOn) return;
+    appOn = on; document.body.classList.toggle('app', on);
+    if (!real) try { real = JSON.parse(localStorage.getItem('seershop_theme') || 'null'); } catch (e) {}
+    applyTheme(real);
+    var tc = document.querySelector('meta[name="theme-color"]'); if (on && tc) tc.content = '#0B1016';
+  };
   var current = '';
   function applyTheme(t) {
-    t = t || { name: 'default' };
+    t = t || { name: 'default' }; real = t;
+    if (appOn) t = { name: 'default' };
     var key = JSON.stringify([t.name, !!t.lights, !!t.particles, !!t.cardLights, !!t.scrollbar, t.scene !== false, t.banner || null, t.colors || null]);
     root.classList.remove('th-wait');
     if (key === current) return; // same theme: leave everything as it is (no flicker)
@@ -1695,7 +1705,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     if (t.colors && t.colors.accent) { root.style.setProperty('--accent', t.colors.accent); root.style.setProperty('--accent2', t.colors.accent2 || t.colors.accent); root.style.setProperty('--glow', t.colors.accent + '55'); root.dataset.custom = ''; }
     else { ['--accent', '--accent2', '--glow'].forEach(function (v) { root.style.removeProperty(v); }); delete root.dataset.custom; }
     [['fxLights', on && t.lights], ['fxCards', on && t.cardLights], ['fxScroll', on && t.scrollbar]].forEach(function (x) { if (x[1]) root.dataset[x[0]] = ''; else delete root.dataset[x[0]]; });
-    if (!PREVIEW) try { localStorage.setItem('seershop_theme', JSON.stringify(t)); } catch (e) {}
+    if (!PREVIEW) try { localStorage.setItem('seershop_theme', JSON.stringify(real)); } catch (e) {}
     particles(on && t.particles && !calm ? t.name : null);
     season(on ? t : null);
     motionButton(on && (t.scene !== false || t.banner || t.particles));
@@ -1707,7 +1717,7 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
     if (window.seerSeason) return window.seerSeason(t, calm);
     if (!t || seasonAsked || (t.scene === false && !t.banner)) return;
     seasonAsked = true;
-    var s = document.createElement('script'); s.src = '/assets/season.js?v=109'; s.onload = function () { window.seerSeason(seasonT, calm); }; s.onerror = function () { seasonAsked = false; }; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/assets/season.js?v=112'; s.onload = function () { window.seerSeason(seasonT, calm); }; s.onerror = function () { seasonAsked = false; }; document.head.appendChild(s);
   }
   // Snow for Christmas, confetti for New Year, embers for Halloween, hearts for Valentine's, sparkles for summer.
   var fx = null;
@@ -1981,3 +1991,30 @@ function seerRef() { try { var r = JSON.parse(localStorage.getItem('seershop_ref
 
 /* v57: background music was removed; clear what older versions saved. */
 try { localStorage.removeItem('seershop_music_cfg'); } catch (e) {}
+
+/* Optimization page: hands-on optimization or the seertweaks app. The address keeps the choice: /optimization#seertweaks */
+(function () {
+  var tabs = [document.getElementById('tab-hands'), document.getElementById('tab-app')];
+  if (!tabs[1]) return;
+  var hero = [document.querySelector('.phead .hh'), document.querySelector('.phead .hs')];
+  function show(n, focus) {
+    tabs.forEach(function (t, k) {
+      var on = k === n; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on; hero[k].hidden = !on;
+    });
+    if (window.seerAppTheme) window.seerAppTheme(n === 1);
+    if (focus) tabs[n].focus();
+  }
+  function keep(n) { if ((location.hash === '#seertweaks') !== (n === 1)) history.replaceState(null, '', location.pathname + location.search + (n ? '#seertweaks' : '')); }
+  tabs.forEach(function (t, n) {
+    t.addEventListener('click', function () { show(n); keep(n); });
+    t.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(1 - n, true); keep(1 - n); } });
+  });
+  // Links to Pricing, Warranty and so on belong to the hands-on side.
+  function fromHash() {
+    var h = location.hash.slice(1); if (h === 'seertweaks') return show(1);
+    if (h && document.getElementById(h)) { show(0); document.getElementById(h).scrollIntoView(); }
+  }
+  addEventListener('hashchange', fromHash);
+  if (location.hash === '#seertweaks') show(1);
+})();

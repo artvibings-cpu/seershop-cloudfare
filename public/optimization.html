@@ -8,17 +8,17 @@
 <style>html,body{background:#070B14;color:#EEF4FF}html[data-theme="christmas"],html[data-theme="christmas"] body{background:#0D2A20}html[data-theme="newyear"],html[data-theme="newyear"] body{background:#F1F8FE;color:#1B2F6B}html[data-theme="halloween"],html[data-theme="halloween"] body{background:#140D22}html[data-theme="valentines"],html[data-theme="valentines"] body{background:#FADDE3;color:#4E1029}html[data-theme="summer"],html[data-theme="summer"] body{background:#D9F3F3;color:#12355B}html.th-wait body{visibility:hidden}</style>
 <script>try{var t=JSON.parse(localStorage.getItem('seershop_theme')||'null');if(!t){document.documentElement.classList.add('th-wait');setTimeout(function(){document.documentElement.classList.remove('th-wait')},1200)}if(t){var r=document.documentElement;if(t.name&&t.name!=='default'){r.dataset.theme=t.name;if(t.lights)r.dataset.fxLights='';if(t.cardLights)r.dataset.fxCards='';if(t.scrollbar)r.dataset.fxScroll=''}if(t.colors&&t.colors.accent){r.style.setProperty('--accent',t.colors.accent);r.style.setProperty('--accent2',t.colors.accent2||t.colors.accent);r.style.setProperty('--glow',t.colors.accent+'55');r.dataset.custom=''}}}catch(e){}</script>
 <title>PC Optimization — seershop</title>
-<meta name="description" content="Basic, Advanced and Premium PC optimization: Windows, BIOS and GPU tuning for more FPS and lower latency, with warranties up to 3 days.">
+<meta name="description" content="Basic, Regular, Advanced and Premium PC optimization from ₱800: Windows, BIOS and GPU tuning for more FPS and lower latency, with warranties up to 3 days.">
 <meta property="og:title" content="PC Optimization — seershop">
-<meta property="og:description" content="Basic, Advanced and Premium PC optimization: Windows, BIOS and GPU tuning for more FPS and lower latency, with warranties up to 3 days.">
+<meta property="og:description" content="Basic, Regular, Advanced and Premium PC optimization from ₱800: Windows, BIOS and GPU tuning for more FPS and lower latency, with warranties up to 3 days.">
 <meta property="og:image" content="/assets/og.png">
-<link rel="icon" type="image/png" href="/assets/favicon.png?v=109">
-<link rel="apple-touch-icon" sizes="192x192" href="/assets/apple-touch-icon.png?v=109">
-<link rel="stylesheet" href="/assets/fonts.css?v=109">
-<link rel="stylesheet" href="/assets/site.css?v=109">
-<link rel="stylesheet" href="/assets/themes.css?v=109">
-<script src="/assets/catalog.js?v=109" defer></script>
-<script src="/assets/site.js?v=109" defer></script>
+<link rel="icon" type="image/png" href="/assets/favicon.png?v=112">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/apple-touch-icon.png?v=112">
+<link rel="stylesheet" href="/assets/fonts.css?v=112">
+<link rel="stylesheet" href="/assets/site.css?v=112">
+<link rel="stylesheet" href="/assets/themes.css?v=112">
+<script src="/assets/catalog.js?v=112" defer></script>
+<script src="/assets/site.js?v=112" defer></script>
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/vault*"}},{"not":{"href_matches":"/api/*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body data-page="optimization">
@@ -48,64 +48,120 @@
 <div class="phead">
   <div class="wrap">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Optimization</span></nav>
+    <div class="hh">
     <div class="eyebrow" data-edit="opti.pc-optimization">PC Optimization</div>
     <h1 data-edit="opti.a-faster-pc-done-right">A faster PC, done right</h1>
     <p data-edit="opti.real-windows-bios-and-gpu">Real Windows, BIOS and GPU tuning, done hands-on. Pick a tier, see exactly what we tune, and how the warranty covers you.</p>
+    </div>
+    <div class="hs" hidden>
+      <h1><img src="/assets/seertweaks/logo.png?v=112" width="52" height="52" alt=""><span><b>seer</b>tweaks</span></h1>
+      <p data-edit="tw.intro">Our own app for a smoother Windows PC. You see every change before it happens.</p>
+    </div>
     <nav class="subnav" id="subnav" aria-label="On this page"><a href="#tiers" data-spy="tiers">Pricing</a><a href="#tune" data-spy="tune">What we tune</a><a href="#warranty" data-spy="warranty">Warranty</a><a href="#how" data-spy="how">How it works</a><a href="#results" data-spy="results">Results</a></nav>
   </div>
 </div>
 
 <section id="tiers">
   <div class="wrap">
+    <div class="ctab" role="tablist" aria-label="Optimization category">
+      <button type="button" role="tab" id="tab-hands" aria-controls="p-hands" aria-selected="true"><b>Hands-on optimization</b><span>We do it for you</span></button>
+      <button type="button" role="tab" id="tab-app" aria-controls="p-app" aria-selected="false" tabindex="-1"><b>seertweaks</b><span>The app, do it yourself</span></button>
+    </div>
+    <div id="p-hands" role="tabpanel" aria-labelledby="tab-hands">
     <div class="sec-head">
       <div class="eyebrow" data-edit="opti.pricing">Pricing</div>
-      <h2 data-edit="opti.three-tiers-one-goal">Three tiers, one goal</h2>
-      <p data-edit="opti.every-tier-includes-the-full">Every tier includes the full optimization pass. The difference is how deep we go into your BIOS — and whether we start fresh.</p>
+      <h2 data-edit="opti27.title">Four packages, one goal</h2>
+      <p data-edit="opti27.intro">Basic tunes the Windows you have now. Regular, Advanced and Premium start fresh with a reformat.</p>
     </div>
     <div class="tiers">
       <div class="tier">
-        <h3 data-edit="opti.basic">Basic</h3>
-        <div class="pkg" data-edit="opti.windows-optimization-basic-bios-optimization">Windows Optimization + Basic BIOS Optimization</div>
+        <h3 data-edit="opti27.basic">Basic</h3>
+        <div class="pkg" data-edit="opti27.basic-pkg">Manual optimization on the Windows you have now</div>
         <div class="price" data-optiprice="opti_basic">₱800</div>
-        <div class="best-for" data-edit="opti.best-for-a-quick-solid">Best for a quick, solid cleanup</div>
+        <div class="best-for" data-edit="opti27.basic-best">Keeps your current Windows</div>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.full-windows-optimization-pass">Full Windows optimization pass</span></li></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.basic-bios-tuning">Basic BIOS tuning</span></li></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.gpu-driver-tweaks">GPU driver tweaks</span></li></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.1-day-warranty">1-day warranty</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.basic-1">Manual system optimization</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.basic-2">Application installation</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.basic-3">seertweaks, 3-day access</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.basic-4">1-day warranty</span></li>
         </ul>
         <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-g" data-choose="opti_basic">Choose Basic</a>
         <button class="vdet" data-optiprod="opti_basic">View full details</button>
       </div>
       <div class="tier">
-        <h3 data-edit="opti.advanced">Advanced</h3>
-        <div class="pkg" data-edit="opti.windows-optimization-advanced-bios-optimization">Windows Optimization + Advanced BIOS Optimization</div>
-        <div class="price" data-optiprice="opti_adv">₱1,000</div>
-        <div class="best-for" data-edit="opti.best-balance-of-depth-and">Best balance of depth and value</div>
+        <h3 data-edit="opti27.regular">Regular</h3>
+        <div class="pkg" data-edit="opti27.regular-pkg">Fresh reformat with Windows and BIOS tweaks</div>
+        <div class="price" data-optiprice="opti_reg">₱1,000</div>
+        <div class="best-for" data-edit="opti27.regular-best">Best for a fresh start</div>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.everything-in-basic">Everything in Basic</span></li></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.advanced-bios-tuning">Advanced BIOS tuning</span></li></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.deeper-latency-input-tuning">Deeper latency &amp; input tuning</span></li></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.2-day-warranty">2-day warranty</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.regular-1">Reformat with Playbook OS or Custom OS</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.regular-2">50+ Windows tweaks</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.regular-3">20+ BIOS tweaks</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.regular-4">2-day warranty</span></li>
+        </ul>
+        <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-g" data-choose="opti_reg">Choose Regular</a>
+        <button class="vdet" data-optiprod="opti_reg">View full details</button>
+      </div>
+      <div class="tier">
+        <h3 data-edit="opti27.advanced">Advanced</h3>
+        <div class="pkg" data-edit="opti27.advanced-pkg">Fresh reformat with Windows and BIOS optimization</div>
+        <div class="price" data-optiprice="opti_adv">₱1,200</div>
+        <div class="best-for" data-edit="opti27.advanced-best">Best balance of depth and value</div>
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.advanced-1">Reformat with Playbook OS or Custom OS</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.advanced-2">Windows optimization</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.advanced-3">BIOS optimization</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.advanced-4">3-day warranty</span></li>
         </ul>
         <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-g" data-choose="opti_adv">Choose Advanced</a>
         <button class="vdet" data-optiprod="opti_adv">View full details</button>
       </div>
       <div class="tier best">
-        <span class="flag">Most popular</span>
-        <h3 data-edit="opti.premium">Premium</h3>
-        <div class="pkg" data-edit="opti.reformat-with-playbook-os-custom">Reformat with Playbook OS / Custom OS + Full Optimization</div>
-        <div class="price" data-optiprice="opti_prem">₱1,200</div>
-        <div class="best-for" data-edit="opti.best-for-max-performance">Best for max performance</div>
+        <span class="flag">Complete</span>
+        <h3 data-edit="opti27.premium">Premium</h3>
+        <div class="pkg" data-edit="opti27.premium-pkg">Fresh reformat with full system optimization</div>
+        <div class="price" data-optiprice="opti_prem">₱1,500</div>
+        <div class="best-for" data-edit="opti27.premium-best">Best for max performance</div>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.fresh-reformat">Fresh reformat</span></li></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.everything-in-advanced">Everything in Advanced</span></li></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.full-end-to-end-optimization">Full end-to-end optimization</span></li></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.3-day-warranty">3-day warranty</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.premium-1">Reformat with Playbook OS or Custom OS</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.premium-2">Full system optimization</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.premium-3">seertweaks, 7-day access</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.premium-4">3-day warranty</span></li>
         </ul>
         <a href="https://discord.gg/zyQ7qDM5mC" target="_blank" rel="noopener" class="btn btn-p" data-choose="opti_prem">Choose Premium</a>
         <button class="vdet" data-optiprod="opti_prem">View full details</button>
       </div>
+    </div>
+    <p class="tiers-note" data-edit="opti27.note">A reformat erases your drive, so back up your important files first. Basic doesn't reformat. All packages work on laptops and desktops.</p>
+    </div>
+    <div id="p-app" role="tabpanel" aria-labelledby="tab-app" hidden>
+      <figure class="appv"><picture><source media="(max-width:640px)" srcset="/assets/seertweaks/home-m.webp?v=112"><img src="/assets/seertweaks/home.webp?v=112" width="1920" height="1200" loading="lazy" alt="The seertweaks app, showing the parts inside a PC"></picture></figure>
+      <div class="beta9"><span data-edit="tw.beta"><b>In beta testing.</b> Plus and Pro aren't for sale yet.</span><a class="btn btn-p" href="https://discord.gg/qxHyVFEpPE" target="_blank" rel="noopener">Join the seertweaks Discord</a></div>
+      <div class="two9">
+        <div class="tier">
+          <h3 data-edit="tw.plus">Plus</h3>
+          <div class="pkg" data-edit="tw.plus-for">For everyday use</div>
+          <div class="price">₱300 <small>for 30 days</small></div>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.plus-1">Everyday tweaks and presets</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.plus-2">Clean up and backup</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.plus-3">Undo what you changed</span></li>
+          </ul>
+          <button type="button" class="btn btn-g" disabled>Coming soon</button>
+        </div>
+        <div class="tier best">
+          <h3 data-edit="tw.pro">Pro</h3>
+          <div class="pkg" data-edit="tw.pro-for">For gamers</div>
+          <div class="price">₱500 <small>for 30 days</small></div>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.pro-1">Everything in Plus</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.pro-2">Game setups and profiles</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="tw.pro-3">Check your FPS before and after</span></li>
+          </ul>
+          <button type="button" class="btn btn-g" disabled>Coming soon</button>
+        </div>
+      </div>
+      <p class="tiers-note" data-edit="tw.note">Results are different on every PC. Use it at your own risk.</p>
     </div>
   </div>
 </section>
@@ -141,8 +197,8 @@
         </ul>
         <h3 style="margin-top:22px" data-edit="opti.bios">BIOS</h3>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.basic-tuning-on-basic-tier">Basic tuning on Basic tier</span></li></li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti.advanced-tuning-on-advanced-premium">Advanced tuning on Advanced &amp; Premium</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.bios-1">20+ BIOS tweaks on Regular</span></li></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span data-edit="opti27.bios-2">BIOS optimization on Advanced &amp; Premium</span></li></li>
         </ul>
       </div>
       <div class="tcard">
@@ -164,7 +220,7 @@
 <section id="warranty">
   <div class="wrap">
     <div class="warranty">
-      <div class="wi"><div class="wt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2 4 5v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V5z"/></svg> 1–3 day warranty</div><p data-edit="opti.covered-for-1-to-3">Covered for 1 to 3 days by tier (Basic 1, Advanced 2, Premium 3). Something off? We fix it, no charge.</p></div>
+      <div class="wi"><div class="wt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2 4 5v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V5z"/></svg> 1–3 day warranty</div><p data-edit="opti27.warranty">Covered for 1 to 3 days by package (Basic 1, Regular 2, Advanced and Premium 3). Something off? We fix it, no charge.</p></div>
       <div class="wi"><div class="wt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6 2.3L3 8"/><path d="M3 4v4h4"/></svg> 100% money-back</div><p data-edit="opti.full-refund-while-the-tweaks">Full refund while the tweaks stay unchanged.</p></div>
       <div class="wi"><div class="wt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/></svg> Rollback</div><p data-edit="opti.we-can-roll-you-back">We can roll you back to your previous Windows 10/11 on claim.</p></div>
     </div>

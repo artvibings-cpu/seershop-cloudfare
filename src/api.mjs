@@ -687,17 +687,20 @@ var OPTI_CATEGORY = "PC Optimization";
 // PC Optimization work is tracked in Orders only: its records (kept for vouches and support) never count as sales or show in the log.
 var optiLog = () => sql3`(${auditLogs.type} = 'DISPENSE' and ${auditLogs.item} like ${OPTI_CATEGORY + " / %"})`;
 var salesOnly = () => and4(eq8(auditLogs.type, "DISPENSE"), sql3`${auditLogs.item} not like ${OPTI_CATEGORY + " / %"}`);
+// From January 1, 2027: four packages. Their order, names and prices here are used by the website, checkout and Discord.
 var OPTI_PACKAGES = [
   {
     "product": "Basic Optimization",
-    "summary": "Windows optimization plus basic BIOS optimization.",
+    "summary": "Manual system optimization, application installation and 3 days of seertweaks.",
     "tier": "Basic",
     "price": 800,
     "groups": [
       {
         "name": "Package",
         "items": [
-          "Windows Optimization + Basic BIOS Optimization",
+          "Manual System Optimization",
+          "Application Installation",
+          "seertweaks (3-Day Access)",
           "Laptops & desktops"
         ]
       },
@@ -756,15 +759,17 @@ var OPTI_PACKAGES = [
     ]
   },
   {
-    "product": "Advanced Optimization",
-    "summary": "Windows optimization plus advanced BIOS optimization.",
-    "tier": "Advanced",
-    "price": 1e3,
+    "product": "Regular Optimization",
+    "summary": "Reformat with Playbook OS or a custom OS, 50+ Windows tweaks and 20+ BIOS tweaks.",
+    "tier": "Regular",
+    "price": 1000,
     "groups": [
       {
         "name": "Package",
         "items": [
-          "Windows Optimization + Advanced BIOS Optimization",
+          "Reformat with Playbook OS / Custom OS",
+          "50+ Windows Tweaks",
+          "20+ BIOS Tweaks",
           "Laptops & desktops"
         ]
       },
@@ -823,15 +828,86 @@ var OPTI_PACKAGES = [
     ]
   },
   {
-    "product": "Premium Optimization",
-    "summary": "Reformat with Playbook OS or a custom OS, plus full optimization.",
-    "tier": "Premium",
+    "product": "Advanced Optimization",
+    "summary": "Reformat with Playbook OS or a custom OS, plus Windows and BIOS optimization.",
+    "tier": "Advanced",
     "price": 1200,
     "groups": [
       {
         "name": "Package",
         "items": [
-          "Reformat with Playbook OS / Custom OS + Full Optimization",
+          "Reformat with Playbook OS / Custom OS",
+          "Windows Optimization",
+          "BIOS Optimization",
+          "Laptops & desktops"
+        ]
+      },
+      {
+        "name": "Manual optimization",
+        "items": [
+          "Remove Bloatware",
+          "RAM Tweaks",
+          "Registry Tweaks",
+          "Services Tweaks",
+          "Task Scheduler Optimization",
+          "Device Manager Optimization",
+          "Input Responsiveness",
+          "Disable Telemetry & Data Collection",
+          "Unparking CPU Cores",
+          "CPU Affinity",
+          "Power Plan Boost (Intel & AMD)",
+          "Remove Unnecessary Apps"
+        ]
+      },
+      {
+        "name": "GPU tweaks",
+        "items": [
+          "NVIDIA Inspector Profile (NVIDIA only)",
+          "Updated / Optimized NVIDIA Driver",
+          "AMD Radeon tweaks (RX GPUs)"
+        ]
+      },
+      {
+        "name": "Optional add-ons",
+        "items": [
+          "Discord Optimization (less RAM)",
+          "Steam Optimization (less RAM)",
+          "Remove Xbox 360",
+          "Remove Windows Defender (risky)",
+          "Internet Optimization (slow internet only)",
+          "GPU Tuning with MSI Afterburner (risky)"
+        ]
+      },
+      {
+        "name": "Warranty",
+        "items": [
+          "3-day warranty",
+          "100% money-back while tweaks stay unchanged",
+          "Rollback to your previous Windows 10/11 on claim"
+        ]
+      },
+      {
+        "name": "Not supported",
+        "items": [
+          "Cloud Sync",
+          "Windows Update (disabled)",
+          "Printers (some custom OS only)"
+        ]
+      }
+    ]
+  },
+  {
+    "product": "Premium Optimization",
+    "summary": "Reformat with Playbook OS or a custom OS, full system optimization and 7 days of seertweaks.",
+    "tier": "Premium",
+    "price": 1500,
+    "groups": [
+      {
+        "name": "Package",
+        "items": [
+          "Reformat with Playbook OS / Custom OS",
+          "Full System Optimization",
+          "seertweaks (7-Day Access)",
           "Laptops & desktops"
         ]
       },
@@ -1035,7 +1111,7 @@ import { eq as eq2 } from "./d1orm.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 var requestStore = new AsyncLocalStorage();
 var CFG_KEYS = new Set(["checkout_enabled", "checkout_category_id", "checkout_staff_role_id", "checkout_welcome", "order_channel_id", "verify_channel_id", "verify_role_id", "vouch_channel_id", "vouch_role_customer", "vouch_role_optimized", "ticket_forms", ...["checkout", "inquiry", "concern", "giveaway", "warranty", "reseller"].flatMap((k) => [`ticket_channel_${k}`, `ticket_welcome_${k}`]),
-  "panel_texts", "chat_channel_id", "staff_orders_channel_id", "mig_status96", "mig_ping97", "mig_status107", "mention_rule", "guard", "mod_alerts_channel_id", "trap_channel_id", "partner_role_id", "staff_people", "stock_channel_id", "stock_role_id", "stock_sold", "restock_channel_id", "restock_role_id", "boost_panel_channel_id", "boost_channel_id", "reward_vouch", "reward_boost", "pay_info", "pay_hours", "dm_delivery", "dm_ticket", "report_channel_id", "report_hour", "remind_hours", "resellers", "blocklist", "warranty_cfg", "bot_texts", "logo_place", "lowstock_channel_id", "lowstock_threshold", "ticket_quiet_hours", "ticket_done_hours", "ticket_notes", "staff_thread", "mig_v90", "mig_boost_v72", "boost_check", "discord_invite", "staff_ids_cache", "tos_text", "role_buttons"]);
+  "panel_texts", "chat_channel_id", "staff_orders_channel_id", "mig_status96", "mig_ping97", "mig_status107", "mig_opti110", "mention_rule", "guard", "mod_alerts_channel_id", "trap_channel_id", "partner_role_id", "staff_people", "stock_channel_id", "stock_role_id", "stock_sold", "restock_channel_id", "restock_role_id", "boost_panel_channel_id", "boost_channel_id", "reward_vouch", "reward_boost", "pay_info", "pay_hours", "dm_delivery", "dm_ticket", "report_channel_id", "report_hour", "remind_hours", "resellers", "blocklist", "warranty_cfg", "bot_texts", "logo_place", "lowstock_channel_id", "lowstock_threshold", "ticket_quiet_hours", "ticket_done_hours", "ticket_notes", "staff_thread", "mig_v90", "mig_boost_v72", "boost_check", "discord_invite", "staff_ids_cache", "tos_text", "role_buttons"]);
 async function cfgAll() {
   const st = requestStore.getStore();
   if (!st) return null;
@@ -2436,7 +2512,7 @@ async function checkoutOpen() {
 
 // server/public.ts
 // Which release is live: shown at /api/ping and in the Vault sidebar.
-var SITE_VERSION = "v109";
+var SITE_VERSION = "v112";
 // Shop data is shared from Netlify's edge for 3 seconds, so live updates reach visitors within seconds.
 var PUBLIC_CACHE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -7433,7 +7509,7 @@ async function scheduledTick(minute) {
   if (await guardRun(minute).catch((e) => { console.error("spam protection", e); return false; })) return;
   await restickAll().catch((e) => console.error("sticky messages", e));
   await uploadLogo().catch((e) => console.error("logo emoji", e));
-  if (await getSetting("panel_look") !== `100${logoPlace}${logoTag ? 1 : 0}`) { await refreshProductsPanels(); await setSetting("panel_look", `100${logoPlace}${logoTag ? 1 : 0}`); }
+  if (await getSetting("panel_look") !== `110${logoPlace}${logoTag ? 1 : 0}`) { await refreshProductsPanels(); await setSetting("panel_look", `110${logoPlace}${logoTag ? 1 : 0}`); }
   // The to do list is redrawn once, after all of this.
   const quiet = requestStore.getStore(); if (quiet) quiet.todoQuiet = true;
   await upgrade90().catch((e) => console.error("v90 upgrade", e));
@@ -7448,6 +7524,7 @@ async function scheduledTick(minute) {
   await allStaffPinged().catch((e) => console.error("ticket pings", e));
   await dropStatusChannel().catch((e) => console.error("status channel", e));
   await dropStaffStatus().catch((e) => console.error("staff status", e));
+  await optiFaq110().catch((e) => console.error("faq", e));
   await mentionRule().catch((e) => console.error("mention rule", e));
   if (minute % 5 === 0) {
     await handleCron(new Request("https://worker.internal/api/cron", { method: "POST", headers: { "x-cron-key": secretFor("cron") } }));
@@ -7486,7 +7563,7 @@ async function getMany(keys) {
   return Object.fromEntries(keys.map((k) => [k, map.has(k) ? map.get(k) : null]));
 }
 var parseJson = (raw, fb) => { try { const v = JSON.parse(raw || ""); return v && typeof v === "object" ? v : fb; } catch { return fb; } };
-var ASSET_V = "109";
+var ASSET_V = "112";
 var asset90 = (p) => `${siteUrl()}/assets/${p}?v=${ASSET_V}`;
 var GREEN90 = 0x5cf0b5, AMBER90 = 0xffb547, GREY90 = 0x949ba4, PINK90 = 0xf47fff;
 var btn90 = (label, custom_id, style = 2, disabled = false) => ({ type: 2, style, label: cut(label, 80), custom_id, ...disabled ? { disabled: true } : {} });
@@ -8567,7 +8644,7 @@ async function handleBooking(i, context) {
       if (open) return await editOriginalData(i, haveOrder(open, i.guild_id));
       const old = await getJsonSetting(slot, null), c = { pack: "", pay: "", code: "", answers: [], ...old && Date.now() - (old.at || 0) < CART_MS ? old : {} };
       let note = "";
-      if (act === "form") { const f = await ticketForm("opti"), a = formAnswers(f, vals); c.answers = a.filter((x) => x.id !== "package").map((x) => [x.q, x.a]); const pk = a.find((x) => x.id === "package"); if (pk) c.pack = OPTI_PACKAGES.find((x) => pk.a.toLowerCase().startsWith(x.tier.toLowerCase()))?.tier || c.pack; }
+      if (act === "form") { const f = await ticketForm("opti"), a = formAnswers(f, vals); c.answers = a.filter((x) => x.id !== "package").map((x) => [x.q, x.a]); const pk = a.find((x) => x.id === "package"); if (pk) c.pack = packOf(pk.a)?.tier || c.pack; }
       else if (act === "pack") c.pack = pick;
       else if (act === "pay") c.pay = PAY_WITH.includes(pick) ? pick : "";
       else if (act === "coupon") { c.code = pick === "-" ? "" : pick.slice(0, 40); c.cpSet = true; }
@@ -8575,6 +8652,7 @@ async function handleBooking(i, context) {
       else if (act === "go") {
         const pack = OPTI_PACKAGES.find((x) => x.tier === c.pack);
         if (!pack || !c.pay) note = "Choose your package and how you will pay first.";
+        else if (c.price !== pack.price) note = `The ${pack.tier} package has a new price. Check the total, then press Confirm booking again.`;
         else {
           if (!(await db.delete(settings).where(eq8(settings.key, slot)).returning({ key: settings.key })).length) return;
           try {
@@ -8584,7 +8662,7 @@ async function handleBooking(i, context) {
         }
       }
       const panel = await bookingPanel(c, member, note);
-      await setSetting(slot, JSON.stringify({ ...c, at: Date.now() }));
+      await setSetting(slot, JSON.stringify({ ...c, price: OPTI_PACKAGES.find((x) => x.tier === c.pack)?.price || 0, at: Date.now() }));
       await editOriginalData(i, panel);
     } catch (e) { if (!(e instanceof HttpError)) console.error("booking", e); await editOriginalData(i, cartNote("Couldn't continue", e instanceof HttpError ? e.message : "Something went wrong. Please try again.")); }
   })());
@@ -8625,6 +8703,15 @@ async function dropStatusChannel() {
   await setSetting("staff_thread", ""); await setSetting("staff_status_channel_id", ""); await setSetting("mig_status96", "1");
 }
 // v107: staff status is gone everywhere. The bot takes down what is left of it once.
+// Once: an FAQ saved in the Vault still had the old answer about three packages.
+async function optiFaq110() {
+  if (await getSetting("mig_opti110")) return;
+  const c = await getJsonSetting("site_content", null).catch(() => null); let n = 0;
+  for (const f of Array.isArray(c?.faq) ? c.faq : []) if (/^All three include full Windows and GPU optimization\./.test(String(f.a || "").trim())) { f.a = OPTI_FAQ; n++; }
+  if (n) await setSetting("site_content", JSON.stringify(c));
+  await setSetting("mig_opti110", "1");
+}
+var OPTI_FAQ = "Basic (\u20B1800) is manual system optimization and application installation on the Windows you have now, with 3 days of seertweaks. The other three start with a reformat to Playbook OS or a custom OS: Regular (\u20B11,000) adds 50+ Windows tweaks and 20+ BIOS tweaks, Advanced (\u20B11,200) adds Windows and BIOS optimization, and Premium (\u20B11,500) adds full system optimization and 7 days of seertweaks.";
 async function dropStaffStatus() {
   if (await getSetting("mig_status107")) return;
   await keepPost("staff_panel", null);
@@ -8867,7 +8954,7 @@ async function handleBoosts(req, me) {
 // Questions with lock can be reworded but not removed: the bot needs their answer.
 var FORM_DEFAULT = {
   opti: { name: "PC Optimization", title: "Book a PC Optimization", ping: "all", qs: [
-    { id: "package", q: "Which package?", t: "choice", o: ["Basic", "Advanced", "Premium"], r: true, lock: true },
+    { id: "package", q: "Which package?", t: "choice", o: OPTI_PACKAGES.map((x) => x.tier), r: true, lock: true },
     { id: "net", q: "Are you using Wi-Fi or a LAN cable?", t: "choice", o: ["Wi-Fi", "LAN cable"], r: true },
     { id: "pc", q: "Your PC specs", h: "CPU, GPU and RAM", t: "short", r: true },
     { id: "device", q: "Laptop or desktop?", t: "choice", o: ["Desktop", "Laptop"], r: true },
@@ -8892,7 +8979,10 @@ var FORM_DEFAULT = {
     { id: "more", q: "Anything else?", t: "long", r: false }] }
 };
 var formsSaved = async () => await getJsonSetting("ticket_forms", {}).catch(() => ({})) || {};
-function mergeForm(kind, saved) { const d = FORM_DEFAULT[kind], s = saved[kind] || {}; return { ...d, on: s.on !== false, ping: s.ping || d.ping, qs: Array.isArray(s.qs) && s.qs.length ? s.qs : d.qs }; }
+// A form saved with other packages than the ones we sell now gets today's packages.
+var packChoices = (q) => q.id !== "package" || q.t !== "choice" ? q : { ...q, o: (q.o || []).length === OPTI_PACKAGES.length && OPTI_PACKAGES.every((x) => q.o.some((o) => packOf(o) === x)) ? q.o : OPTI_PACKAGES.map((x) => x.tier) };
+var packOf = (a) => OPTI_PACKAGES.find((x) => new RegExp(`^${x.tier}\\b`, "i").test(String(a || "").trim()));
+function mergeForm(kind, saved) { const d = FORM_DEFAULT[kind], s = saved[kind] || {}; return { ...d, on: s.on !== false, ping: s.ping || d.ping, qs: Array.isArray(s.qs) && s.qs.length ? s.qs.map(packChoices) : d.qs }; }
 var ticketForm = async (kind) => mergeForm(kind, await formsSaved());
 var formOn = async (kind) => (await ticketForm(kind)).on;
 function formFields(f) {
@@ -9733,7 +9823,7 @@ var toCustomer = (o) => ({ ping: `<@${o.discordUserId}>`, users: [o.discordUserI
 async function samples91(live) {
   const due = unixNow() + 6 * 3600, st = (k, opti) => [{ img: asset90(`status/${opti ? "o" : "p"}${k}.png`) }], stat = (k, opti) => { const n = opti ? ["Order placed", "Payment", "Confirmation", "Your session", "Completed"] : ["Order placed", "Payment", "Confirmation", "Preparing order", "Delivered"]; return [`**Order status:** level ${k} of 5, **${n[k - 1]}**`, ...st(k, opti)]; };
   const O = { items: "**Rob Run \u203A External**, 1 Day\nQty 1 \xD7 \u20B1250.00 = \u20B1250.00", coupon: "Subtotal: \u20B1250.00\nCoupon `XMAS10`: \u2212\u20B125.00", total: "\u20B1225.00", method: "GCash", order: "`SEER-1234`", hours: String(await payHours() || 6), pay_before: `<t:${due}:t>`, note: "" }, info = (await payInfo()).GCash;
-  const B = { ...O, items: "**PC Optimization \u203A Advanced Optimization**\nQty 1 \xD7 \u20B11,000.00 = \u20B11,000.00", coupon: "", total: "\u20B11,000.00", answers: answersText([["Connection", "LAN cable"], ["PC specs", "Ryzen 5 5600, RTX 3060, 16 GB"], ["When are you free?", "Weekday evenings"]]) };
+  const B = { ...O, items: "**PC Optimization \u203A Regular Optimization**\nQty 1 \xD7 \u20B11,000.00 = \u20B11,000.00", coupon: "", total: "\u20B11,000.00", answers: answersText([["Connection", "LAN cable"], ["PC specs", "Ryzen 5 5600, RTX 3060, 16 GB"], ["When are you free?", "Weekday evenings"]]) };
   const receipt = `${O.items}\n\n${O.coupon}\n\n**Total paid: \u20B1225.00** by GCash\n\n**Order:** \`SEER-1234\`\n**Transaction ID:** \`K7QM-4X2P-9HTA\``;
   return {
     ...live, order_new: { ...O, status: stat(1) }, order_dm: O, pay: { ...O, card: [{ img: info.img }], account: `**${md(info.label || "GCash")}:** \`${info.text}\``, status: stat(2) }, receipt: { ...O, status: stat(3) }, nopay: { ...O, status: stat(2) }, paid: { ...O, status: stat(4) },
